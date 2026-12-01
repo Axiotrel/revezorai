@@ -1,7 +1,20 @@
 #!/bin/sh
 set -eu
 branch=$(git symbolic-ref --quiet --short HEAD) || exit 0
-git push -u origin "HEAD:$branch" || {
-  echo "Push automático falhou; commit local preservado. Corrija o remote/rede e execute git push origin HEAD:$branch." >&2
+remote=$(git config --get "branch.$branch.remote" || echo origin)
+canonical=https://github.com/JeanCarloEM/gpt-localworker.git
+for url in fetch push; do
+  if [ "$url" = fetch ]; then
+    endpoints=$(git remote get-url --all "$remote") || exit 1
+  else
+    endpoints=$(git remote get-url --push --all "$remote") || exit 1
+  fi
+  case "$endpoints" in
+    "$canonical"|${canonical%.git}|git@github.com:JeanCarloEM/gpt-localworker.git|ssh://git@github.com/JeanCarloEM/gpt-localworker.git) ;;
+    *) echo "Push suspenso. Configure um único destino da integração em $remote ($url)." >&2; exit 1 ;;
+  esac
+done
+git push -u "$remote" "HEAD:refs/heads/$branch" || {
+  echo "Push automático falhou. Commit local preservado. Confira a referência remota antes de retomar." >&2
   exit 1
 }

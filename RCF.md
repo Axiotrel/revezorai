@@ -120,7 +120,8 @@ Após duas ações sem progresso verificável, o runtime DEVE orientar adaptaç�
 
 - O Worker é executor especializado de unidades pequenas, específicas, autocontidas e verificáveis. Antes de cada delegação, somente o supervisor responde pela estimativa de objetivo, arquivos/contexto, complexidade, dependências, volume de leitura/alteração e risco de expansão, incluindo normas, histórico, ferramentas e saída na margem da janela efetiva. Risco razoável de exceder aproximadamente 32K exige segmentação prévia; compactação não substitui delimitação.
 - Falha/ausência de retorno exige diagnóstico evidenciado de estágio e causas possíveis: instrução, path, contexto, escopo, recursos, timeout, processo, infraestrutura, comunicação, ferramenta, permissão e dependência. Não reiniciar significa não repetir cegamente condições, não proibir NOVO job materialmente corrigido. Preserve job anterior/resultados parciais; registre vínculo e correção; prossiga autonomamente dentro da autorização. Intervenção humana somente por decisão não autorizada, risco relevante, credencial/ação exclusiva ou ambiguidade irresolúvel. É proibido encerrar enquanto existir caminho técnico razoável autorizado ou repetir tentativas sem mudança/evidência.
-- Automação determinística comprovada tem preferência: supervisor executa diretamente operação trivial com custo líquido menor; execução potencialmente demorada, volumosa ou onerosa em contexto/acompanhamento deve ser explicitamente delegada quando compatível, com comando, parâmetros, sequência, retorno mínimo e aceite. Manutenção própria obedece SW-HYBRID; isso não autoriza novas permissões, polling pago nem repetição do trabalho delegado. Instruções instaladas e gatilho de conclusão devem preservar esse contrato.
+- Operações determinísticas usam primeiro ferramentas gratuitas diretamente, inclusive em lotes longos. Priorizar comandos nativos, Skills pertinentes e bibliotecas abertas mantidas e confiáveis. Se faltar ferramenta e a demanda for recorrente, implementar solução reutilizável. Acionar agente para uma operação determinística exige justificativa técnica proporcional ao custo pago e ao tempo local. Encaminhar ao localWorker apenas trabalho cognitivo compatível, segmentado antes da delegação. Decisões críticas e etapas incompatíveis com essas vias cabem ao supervisor. Preservar SW-HYBRID e as permissões do alvo.
+- Após falhas reiteradas, medir gratuitamente tempo, características e capacidade observadas, tentativas, resultados e qualidade examinada. Reduzir o escopo e reformular a solicitação. Com incapacidade persistente demonstrada, o supervisor assume somente o ponto impeditivo. Em consumidor, é proibido intervir no projeto de origem da integração, inclusive em Issues, solicitações e correções criadas pelo agente. Registrar o diagnóstico no alvo corrente. Somente atuando diretamente no repositório-fonte, antes de retomar a execução principal, abrir Issue em `JeanCarloEM/gpt-localworker` com evidências sanitizadas, diagnóstico, justificativa, solução e melhorias. Validar e versionar as correções pertinentes, publicar por push normal no repositório autorizado e atualizar a Issue com resultados e commits. Retomar imediatamente o trabalho cognitivo compatível no Worker assim que o impedimento estiver resolvido e a execução autorizada.
 
 - O supervisor é o engenheiro responsável pela direção, arquitetura, segurança, qualidade e aceite final. O Worker é executor e apoio técnico subordinado: pode explorar, analisar, planejar, propor arquitetura, implementar e validar partes delimitadas, mas sua saída não transfere a responsabilidade do supervisor.
 - Antes de delegar uma FT, o supervisor deve compreender o objetivo e o estado relevante e decompor o trabalho em menores unidades coerentes, executáveis e verificáveis. A decisão considera complexidade, quantidade e tamanho dos arquivos, contexto necessário, dependências, risco, custo pago potencial e capacidade real do Worker. Planejamento ou implementação extensos não podem ser enviados como uma única tarefa `implemente a FT`; se uma unidade ainda exigir contexto ou mudanças excessivas, ela deve ser novamente segmentada.
@@ -227,7 +228,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/supervisor/platform.ps1` | `56f059a445107bff10e54463934382040eaa4e0fc944175819c5a7b0db1c51e6` |
 | `src/supervisor/install.ps1` | `519a4c4071121ccd3adddd517558685320554f3187378ccfdf6b773132660d3e` |
 | `src/supervisor/README.md` | `ee132ea9b60d76ac7462c8a14560320a3c71d35ca9533a649f91fc39ecf6d272` |
-| `src/localworker/AGENTS.md` | `a5eabadb61c8c0f561b4bdd926cf75bf6b51e3d6fb77350312ac6d75856fe80f` |
+| `src/localworker/AGENTS.md` | `43e2c94f751ae095639f5dab18ca2e8b953e55319fc698223269ede7c0ade77a` |
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `27a6750c9ce0bb5d65ff7034a7010c29a07df210b9c769532a18c52ecc39c953` |
 | `src/localworker/package-lock.json` | `1c1f7f1e2c68af0041ea911237d1dee9ff36bc604f3a7c52ba75de470110b91f` |
@@ -247,13 +248,13 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/job-control.mjs` | `627b26ae4028e3e3435b89653d48a8f954f07eae1a9e5b6bc23d4ddcc1eeeca1` |
 | `src/localworker/context-manager.mjs` | `addcc0cf78334908092424403b930782430a2e411fafd79ae64ff3cd43433f6d` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `dff708aae3c75a3ce2faafba81cbc37f6bdfc1e40be4bae121170d1081452d14` |
-| `src/localworker/worker-core.mjs` | `dff708aae3c75a3ce2faafba81cbc37f6bdfc1e40be4bae121170d1081452d14` |
-| `src/localworker/evidence-rendering.mts` | `abcb74187b93af2efdbe4e242a8b65f0f65f9943bc597ae274c733816a7ff2a7` |
-| `src/localworker/evidence-rendering.mjs` | `ad655b5618fe19f70b443be40b6e5691498cc45b5e3588127c4cfdf966f5af26` |
-| `src/localworker/worker-runner.mjs` | `41ed80e3d86085d6206a782b9151a0b043e2b6532156594407c449c505a4fe1d` |
-| `src/localworker/delivery.mts` | `4931495d5d7faebf16bd8dd4ab092a2a6618cede4fc3de386fcf4210164b59ed` |
-| `src/localworker/delivery.mjs` | `4931495d5d7faebf16bd8dd4ab092a2a6618cede4fc3de386fcf4210164b59ed` |
+| `src/localworker/worker-core.mts` | `578b1f17717dd74657f87e586fee0d664dac37ea951b508f8730905828fae792` |
+| `src/localworker/worker-core.mjs` | `578b1f17717dd74657f87e586fee0d664dac37ea951b508f8730905828fae792` |
+| `src/localworker/evidence-rendering.mts` | `c8527f11f33d0401366bea1856d8689ba0e75eb5d6272451670cf029a50a7021` |
+| `src/localworker/evidence-rendering.mjs` | `de6d350e3ff955aaaa7ec233181ff3313f332b0d5d9ce36fb598a6b9dce13ddd` |
+| `src/localworker/worker-runner.mjs` | `bed8fe72c99c7e9329141cc059b1b7b3fc2861f537931f7f403a9b47d1505c3c` |
+| `src/localworker/delivery.mts` | `405a2ee086abe8a5e57480823c9c99b4132f5b2aca5d8c0fb7f09e040ad49fb1` |
+| `src/localworker/delivery.mjs` | `405a2ee086abe8a5e57480823c9c99b4132f5b2aca5d8c0fb7f09e040ad49fb1` |
 | `src/localworker/watchdog.mjs` | `e1e2097128d3a171320037eba966cdf949569cb6fd2f1da0d580a6dcc412a99e` |
 | `src/localworker/monitor.mjs` | `188a30bda9e7c367ff7773bb2e9144e03cf27160f2a844b473e30d4b8701f2c6` |
 | `src/localworker/monitor-page.mjs` | `762ca8da196a1af84e340e785ee60064a88a015bb2322becc495b2a590c64967` |
@@ -265,7 +266,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |
 | `src/install.ps1` | `cfb246b604d170886b788fa294cc1a3841867a648895f40706d3a7f06c311467` |
-| `src/agents.supervisor.md` | `0ff983c49b9899aa52c548fc29b002a22e14f1121bcd136b1288372b601381fe` |
+| `src/agents.supervisor.md` | `1b7914b00f0bddaed53bf4b39e91120ea5c75cf06b251f866736d6945736818d` |
 <!-- LOCALWORKER_GENERATED_END -->
 
 ## Evidência fornecida e autoria da verificação

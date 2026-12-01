@@ -1,6 +1,36 @@
 /** E4J: somente apresentação; contrato/hash/evidência original permanecem intactos. */
 type EvidenceE4J={source:string;content:string};
 
+/** Diagnóstico do job a partir dos eventos do runner. Não retém argumentos ou conteúdo dos arquivos. */
+export function createFailureTrace() {
+  const recent: object[] = [];
+  let actions = 0;
+  let capacity: object | null = null;
+  return {
+    observe(event) {
+      if (event.phase === 'resource_budget' || event.phase === 'resource_wait') {
+        const { cpu_threads, ram_available_bytes, ram_reserve_bytes, gpu_free_mib, gpu_reserve_mib } = event;
+        capacity = { phase: event.phase, cpu_threads, ram_available_bytes, ram_reserve_bytes, gpu_free_mib, gpu_reserve_mib };
+      }
+      if (event.phase !== 'tool_result') return;
+      actions++;
+      const { step, tool, resource, outcome, duration_ms, failure_class } = event;
+      recent.push({ step, tool, resource, outcome, duration_ms, failure_class });
+      if (recent.length > 8) recent.shift();
+    },
+    render(kind, state, elapsedMs) {
+      const next = kind === 'NEEDS_SUPERVISOR' ? 'Revisar a decisão ou autorização solicitada.' :
+        kind === 'WORKER_INCOMPLETE' ? 'Preservar os efeitos e delimitar a unidade restante.' :
+          'Conferir a operação e o erro registrados antes de corrigir o ambiente.';
+      return 'DIAGNÓSTICO DA EXECUÇÃO\n' + JSON.stringify({
+        phase: state.phase, step: state.step, elapsed_ms: elapsedMs, actions_with_result: actions,
+        omitted_actions: actions - recent.length, recent_actions: recent, last_capacity: capacity,
+        next, evidence: 'worker.log',
+      });
+    },
+  };
+}
+
 function compactSyntaxE4J(text:string):string {
   let out='',quoted=false,escaped=false;
   for(const char of text){

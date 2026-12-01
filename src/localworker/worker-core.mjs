@@ -763,50 +763,30 @@ async function readTextFile(
   );
 }
 
-async function collectFiles(root, maxFiles = 20_000) {
-  const result = [];
+const MAX_SEARCH_FILES = 20_000;
 
-  async function walk(dir) {
-    if (result.length >= maxFiles) {
-      return;
-    }
-
-    let entries;
-
-    try {
-      entries = await fs.readdir(dir, {
-        withFileTypes: true,
-      });
-    } catch {
-      return;
-    }
-
-    for (const entry of entries) {
-      if (result.length >= maxFiles) {
-        return;
-      }
-
-      if (entry.isSymbolicLink()) continue;
-
-      if (entry.isDirectory() && SKIP_DIRS.has(entry.name)) {
-        continue;
-      }
-
-      const full = path.join(dir, entry.name);
-
-      if (entry.isDirectory()) {
-        await walk(full);
-      } else if (entry.isFile()) {
-        result.push(full);
-      }
+async function* searchFiles(dir, coverage) {
+  let entries;
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true });
+  } catch {
+    coverage.unreadable++;
+    return;
+  }
+  for (const entry of entries) {
+    if (coverage.visited >= MAX_SEARCH_FILES) return;
+    if (entry.isSymbolicLink()) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory() && !SKIP_DIRS.has(entry.name)) {
+      yield* searchFiles(full, coverage);
+    } else if (entry.isFile()) {
+      coverage.visited++;
+      yield full;
     }
   }
-
-  await walk(root);
-  return result;
 }
 
-async function searchText(
+export async function searchText(
   repo,
   relativePath,
   query,
@@ -817,8 +797,7 @@ async function searchText(
 ) {
   const root = await safeRepoPath(repo, relativePath ?? ".");
 
-  const files = await collectFiles(root);
-
+  const coverage = { visited: 0, unreadable: 0, oversized: 0 };
   const limit = Math.max(1, Math.min(Number(maxMatches ?? 100), 300));
 
   let matcher;
@@ -832,20 +811,18 @@ async function searchText(
   const results = [];
   const touchedInstructionTargets = new Set();
 
-  for (const file of files) {
-    if (results.length >= limit) {
-      break;
-    }
-
+  for await (const file of searchFiles(root, coverage)) {
     let stat;
 
     try {
       stat = await fs.stat(file);
     } catch {
+      coverage.unreadable++;
       continue;
     }
 
     if (stat.size > MAX_SEARCH_FILE_BYTES) {
+      coverage.oversized++;
       continue;
     }
 
@@ -854,6 +831,7 @@ async function searchText(
     try {
       text = await fs.readFile(file, "utf8");
     } catch {
+      coverage.unreadable++;
       continue;
     }
 
@@ -884,6 +862,7 @@ async function searchText(
         break;
       }
     }
+    if (results.length >= limit) break;
   }
 
   let prefix = "";
@@ -903,10 +882,15 @@ async function searchText(
     }
   }
 
-  const body =
-    results.length > 0 ? results.join("\n") : "Nenhuma ocorrência encontrada.";
-
-  return compact(prefix + body);
+  const limits = [];
+  if (results.length >= limit) limits.push(`limite de ocorrências (${limit}) atingido`);
+  if (coverage.visited >= MAX_SEARCH_FILES) limits.push(`limite de ${MAX_SEARCH_FILES} arquivos atingido`);
+  if (coverage.unreadable) limits.push(`${coverage.unreadable} entrada(s) inacessível(is)`);
+  if (coverage.oversized) limits.push(`${coverage.oversized} arquivo(s) acima do limite de tamanho`);
+  const body = results.length ? results.join("\n") :
+    limits.length ? "Nenhuma ocorrência nos arquivos examinados." : "Nenhuma ocorrência encontrada.";
+  const note = limits.length ? `\nPesquisa parcial: ${limits.join(", ")}.` : "";
+  return compact(prefix + body + note);
 }
 
 async function gitStatus(repo) {

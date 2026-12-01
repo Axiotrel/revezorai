@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { runLocalAnalysis, WorkerIncompleteError, SupervisorCheckpointError } from "./worker-core.mjs";
 import { getState, setState, jobDir, readJson, atomicText, recordLatency } from "./job-store.mjs";
 import { deliver } from "./delivery.mjs";
+import { createFailureTrace } from "./evidence-rendering.mjs";
 import { withJobControl } from "./job-control.mjs";
 
 const id = process.argv[2];
@@ -57,6 +58,7 @@ async function main() {
   if (!initial) return;
   process.env.LOCAL_WORKER_JOB_ID = id;
   let state = initial;
+  const failureTrace = createFailureTrace();
   heartbeat = setInterval(() => {
     pendingHeartbeat = pendingHeartbeat.then(async () => {
       try {
@@ -80,6 +82,7 @@ async function main() {
     const result = await runLocalAnalysis(request.repoPath, request.task, request.mode, async event => {
       const at = new Date().toISOString();
       await appendAuditK9P(event, at);
+      failureTrace.observe(event);
       pendingHeartbeat = pendingHeartbeat.then(async () => {
         state = { ...state, last_event_at: at, phase: event.phase, step: event.step ?? state.step,
           tool: event.tool ?? state.tool, resource: event.resource ?? state.resource,
@@ -106,7 +109,8 @@ async function main() {
     const kind = error instanceof SupervisorCheckpointError ? 'NEEDS_SUPERVISOR' : error instanceof WorkerIncompleteError ? "WORKER_INCOMPLETE" : "WORKER_INFRA_ERROR";
     const message = `${kind}: ${String(error?.stack ?? error)}`;
     const evidence = await gitEvidenceK9P(request.repoPath).catch(error => `ESTADO GIT DETERMINÍSTICO indisponível: ${String(error?.message ?? error)}`);
-    await atomicText(path.join(dir, "error.txt"), `${message}\n\n${evidence}\n`);
+    const diagnostic = failureTrace.render(kind, state, Date.now() - started);
+    await atomicText(path.join(dir, "error.txt"), `${message}\n\n${diagnostic}\n\n${evidence}\n`);
     if ((await getState(id)).status !== "CANCELLED") await setState(id, { ...state, status: "FAILED", phase: "failed", error_kind: kind, completed_at: new Date().toISOString() });
   }
   await recordLatency((Date.now() - started) / 1000);

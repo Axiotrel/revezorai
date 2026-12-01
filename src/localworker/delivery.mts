@@ -44,11 +44,11 @@ export function queueMessage(id, state) {
     `Retome a tarefa original neste mesmo chat. O localWorker do job ${id} ${status}.`,
     "Consulte local_result uma única vez e faça revisão proporcional ao risco. COMPLETED registra o término técnico da execução; command_sequence não usa inferência. Confira se a solicitação foi de fato executada antes de concluir o chat.",
     "Após receber e concluir a revisão, registre a qualidade Q8S por local_review com o recibo retornado, sem nova inferência; nota não deriva do status. Sem exame suficiente ou recibo, preserve pendência explícita, sem nota inventada nem repetir local_result.",
-    "Se uma implementação obrigatória terminou sem alterações, segmente a execução pendente e use expect_changes=true na nova delegação; preserve a exploração já registrada.",
+    "Se uma implementação obrigatória terminou sem alterações, preserve a exploração e segmente a execução pendente. Para nova delegação cognitiva, use expect_changes=true.",
     "Compare afirmações sobre o estado Git com a seção ESTADO GIT DETERMINÍSTICO do resultado e corrija qualquer divergência.",
     `Se o transporte MCP estiver fechado, leia apenas os artefatos persistidos em ${dir} (state.json e result.md ou error.txt) para obter o resultado, sem reiniciar a análise.`,
     "Se houver WORKER_INFRA_ERROR, diagnostique a causa e corrija a integração ou o ambiente dentro do escopo autorizado; não refaça a tarefa delegada no supervisor.",
-    "Não reinicie este job nem repita exploração recuperável. Em falha ou resultado incompleto, identifique estágio e causa pelas evidências; corrija dentro do escopo autorizado e crie NOVO job pequeno e verificável com mudança material documentada, reaproveitando resultados parciais. Não reiniciar não proíbe nova unidade corrigida; não peça autorização redundante nem repita cegamente as mesmas condições. Preserve limites e permissões. Manutenção própria somente sob SW-HYBRID explicitamente adotado e contrato válido, nunca em C>7; sem adoção permanece o veto.",
+    "Não reinicie este job. Identifique estágio e causa, preserve resultados parciais e use ferramentas determinísticas gratuitas diretamente. Se restar trabalho cognitivo autorizado, crie nova unidade pequena com mudança material verificável. Após falhas reiteradas, aplique o registro de métricas, a reformulação e a norma do supervisor. Em consumidor, registre o impedimento localmente. Issues, correções, commits e pushes da integração exigem atuação direta no repositório-fonte, inclusive para Issues do próprio agente. Preserve limites e permissões. Manutenção própria pelo Worker exige SW-HYBRID adotado, contrato válido e C≤7.",
   ].join(" ");
 }
 

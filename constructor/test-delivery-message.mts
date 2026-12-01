@@ -23,7 +23,19 @@ const source=await fs.readFile(path.join(root,'localworker/delivery.mts'),'utf8'
 const artifact=await fs.readFile(path.join(root,'localworker/delivery.mjs'),'utf8');
 const normalize=s=>s.replace(/\r\n/g,'\n').replace(/[ \t]+$/gm,'');
 assert.equal(artifact.split(AFTER_T3P).length,2);
-assert.equal(normalize(artifact.replace(AFTER_T3P,BEFORE_T3P)),normalize(baseline),'Única diferença de código permitida: frase do callback');
+// A norma de roteamento também altera duas instruções do callback.
+// Compare todo o restante com a referência histórica, inclusive a ordem.
+function normalizeRouting(text) {
+  let result=normalize(text);
+  for(const prefix of ['Se uma implementação obrigatória terminou sem alterações','Não reinicie este job']){
+    const lines=result.split('\n').filter(line=>line.trimStart().startsWith('"'+prefix));
+    assert.equal(lines.length,1,prefix);
+    assert.ok(lines[0].trimEnd().endsWith('",'));
+    result=result.replace(lines[0],'    "'+prefix+'",');
+  }
+  return result;
+}
+assert.equal(normalizeRouting(artifact.replace(AFTER_T3P,BEFORE_T3P)),normalizeRouting(baseline),'Só o texto declarado do callback pode mudar');
 assert.equal(normalize(artifact),normalize(stripTypeScriptTypes(source,{mode:'strip'})),'Artefato corresponde à fonte canônica');
 for(const status of ['COMPLETED','FAILED']){
   const id=randomUUID(),message=queueMessage(id,{status});
@@ -32,6 +44,7 @@ for(const status of ['COMPLETED','FAILED']){
   assert.ok(message.includes(AFTER_T3P));
   assert.ok(!message.includes(BEFORE_T3P));
   for(const text of ['Consulte local_result uma única vez','local_review','ESTADO GIT DETERMINÍSTICO','WORKER_INFRA_ERROR','SW-HYBRID','Não reinicie este job'])assert.ok(message.includes(text),text);
+  for(const text of ['expect_changes=true','ferramentas determinísticas gratuitas diretamente','trabalho cognitivo autorizado','Em consumidor, registre o impedimento localmente','exigem atuação direta no repositório-fonte','inclusive para Issues do próprio agente','C≤7'])assert.ok(message.includes(text),text);
 }
 console.log(JSON.stringify({status:'T3P_CALLBACK_MESSAGE_OK',baseline_ref:baselineRef,
-  only_declared_phrase_changed:true,source_artifact_equivalent:true,statuses:['COMPLETED','FAILED'],dispatches:0}));
+  only_declared_message_text_changed:true,source_artifact_equivalent:true,statuses:['COMPLETED','FAILED'],dispatches:0}));

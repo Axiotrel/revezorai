@@ -172,7 +172,7 @@ A remoção e a retenção também abrangem checkpoints em `context/`. Links ou 
 
 O Worker pode usar CLIs, scripts e integrações realmente disponíveis, com comandos exatos autorizados e efeitos proporcionais ao risco. Para leitura, declare `authorized_commands[].mode='read-only'`; rede exige autorização de destinos/efeitos e `network=true`. Esses campos não são sandbox nem firewall do programa: cabe ao supervisor verificar o script/argv. `latency.json` é atualizado pelo runner, sem contagem manual duplicada. `QUEUED_TO_CHAT` significa mensagem enfileirada; um turno interrompido ou bloqueado pela cota do supervisor permanece pendente mesmo com entrega correta.
 
-Para delegar com aceite verificável, informe `required_read_paths` (arquivos relativos de evidência) e `required_command_ids` (IDs cuja execução deve passar). Para uma sequência totalmente preparada, use `command_sequence: ["preparar", "validar"]`, com ambos os comandos em `authorized_commands`: não há inferência nesse fluxo, e erro interrompe a sequência sem retry de mutação. Os nomes são exemplos fictícios. Autorize apenas comandos que respeitem a governança do alvo; confira dependências antes de enviar. `repeatable` é `false` por padrão; use `true` somente para reexecução segura necessária, como testes após edição. `commit_policy` é `worker` por padrão; `supervisor` significa que o supervisor fará o commit imediato após revisão, inclusive quando houver alterações herdadas. Não significa dispensar commit. O resultado contém recibos e cada job guarda `evidence.jsonl` privado (até 16 MiB) para auditoria.
+Execute sequências determinísticas diretamente com ferramentas gratuitas. Quando houver motivo técnico proporcional para usar o runner, registre-o. Para delegar com aceite verificável, informe `required_read_paths` (arquivos relativos de evidência) e `required_command_ids` (IDs cuja execução deve passar). Para uma sequência totalmente preparada, use `command_sequence: ["preparar", "validar"]`, com ambos os comandos em `authorized_commands`: não há inferência nesse fluxo, e erro interrompe a sequência sem retry de mutação. Os nomes são exemplos fictícios. Autorize apenas comandos que respeitem a governança do alvo; confira dependências antes de enviar. `repeatable` é `false` por padrão; use `true` somente para reexecução segura necessária, como testes após edição. `commit_policy` é `worker` por padrão; `supervisor` significa que o supervisor fará o commit imediato após revisão, inclusive quando houver alterações herdadas. Não significa dispensar commit. O resultado contém recibos e cada job guarda `evidence.jsonl` privado (até 16 MiB) para auditoria.
 
 Este guia reproduz a instalação do `localWorker` em um Windows 11 2025H2 ou posterior **limpo**. O Worker usa Ollama para tarefas extensas em um repositório, persiste cada job e devolve o resultado ao **mesmo chat** do Codex Desktop. O supervisor decide e revisa; o usuário continua escolhendo o GPT e seu esforço de raciocínio normalmente.
 
@@ -200,7 +200,7 @@ Os caminhos neste artigo são calculados a partir da máquina. Um caminho como `
 1. Abra PowerShell e teste `winget --version`. Se não existir, instale/atualize **App Installer** pela Microsoft Store e reabra o terminal; os instaladores oficiais também podem ser usados sem `winget`.
 2. Instale [Git para Windows](https://git-scm.com/download/win), [Node.js 22 ou posterior, edição LTS](https://nodejs.org/en/download) com npm, [Ollama para Windows](https://ollama.com/download/windows) e [Codex Desktop para Windows](https://learn.chatgpt.com/docs/windows/windows-app). O Desktop também pode ser instalado por `winget install --id 9PLM9XGG6VKS -s msstore`. Abra o Desktop, entre na conta e crie/abra um projeto com o repositório de trabalho.
 3. Instale o Codex CLI: `npm install -g @openai/codex`. A entrega exige `codex queue` com `--thread` e `--message`; confirme em `codex queue --help`. Atualize o Desktop/CLI se faltar essa função.
-4. Obtenha uma cópia **integral** deste projeto, incluindo `src/install.ps1`, `src/localworker/` e o lockfile. Use `git clone https://github.com/jcempro/localWorkOllama.git <PASTA_ESCOLHIDA>` ou um pacote íntegro da mesma distribuição. O marcador é escolhido por você; nenhum caminho local é presumido.
+4. Obtenha uma cópia **integral** deste projeto, incluindo `src/install.ps1`, `src/localworker/` e o lockfile. Use `git clone https://github.com/JeanCarloEM/gpt-localworker.git <PASTA_ESCOLHIDA>` ou um pacote íntegro da mesma distribuição. O marcador é escolhido por você; nenhum caminho local é presumido.
 
 Confirme cada instalação:
 
@@ -399,7 +399,7 @@ Para citação literal de código, prefira extração determinística e seleçã
 
 Quando formato, tamanho ou citação exigidos puderem ser expressos por R8V, declare `response_contract` v1 além da instrução curta. `max_words` conta whitespace antes do rodapé; `json_schema` limitado e `citations` por pointers vinculam forma e campo-fonte, não verdade semântica. JSON estruturado exige análise read-only de provided_evidence sem ferramentas/comandos adicionais. Preserve os demais fluxos; use automação determinística para fatos mecanicamente extraíveis. Catálogo antigo sem esse parâmetro exige ponte instalada atualizada. Recibo deve confirmar `response_contract_version:1`; ausência exige reconciliação do pedido, sem replay. Revisão/Q8S continuam exclusivas do supervisor.
 
-Use `required_read_paths` para os arquivos cuja leitura fundamenta a unidade e `required_command_ids` para validações/comandos obrigatórios. Permissão para executar não equivale a execução exigida: declare ambos. `git_status` não comprova revisão de conteúdo. Para sequência já integralmente preparada e governada, use `command_sequence` com IDs autorizados na ordem exata: o runtime executa sem inferência e interrompe no primeiro erro preservando efeitos. Comandos mutantes devem ter precondições e pós-condições, reconhecer estado já aplicado e separar patch de teste; sucesso não autoriza repetição. Marque `repeatable=true` somente em comandos seguros que precisam reexecutar, como teste após nova edição. Na análise, confira evidências/citações, não somente `COMPLETED`.
+Use `required_read_paths` para os arquivos cuja leitura fundamenta a unidade e `required_command_ids` para validações/comandos obrigatórios. Permissão para executar não equivale a execução exigida: declare ambos. `git_status` não comprova revisão de conteúdo. Quando o uso do Worker estiver justificado para uma sequência já integralmente preparada e governada, use `command_sequence` com IDs autorizados na ordem exata: o runtime executa sem inferência e interrompe no primeiro erro preservando efeitos. Comandos mutantes devem ter precondições e pós-condições, reconhecer estado já aplicado e separar patch de teste; sucesso não autoriza repetição. Marque `repeatable=true` somente em comandos seguros que precisam reexecutar, como teste após nova edição. Na análise, confira evidências/citações, não somente `COMPLETED`.
 
 Defina `commit_policy='supervisor'` quando o job não tiver autorização para commit ou envolver alterações herdadas que a guarda de propriedade deve preservar; isso transfere o commit imediato da unidade ao supervisor, não dispensa versionamento. O padrão `worker` mantém a exigência de commit local. Antes de delegar scripts, confira executável, dependências, contrato de argumentos e pré-condições. `authorized_commands[].program` exige path absoluto do executável realmente descoberto; `description` aceita até 240 caracteres. Argumentos são argv exatos, inclusive multiline, sem shell intermediário.
 
@@ -440,7 +440,9 @@ Antes de cada job, avalie objetivo, arquivos/contexto, complexidade, dependênci
 
 Semântica objetiva de operadores, ordem/sobrescrita de propriedades, índices, condições e transições passível de probe seguro é fato mecanicamente verificável. NÃO a trate como ambiguidade semântica para justificar inferência dispensável. Reconheça a expressão/contrato e use o runtime real ou prova determinística própria conferida; não execute código histórico/desconhecido como dado confiável. Aplique o critério econômico abaixo para executar diretamente ou delegar o comando. Preserve controles negativos e limites da prova; modelo, formato válido e citação literal não substituem esse vínculo. Julgamento de risco, requisitos e aceite continua no supervisor.
 
-Identifique scripts, comandos, hooks e Skills comprovadamente disponíveis no alvo; indique-os explicitamente e prefira-os ao trabalho manual equivalente. O supervisor pode executar diretamente operação determinística trivial, objetiva e previsível quando execução e leitura mínima do resultado custarem menos que delegar. Se puder demorar, exigir acompanhamento prolongado, gerar saída volumosa ou ocupar contexto/processamento pago relevante, delegue a execução compatível ao Worker com comando/script, parâmetros, sequência, resultado esperado, critério de conclusão e retorno mínimo exatos. Não permaneça consumindo processamento pago para aguardar. Capacidade/permissão ausente não pode ser presumida; manutenção própria exige a política híbrida adotada, sem a qual o veto permanece.
+1. Execute operações determinísticas diretamente, sem agentes. Priorize ferramentas gratuitas verificadas no alvo, comandos nativos, hooks, Skills e bibliotecas de código aberto confiáveis e mantidas. Se faltar mecanismo para uma operação com potencial de recorrência, implemente uma solução reutilizável. Para lotes longos, limite a saída e preserve o resultado para consulta. Registre a justificativa técnica antes de acionar um agente para trabalho mecânico, considerando custo pago e tempo local.
+2. Encaminhe ao localWorker o trabalho cognitivo compatível com sua capacidade e autonomia. Divida grandes volumes em unidades coesas e verificáveis antes de enviá-las.
+3. Reserve o supervisor para decisões críticas, etapas incompatíveis com as vias anteriores e o ponto impeditivo de uma recuperação excepcional. Preserve permissões, intenção humana e SW-HYBRID na manutenção própria.
 
 Para cada unidade logicamente indivisível:
 
@@ -566,6 +568,12 @@ Ausência de retorno não prova falha do modelo. Inspecione evidências mínimas
 
 **Não reiniciar o job** proíbe repetir cegamente a mesma execução nas mesmas condições; NÃO proíbe criar um NOVO job corretivo. Preserve o anterior e seus resultados recuperáveis. Após corrigir causa concreta, prossiga autonomamente com nova unidade materialmente diferente (path, contexto, escopo, dependência, comando, estratégia, permissão ou ambiente corrigidos), referenciando o job anterior e a mudança que justifica a tentativa. Não redelegue exploração já aproveitável nem crie loops de tentativas idênticas. A regra de uma tentativa por hipótese não impede a próxima hipótese sustentada por nova evidência. Solicite intervenção humana somente por decisão material não autorizada, risco relevante, credencial/ação exclusiva do usuário ou ambiguidade irresolúvel pelo estado disponível; nunca por mera existência de job anterior falho.
 
+Após falhas reiteradas, meça a duração de cada tentativa com timestamps ou métricas persistidas e ferramentas gratuitas. Registre escopo, tamanho da solicitação, hardware e capacidade disponíveis à época, resultado, qualidade examinada e mudança entre tentativas. Identifique lacunas de telemetria. Use o recibo e as regras Q8S para notas. Reduza, segmente e reformule a unidade conforme as evidências. Só assuma o menor ponto impeditivo cuja incapacidade persistente estiver demonstrada.
+
+Antes de qualquer ação sobre a integração, confira a raiz Git da tarefa e o destino efetivo de publicação. Somente quem atua diretamente no repositório-fonte `JeanCarloEM/gpt-localworker` pode modificar a integração, abrir ou atualizar Issues, corrigir, commitar ou fazer push nela. Em consumidor, preserve o diagnóstico no projeto corrente. É proibido atuar no projeto de origem, inclusive em solicitação, Issue ou correção de autoria do próprio agente.
+
+No repositório-fonte, registre a Issue antes de retomar o trabalho principal após esse escalonamento. Inclua contexto, pedido, métricas, tentativas, falhas, diagnóstico, justificativa, correção e melhorias. Inclua código mínimo quando ajudar a reproduzir o problema. Remova segredos, identificadores privados e conteúdo de terceiros. Valide a correção, preserve alterações preexistentes e publique exclusivamente as mudanças pertinentes no destino autorizado, respeitando hooks, proteções e histórico. Atualize a Issue com resultados e commits efetivos. Resolvido o impedimento, devolva imediatamente ao Worker as próximas unidades cognitivas autorizadas, com o contexto já obtido.
+
 Falha, lentidão ou indisponibilidade local **NUNCA DEVE converter-se silenciosamente em processamento pago equivalente**.
 
 Fallback integral pago somente com **autorização explícita do usuário** ou quando indispensável para evitar **perda/corrupção de trabalho já iniciado**.
@@ -600,7 +608,7 @@ e, salvo autorização expressa:
 
 Intenção humana prevalece sobre retomada: boot/logon, app fechado, quota baixa ou histórico pendente não autorizam abrir interfaces nem continuar conversa. Não reabra Desktop encerrado. Fechamento/reabertura, nova sessão do SO, turno interrompido/substituído ou autorização incerta exigem pausa, preservando resultados. Aplique FT-CONTINUITY-U6C instalada; SR-001 usa Pause/Resume explícitos pelo `platform.ps1` daquela instalação/conversa. Não rearme em boot/logon, callback automático ou inferência sobre intenção. Na retomada humana, aproveite resultado persistido antes de criar outro job; não reenvie callback já aceito/ambíguo. Ausência de API que diferencie crash/fechamento exige diagnóstico conservador, nunca presunção de autorização.
 
-A preferência pelo `localWorker` vale em toda conversa nova ou retomada no Codex Desktop, sem nova solicitação do usuário.
+Em toda conversa nova ou retomada, aplique primeiro a rota determinística gratuita. A preferência pelo `localWorker` vale para o trabalho cognitivo compatível. Use `command_sequence` em um job mecânico somente quando a justificativa técnica para acionar o Worker estiver registrada.
 
 Uma sessão MCP pode manter módulos antigos após atualização dos arquivos. Se houver erro anterior à criação do job, comprovadamente incompatível com a instalação já corrigida, use a ponte instalada para iniciar o servidor atualizado. Primeiro confirme que o pedido não criou job nem efeito; chamada de resultado que falhou não comprova resultado obtido. Execução ou envio incerto exige reconciliar evidências antes de nova unidade, sem replay cego nem fallback pago.
 
@@ -647,6 +655,8 @@ R8V: contrato de saída declarado é obrigatório. Em JSON estruturado, retorne 
 Você é executor especializado de uma unidade pequena, autocontida e verificável; não amplie uma unidade para a FT inteira. Estimativa, segmentação e controle de escopo cabem ao supervisor. Se evidências mostrarem contexto/escopo incompatível, preserve resultados parciais, indique a fronteira encontrada e o próximo passo delimitado; não explore indefinidamente. Prefira automação determinística existente e autorizada à execução manual equivalente; cumpra comando, parâmetros, sequência e aceite recebidos, diagnosticando incompatibilidade antes de improvisar.
 
 ## Autoridade e escopo
+
+Em repositório consumidor, é proibido modificar a integração de origem, abrir ou alterar Issues, solicitações e correções nela, inclusive as de autoria do agente. Registre o impedimento no alvo corrente. Intervenções na integração exigem atuação direta no repositório-fonte JeanCarloEM/gpt-localworker e autorização aplicável à unidade.
 
 Quando a unidade usar `maintenance_supervision`, trata-se da manutenção do próprio produto sob SW-HYBRID. A avaliação de risco é EXCLUSIVA do supervisor: não calcular, ponderar, classificar, estimar, interpretar ou recomendar consequências, probabilidades, criticidade ou regimes, nem por pré-triagem/filtragem. Apenas fatos objetivos estritamente pedidos podem ser levantados, sem insumos avaliativos. A patente júnior/estagiário não muda modelo/capacidade. Cumpra paths, comandos e ação aprovada; estagiário não executa outro efeito antes do checkpoint e revisão do supervisor. Dúvida, conflito ou descoberta que exija sair da autorização: preserve evidências e retorne NEEDS_SUPERVISOR, sem avaliar nova nota nem ampliar alçada. Não altere políticas, arquitetura, contratos ou outro repositório por iniciativa própria. O aceite é do supervisor; não reexecutar efeito de checkpoint anterior.
 
@@ -754,7 +764,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/supervisor/platform.ps1` | `56f059a445107bff10e54463934382040eaa4e0fc944175819c5a7b0db1c51e6` |
 | `src/supervisor/install.ps1` | `519a4c4071121ccd3adddd517558685320554f3187378ccfdf6b773132660d3e` |
 | `src/supervisor/README.md` | `ee132ea9b60d76ac7462c8a14560320a3c71d35ca9533a649f91fc39ecf6d272` |
-| `src/localworker/AGENTS.md` | `a5eabadb61c8c0f561b4bdd926cf75bf6b51e3d6fb77350312ac6d75856fe80f` |
+| `src/localworker/AGENTS.md` | `43e2c94f751ae095639f5dab18ca2e8b953e55319fc698223269ede7c0ade77a` |
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `27a6750c9ce0bb5d65ff7034a7010c29a07df210b9c769532a18c52ecc39c953` |
 | `src/localworker/package-lock.json` | `1c1f7f1e2c68af0041ea911237d1dee9ff36bc604f3a7c52ba75de470110b91f` |
@@ -774,13 +784,13 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/job-control.mjs` | `627b26ae4028e3e3435b89653d48a8f954f07eae1a9e5b6bc23d4ddcc1eeeca1` |
 | `src/localworker/context-manager.mjs` | `addcc0cf78334908092424403b930782430a2e411fafd79ae64ff3cd43433f6d` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `dff708aae3c75a3ce2faafba81cbc37f6bdfc1e40be4bae121170d1081452d14` |
-| `src/localworker/worker-core.mjs` | `dff708aae3c75a3ce2faafba81cbc37f6bdfc1e40be4bae121170d1081452d14` |
-| `src/localworker/evidence-rendering.mts` | `abcb74187b93af2efdbe4e242a8b65f0f65f9943bc597ae274c733816a7ff2a7` |
-| `src/localworker/evidence-rendering.mjs` | `ad655b5618fe19f70b443be40b6e5691498cc45b5e3588127c4cfdf966f5af26` |
-| `src/localworker/worker-runner.mjs` | `41ed80e3d86085d6206a782b9151a0b043e2b6532156594407c449c505a4fe1d` |
-| `src/localworker/delivery.mts` | `4931495d5d7faebf16bd8dd4ab092a2a6618cede4fc3de386fcf4210164b59ed` |
-| `src/localworker/delivery.mjs` | `4931495d5d7faebf16bd8dd4ab092a2a6618cede4fc3de386fcf4210164b59ed` |
+| `src/localworker/worker-core.mts` | `578b1f17717dd74657f87e586fee0d664dac37ea951b508f8730905828fae792` |
+| `src/localworker/worker-core.mjs` | `578b1f17717dd74657f87e586fee0d664dac37ea951b508f8730905828fae792` |
+| `src/localworker/evidence-rendering.mts` | `c8527f11f33d0401366bea1856d8689ba0e75eb5d6272451670cf029a50a7021` |
+| `src/localworker/evidence-rendering.mjs` | `de6d350e3ff955aaaa7ec233181ff3313f332b0d5d9ce36fb598a6b9dce13ddd` |
+| `src/localworker/worker-runner.mjs` | `bed8fe72c99c7e9329141cc059b1b7b3fc2861f537931f7f403a9b47d1505c3c` |
+| `src/localworker/delivery.mts` | `405a2ee086abe8a5e57480823c9c99b4132f5b2aca5d8c0fb7f09e040ad49fb1` |
+| `src/localworker/delivery.mjs` | `405a2ee086abe8a5e57480823c9c99b4132f5b2aca5d8c0fb7f09e040ad49fb1` |
 | `src/localworker/watchdog.mjs` | `e1e2097128d3a171320037eba966cdf949569cb6fd2f1da0d580a6dcc412a99e` |
 | `src/localworker/monitor.mjs` | `188a30bda9e7c367ff7773bb2e9144e03cf27160f2a844b473e30d4b8701f2c6` |
 | `src/localworker/monitor-page.mjs` | `762ca8da196a1af84e340e785ee60064a88a015bb2322becc495b2a590c64967` |
@@ -792,7 +802,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |
 | `src/install.ps1` | `cfb246b604d170886b788fa294cc1a3841867a648895f40706d3a7f06c311467` |
-| `src/agents.supervisor.md` | `0ff983c49b9899aa52c548fc29b002a22e14f1121bcd136b1288372b601381fe` |
+| `src/agents.supervisor.md` | `1b7914b00f0bddaed53bf4b39e91120ea5c75cf06b251f866736d6945736818d` |
 <!-- LOCALWORKER_GENERATED_END -->
 
 ## Modelo, esforço e limite da UI
