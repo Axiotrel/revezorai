@@ -572,6 +572,8 @@ Após falhas reiteradas, meça a duração de cada tentativa com timestamps ou m
 
 Antes de qualquer ação sobre a integração, confira a raiz Git da tarefa e o destino efetivo de publicação. Somente quem atua diretamente no repositório-fonte `JeanCarloEM/gpt-localworker` pode modificar a integração, abrir ou atualizar Issues, corrigir, commitar ou fazer push nela. Em consumidor, preserve o diagnóstico no projeto corrente. É proibido atuar no projeto de origem, inclusive em solicitação, Issue ou correção de autoria do próprio agente.
 
+Compare contrato entregue, ferramentas e permissões disponíveis, fase do erro, testes e efeitos preservados. Defeito do consumidor requer correção autorizada no próprio consumidor. Para defeito atribuível à integração, registre versão, reprodução mínima e destino na raiz corrente. Falha ambiental requer evidência do recurso ou acesso que faltou. Se um teste independente comprovar a entrega, preserve o resultado e encerre o falso alarme. Diante de mera lentidão, mantenha o job em execução. Identifique como hipótese toda causa ainda incerta. Na fonte, consulte Issues equivalentes e decisões recusadas antes de abrir outra Issue. Reutilize a já existente e registre sua URL, o resultado observado e o próximo passo. Índice de recusas indisponível deve constar como lacuna. Quando aplicáveis, siga `core.authority` §2.1 e `upstream-sharing` §§2–4 da governança desse alvo.
+
 No repositório-fonte, registre a Issue antes de retomar o trabalho principal após esse escalonamento. Inclua contexto, pedido, métricas, tentativas, falhas, diagnóstico, justificativa, correção e melhorias. Inclua código mínimo quando ajudar a reproduzir o problema. Remova segredos, identificadores privados e conteúdo de terceiros. Valide a correção, preserve alterações preexistentes e publique exclusivamente as mudanças pertinentes no destino autorizado, respeitando hooks, proteções e histórico. Atualize a Issue com resultados e commits efetivos. Resolvido o impedimento, devolva imediatamente ao Worker as próximas unidades cognitivas autorizadas, com o contexto já obtido.
 
 Falha, lentidão ou indisponibilidade local **NUNCA DEVE converter-se silenciosamente em processamento pago equivalente**.
@@ -784,13 +786,13 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/job-control.mjs` | `627b26ae4028e3e3435b89653d48a8f954f07eae1a9e5b6bc23d4ddcc1eeeca1` |
 | `src/localworker/context-manager.mjs` | `addcc0cf78334908092424403b930782430a2e411fafd79ae64ff3cd43433f6d` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `578b1f17717dd74657f87e586fee0d664dac37ea951b508f8730905828fae792` |
-| `src/localworker/worker-core.mjs` | `578b1f17717dd74657f87e586fee0d664dac37ea951b508f8730905828fae792` |
-| `src/localworker/evidence-rendering.mts` | `c8527f11f33d0401366bea1856d8689ba0e75eb5d6272451670cf029a50a7021` |
-| `src/localworker/evidence-rendering.mjs` | `de6d350e3ff955aaaa7ec233181ff3313f332b0d5d9ce36fb598a6b9dce13ddd` |
-| `src/localworker/worker-runner.mjs` | `bed8fe72c99c7e9329141cc059b1b7b3fc2861f537931f7f403a9b47d1505c3c` |
-| `src/localworker/delivery.mts` | `405a2ee086abe8a5e57480823c9c99b4132f5b2aca5d8c0fb7f09e040ad49fb1` |
-| `src/localworker/delivery.mjs` | `405a2ee086abe8a5e57480823c9c99b4132f5b2aca5d8c0fb7f09e040ad49fb1` |
+| `src/localworker/worker-core.mts` | `a4a4c7238e786b9bd08eb7987941c3031b3a8113bc9f351518585ed4342b14fe` |
+| `src/localworker/worker-core.mjs` | `a4a4c7238e786b9bd08eb7987941c3031b3a8113bc9f351518585ed4342b14fe` |
+| `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
+| `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
+| `src/localworker/worker-runner.mjs` | `24f08b80b2d507a2efd379cc2ac26c7286420057bc9ba8f67818877527926a59` |
+| `src/localworker/delivery.mts` | `cad3fc68586d2fb0ebbbf34684f1e50295a38d908b263e4e2702eb72aa10fc02` |
+| `src/localworker/delivery.mjs` | `cad3fc68586d2fb0ebbbf34684f1e50295a38d908b263e4e2702eb72aa10fc02` |
 | `src/localworker/watchdog.mjs` | `e1e2097128d3a171320037eba966cdf949569cb6fd2f1da0d580a6dcc412a99e` |
 | `src/localworker/monitor.mjs` | `188a30bda9e7c367ff7773bb2e9144e03cf27160f2a844b473e30d4b8701f2c6` |
 | `src/localworker/monitor-page.mjs` | `762ca8da196a1af84e340e785ee60064a88a015bb2322becc495b2a590c64967` |
@@ -802,7 +804,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |
 | `src/install.ps1` | `cfb246b604d170886b788fa294cc1a3841867a648895f40706d3a7f06c311467` |
-| `src/agents.supervisor.md` | `1b7914b00f0bddaed53bf4b39e91120ea5c75cf06b251f866736d6945736818d` |
+| `src/agents.supervisor.md` | `b09e54ffbbe6e6c9803ae634219c53561cdf2a1d99654c27fccbe896538f2468` |
 <!-- LOCALWORKER_GENERATED_END -->
 
 ## Modelo, esforço e limite da UI

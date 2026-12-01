@@ -23,11 +23,11 @@ const source=await fs.readFile(path.join(root,'localworker/delivery.mts'),'utf8'
 const artifact=await fs.readFile(path.join(root,'localworker/delivery.mjs'),'utf8');
 const normalize=s=>s.replace(/\r\n/g,'\n').replace(/[ \t]+$/gm,'');
 assert.equal(artifact.split(AFTER_T3P).length,2);
-// A norma de roteamento também altera duas instruções do callback.
+// Compare as instruções de roteamento pelos seus prefixos estáveis.
 // Compare todo o restante com a referência histórica, inclusive a ordem.
 function normalizeRouting(text) {
   let result=normalize(text);
-  for(const prefix of ['Se uma implementação obrigatória terminou sem alterações','Não reinicie este job']){
+  for(const prefix of ['Se uma implementação obrigatória terminou sem alterações','Se houver WORKER_INFRA_ERROR','Não reinicie este job']){
     const lines=result.split('\n').filter(line=>line.trimStart().startsWith('"'+prefix));
     assert.equal(lines.length,1,prefix);
     assert.ok(lines[0].trimEnd().endsWith('",'));
@@ -43,6 +43,7 @@ for(const status of ['COMPLETED','FAILED']){
   assert.ok(message.includes(status==='COMPLETED'?'concluiu.':'terminou com FAILED.'));
   assert.ok(message.includes(AFTER_T3P));
   assert.ok(!message.includes(BEFORE_T3P));
+  for(const text of ['contrato, permissões, ambiente e efeitos','defeito do consumidor','defeito da integração','limitação ambiental','falso alarme','na raiz corrente','Issues equivalentes e decisões recusadas'])assert.ok(message.includes(text),text);
   for(const text of ['Consulte local_result uma única vez','local_review','ESTADO GIT DETERMINÍSTICO','WORKER_INFRA_ERROR','SW-HYBRID','Não reinicie este job'])assert.ok(message.includes(text),text);
   for(const text of ['expect_changes=true','ferramentas determinísticas gratuitas diretamente','trabalho cognitivo autorizado','Em consumidor, registre o impedimento localmente','exigem atuação direta no repositório-fonte','inclusive para Issues do próprio agente','C≤7'])assert.ok(message.includes(text),text);
 }

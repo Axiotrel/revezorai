@@ -1356,6 +1356,46 @@ export async function unloadWorkerModelR8N() {
   } finally { clearTimeout(timer); }
 }
 
+function receiptModelName(value) {
+  return typeof value === 'string' && value.length <= 160 &&
+    /^[\w-]+(?:[./:-][\w-]+)*$/u.test(value) ? value : null;
+}
+
+export async function sampleLoadedModel(reported, getModels = () =>
+  ollamaPostJson(null, AbortSignal.timeout(1000), 'api/ps', 'GET')) {
+  if (!receiptModelName(reported)) return null;
+  const observed_at = new Date().toISOString();
+  try {
+    const { models } = await getModels();
+    const candidates = models.filter(item => [item.name, item.model].some(name =>
+      name === reported || name === reported + ':latest'));
+    if (candidates.length === 1) {
+      const { digest, context_length } = candidates[0];
+      return { reported, observed_at, source: 'api/ps', status: 'matched',
+        digest: typeof digest === 'string' && /^(?:sha256:)?[a-f0-9]{64}$/i.test(digest) ? digest : null,
+        context_length: Number.isSafeInteger(context_length) && context_length > 0 ? context_length : null };
+    }
+    return { reported, observed_at, source: 'api/ps', status: candidates.length ? 'ambiguous' : 'not_loaded', digest: null };
+  } catch {
+    return { reported, observed_at, source: 'api/ps', status: 'unavailable', digest: null };
+  }
+}
+
+export async function updateModelReceipt(receipt, event) {
+  if (event.phase === 'ollama_request' && (event.requested_model !== receipt.requested_model ||
+      JSON.stringify(event.options_sent) !== JSON.stringify(receipt.options_sent))) {
+    receipt.requested_model = event.requested_model;
+    receipt.options_sent = event.options_sent;
+    return true;
+  }
+  if (event.phase === 'ollama_response' && event.reported_model !== receipt.reported_model) {
+    receipt.reported_model = event.reported_model;
+    receipt.loaded_model_sample = await sampleLoadedModel(event.reported_model);
+    return true;
+  }
+  return false;
+}
+
 async function ollamaChat(messages, tools, timeoutMs, onProgress = async () => {}, gpuPolicy = { layers: null }, contextTokens = CONTEXT_TOKENS_C7M, responseFormat = null) {
   const deadline = Number.isFinite(timeoutMs) ? Date.now() + timeoutMs : Infinity;
   for (let attempt = 1; attempt <= OLLAMA_ATTEMPTS; attempt++) {
@@ -1375,9 +1415,11 @@ async function ollamaChat(messages, tools, timeoutMs, onProgress = async () => {
     const controller = new AbortController();
     const timer = Number.isFinite(remaining) ? setTimeout(() => controller.abort(), remaining) : null;
     try {
-      await onProgress({ phase: "ollama_request", attempt });
+      await onProgress({ phase: "ollama_request", attempt, requested_model: receiptModelName(MODEL),
+        options_sent: options, active_messages: messages.length,
+        active_tool_messages: messages.filter(message => message.role === 'tool').length });
       const result = await ollamaPostJson(body, controller.signal);
-      await onProgress({ phase: "ollama_response", attempt,
+      await onProgress({ phase: "ollama_response", attempt, reported_model: receiptModelName(result.model),
         prompt_tokens: result.prompt_eval_count ?? null,
         output_tokens: result.eval_count ?? null,
         eval_duration_ms: result.eval_duration == null ? null : Math.round(result.eval_duration / 1e6) });
@@ -1927,6 +1969,8 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
         tool: toolName, reason: blockedReason ?? "quatro ações sem progresso verificável",
         diagnostic: assessment.kind, sequence: assessment.sequence });
       await onProgress({ phase: "tool_result", step: step + 1, tool: toolName, resource, outcome, duration_ms: Date.now() - startedTool,
+        ...(toolName === 'context_recall' && /^c\d{4}$/u.test(args.checkpoint_id) &&
+          Number.isSafeInteger(args.entry_index) ? { checkpoint_id: args.checkpoint_id, entry_index: args.entry_index } : {}),
         diagnostic, failure_class: actionError ? assessment.kind : null, progress: assessment.progress,
         stagnant_actions: assessment.stagnant_actions });
 

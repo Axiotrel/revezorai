@@ -6,8 +6,23 @@ export function createFailureTrace() {
   const recent: object[] = [];
   let actions = 0;
   let capacity: object | null = null;
+  let compaction: object | null = null;
+  let active: object | null = null;
+  let blocked: object | null = null;
   return {
     observe(event) {
+      if (event.phase === 'context_compacted') {
+        const { checkpoint_id, context_before_tokens, context_after_tokens, context_limit_tokens } = event;
+        compaction = { checkpoint_id, context_before_tokens, context_after_tokens, context_limit_tokens };
+      }
+      if (event.phase === 'ollama_request') {
+        const { active_messages, active_tool_messages } = event;
+        active = { active_messages, active_tool_messages };
+      }
+      if (event.phase === 'strategy_blocked') {
+        const { step, tool, diagnostic } = event;
+        blocked = { step, tool, diagnostic };
+      }
       if (event.phase === 'resource_budget' || event.phase === 'resource_wait') {
         const { cpu_threads, ram_available_bytes, ram_reserve_bytes, gpu_free_mib, gpu_reserve_mib } = event;
         capacity = { phase: event.phase, cpu_threads, ram_available_bytes, ram_reserve_bytes, gpu_free_mib, gpu_reserve_mib };
@@ -15,7 +30,9 @@ export function createFailureTrace() {
       if (event.phase !== 'tool_result') return;
       actions++;
       const { step, tool, resource, outcome, duration_ms, failure_class } = event;
-      recent.push({ step, tool, resource, outcome, duration_ms, failure_class });
+      const { progress, stagnant_actions, checkpoint_id, entry_index } = event;
+      recent.push({ step, tool, resource, outcome, duration_ms, failure_class, progress, stagnant_actions,
+        checkpoint_id, entry_index });
       if (recent.length > 8) recent.shift();
     },
     render(kind, state, elapsedMs) {
@@ -25,6 +42,7 @@ export function createFailureTrace() {
       return 'DIAGNÓSTICO DA EXECUÇÃO\n' + JSON.stringify({
         phase: state.phase, step: state.step, elapsed_ms: elapsedMs, actions_with_result: actions,
         omitted_actions: actions - recent.length, recent_actions: recent, last_capacity: capacity,
+        last_compaction: compaction, last_request_context: active, blocked_strategy: blocked,
         next, evidence: 'worker.log',
       });
     },

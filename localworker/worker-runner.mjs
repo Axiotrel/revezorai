@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { runLocalAnalysis, WorkerIncompleteError, SupervisorCheckpointError } from "./worker-core.mjs";
+import { runLocalAnalysis, updateModelReceipt, WorkerIncompleteError, SupervisorCheckpointError } from "./worker-core.mjs";
 import { getState, setState, jobDir, readJson, atomicText, recordLatency } from "./job-store.mjs";
 import { deliver } from "./delivery.mjs";
 import { createFailureTrace } from "./evidence-rendering.mjs";
@@ -78,11 +78,21 @@ async function main() {
     const bytes = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), name));
     runtime[name] = createHash("sha256").update(bytes).digest("hex");
   }
-  await atomicText(path.join(dir,"runtime.json"),JSON.stringify({schema:1,node:process.version,files:runtime},null,2));
+  const receipt = { schema: 1, node: process.version, files: runtime,
+    execution: request.command_sequence?.length ? 'command_sequence' : 'model_requested',
+    requested_model: null, options_sent: null, reported_model: null, loaded_model_sample: null };
+  const saveReceipt = () => atomicText(path.join(dir, "runtime.json"), JSON.stringify(receipt, null, 2));
+  await saveReceipt();
     const result = await runLocalAnalysis(request.repoPath, request.task, request.mode, async event => {
       const at = new Date().toISOString();
       await appendAuditK9P(event, at);
       failureTrace.observe(event);
+      if (await updateModelReceipt(receipt, event)) {
+        try { await saveReceipt(); }
+        catch {
+          await appendAuditK9P({ phase: "runtime_receipt_write_failed", source_event: event.phase }, at).catch(() => {});
+        }
+      }
       pendingHeartbeat = pendingHeartbeat.then(async () => {
         state = { ...state, last_event_at: at, phase: event.phase, step: event.step ?? state.step,
           tool: event.tool ?? state.tool, resource: event.resource ?? state.resource,

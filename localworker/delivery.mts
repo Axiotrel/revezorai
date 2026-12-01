@@ -47,7 +47,7 @@ export function queueMessage(id, state) {
     "Se uma implementação obrigatória terminou sem alterações, preserve a exploração e segmente a execução pendente. Para nova delegação cognitiva, use expect_changes=true.",
     "Compare afirmações sobre o estado Git com a seção ESTADO GIT DETERMINÍSTICO do resultado e corrija qualquer divergência.",
     `Se o transporte MCP estiver fechado, leia apenas os artefatos persistidos em ${dir} (state.json e result.md ou error.txt) para obter o resultado, sem reiniciar a análise.`,
-    "Se houver WORKER_INFRA_ERROR, diagnostique a causa e corrija a integração ou o ambiente dentro do escopo autorizado; não refaça a tarefa delegada no supervisor.",
+    "Se houver WORKER_INFRA_ERROR, confira contrato, permissões, ambiente e efeitos. Distinga defeito do consumidor, defeito da integração, limitação ambiental e falso alarme. Registre evidência e hipótese na raiz corrente. Na fonte, confira Issues equivalentes e decisões recusadas. Preserve o trabalho delegado.",
     "Não reinicie este job. Identifique estágio e causa, preserve resultados parciais e use ferramentas determinísticas gratuitas diretamente. Se restar trabalho cognitivo autorizado, crie nova unidade pequena com mudança material verificável. Após falhas reiteradas, aplique o registro de métricas, a reformulação e a norma do supervisor. Em consumidor, registre o impedimento localmente. Issues, correções, commits e pushes da integração exigem atuação direta no repositório-fonte, inclusive para Issues do próprio agente. Preserve limites e permissões. Manutenção própria pelo Worker exige SW-HYBRID adotado, contrato válido e C≤7.",
   ].join(" ");
 }

@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs/promises';
+import { createServer } from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+
+test('edição e teste com servidor Ollama simulado e paridade do módulo distribuído', async t => {
+  const parent = await fs.realpath(os.tmpdir());
+  const repo = await fs.mkdtemp(path.join(parent, 'model-receipt-'));
+  t.after(async () => {
+    assert.equal(path.dirname(await fs.realpath(repo)), parent);
+    await fs.rm(repo, { recursive: true, force: true });
+  });
+  execFileSync('git', ['init', '--quiet', repo], { windowsHide: true });
+  await fs.writeFile(path.join(repo, 'soma.cjs'), 'module.exports = (a, b) => a - b;\n');
+  const actions = [
+    { name: 'edit_file', arguments: { path: 'soma.cjs', before: 'a - b', after: 'a + b' } },
+    { name: 'run_authorized_command', arguments: { id: 'validar' } },
+  ];
+  const sent = [];
+  const digest = 'e'.repeat(64);
+  let samples = 0;
+  const server = createServer(async (req, res) => {
+    if (req.url === '/api/ps') {
+      samples++;
+      return res.end(JSON.stringify({ models: [{ name: 'fixture:latest', digest, context_length: 32768 }] }));
+    }
+    if (req.url !== '/api/chat') { res.writeHead(404); return res.end(); }
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const payload = JSON.parse(Buffer.concat(chunks).toString());
+    sent.push(payload.options);
+    const action = actions[sent.length - 1];
+    res.end(JSON.stringify({ model: 'fixture:latest', message: action ?
+      { role: 'assistant', content: '', tool_calls: [{ function: action }] } :
+      { role: 'assistant', content: 'Edição e teste finalizados.' }, prompt_eval_count: 150 }));
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  process.env.OLLAMA_URL = 'http://127.0.0.1:' + server.address().port;
+  process.env.LOCAL_MODEL = 'fixture';
+  process.env.LOCAL_WORKER_TIMEOUT_MS = '20000';
+  delete process.env.LOCAL_WORKER_JOB_ID;
+  const moduleBytes = prefix => fs.readFile(new URL(prefix + 'localworker/worker-core.mjs', import.meta.url), 'utf8');
+  const normalize = text => text.replace(/\r\n/g, '\n');
+  assert.equal(normalize(await moduleBytes('../')), normalize(await moduleBytes('../src/')));
+  const { runLocalAnalysis, updateModelReceipt, sampleLoadedModel } = await import('../localworker/worker-core.mjs');
+  const receipt = { requested_model: null, reported_model: null, options_sent: null, loaded_model_sample: null };
+  const events = [];
+  const command = { id: 'validar', program: process.execPath, mode: 'read-only',
+    args: ['-e', "require('node:assert/strict').equal(require('./soma.cjs')(2,3),5)"] };
+  await runLocalAnalysis(repo, 'Corrigir a soma e validar 2 + 3.', 'write', async event => {
+    events.push(event);
+    await updateModelReceipt(receipt, event);
+  }, [command], true, ['soma.cjs'], false, 0, 5, { required_command_ids: ['validar'] });
+  assert.equal(await fs.readFile(path.join(repo, 'soma.cjs'), 'utf8'), 'module.exports = (a, b) => a + b;\n');
+  assert.ok(events.some(e => e.phase === 'completion_verified' && e.declared_changes_verified));
+  assert.ok(events.some(e => e.phase === 'tool_result' && e.tool === 'run_authorized_command' && e.outcome === 'ok'));
+  assert.deepEqual(events.filter(e => e.phase === 'ollama_request').map(e => e.options_sent), sent);
+  assert.equal(receipt.requested_model, 'fixture');
+  assert.equal(receipt.reported_model, 'fixture:latest');
+  assert.equal(receipt.loaded_model_sample.digest, digest);
+  assert.equal(receipt.loaded_model_sample.context_length, 32768);
+  assert.equal(samples, 1);
+  const lookup = models => sampleLoadedModel('fixture', async () => ({ models }));
+  assert.equal((await lookup([{ name: 'other', digest }])).status, 'not_loaded');
+  assert.equal((await lookup([{ name: 'fixture' }, { name: 'fixture:latest' }])).status, 'ambiguous');
+  assert.equal((await lookup([{ name: 'fixture', digest: 'invalid' }])).digest, null);
+  assert.equal((await sampleLoadedModel('fixture', () => { throw Error('indisponível'); })).status, 'unavailable');
+  assert.equal(await sampleLoadedModel('https://invalid.example/', () => assert.fail()), null);
+});
