@@ -1,0 +1,23 @@
+{
+  "schema": "agents-state-migration/v1",
+  "generatedAt": "2026-11-30T23:44:49.746Z",
+  "entries": [
+    {
+      "source": "TODO.ia.md",
+      "destination": ".ia.rules/state/TODO.ia.md",
+      "sha256": "7ed0769d89c880084f4a88eec2f66213c59f6faf400f0096c4e536703141383d"
+    },
+    {
+      "source": ".ia.rules/continue.ia",
+      "destination": ".ia.rules/state/continue.ia",
+      "sha256": "db39d7363bbf96191a2bb0f567ae1a9d5a4ed289edc8150323a60c3e5913b72b"
+    }
+  ],
+  "continue_history": {
+    "source": ".ia.rules/state/continue.ia",
+    "destination": ".ia.rules/state/requests/FT-AUDIT-TODO-20261127/historico-ate-2026-11-30.ia",
+    "sha256_utf8_lf": "db39d7363bbf96191a2bb0f567ae1a9d5a4ed289edc8150323a60c3e5913b72b",
+    "lines": 54,
+    "date": "2026-12-01"
+  }
+}

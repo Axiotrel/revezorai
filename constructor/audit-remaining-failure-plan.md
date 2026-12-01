@@ -629,3 +629,12 @@ Extrair pedido, três argv, eventos, corpo532chars e Git parcial. Sem executar/i
 Orçamento conservador≤9000chars (request4750/eventos689/Git877/corpo escapado1064/demais≤1600), limite13000/R8V1600 e teto16000. Agrupamento preliminar com fd51d644 excederia16262; segmentado antes de criar job, sem repetição. Pedido privado completed-strategy-c62s-request.json. Sequência/requiredcommands retained_second_strategy única vez,15s/networkfalse/repeatablefalse.
 
 Confirmar identidade/cwd/ACTIVE; start único/RUNNING→handoff→aviso/links→N7C ou impedimento→encerrar sem polling. Callback resultado uma vez→revisão proporcional/I2O/Git→Q8S→cobertura. Resultado de teste deve estar no recibo, não apenas no fonte.
+
+
+## C63E — esgotamento histórico de duas estratégias FT105
+
+C62S74fdb034 recebido uma vez, examinado e Q8S10 pela extração. Segunda estratégia explícita aceita no teste incremental, sem retry automático/core/gateglobal. Cobertura421/453,32 pendentes; CANCELLED excluídos. Próximo fd51d644-0eaf-4de0-a096-498695474113: unidade3 de teste real exit3/4, dois runs/zero reads/dois resultados exhausted/erro técnico/estado intacto e casos anteriores. Bloqueio permanece fora do microescopo.
+
+Extrair pedido, argv patch/types/test, eventos, corpo569chars e Git parcial; não executar/importar/compilar TS/testes capturados, editar outra raiz ou código atual. C5/júnior/read-only/expect_changes=false/commit_policy=supervisor; risco/aceite exclusivos do supervisor. Fontes abd15bcf/F8E35fb663c/hashes/ID/status/expectchangestrue/checkpoints0/ordem/corpo≤1000/offsets/header/SHA. ExtratorC62S adaptado; sintaxe/SW-HYBRID/R8V válidos; scope 3912bb09629b0f0d392378fa7ba2171deedfdb9c3a76bd1b8520476999717931.
+
+Orçamento≤9000chars (request3990/eventos689/Git877/corpo escapado1138/demais≤1600), limite13000/R8V1600/teto16000. Sequência/requiredcommands retained_exhausted_strategies única vez,15s/networkfalse/repeatablefalse. Pedido privado completed-exhaustion-c63e-request.json. Confirmar identidade/cwd/ACTIVE; start único/RUNNING→handoff→aviso/links→N7C ou impedimento→encerrar sem polling. Callback resultado uma vez→revisão proporcional/I2O/Git→Q8S→cobertura. Sem repetir casos aprovados ou promover marcador a prova além dos asserts/fonte.

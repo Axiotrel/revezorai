@@ -35,7 +35,23 @@
       "partial": true
     }
   ],
-  "packet_sha256": "25eea04dc881bfe010b8b5b0c4ffc2f9c3c4128d800dffbcf99f8edd48d23cb3",
-  "scope_sha256": "88f7a6f6b043226a8c7a8455e0f6bbecb9d24bb87320b2df671f0d4c991739c9",
-  "incorporation": "Analise/conciliação inicial; sem aceite global."
+  "packet_sha256": "4e0ae2df30e92b1104f36f51083265cc03a928727143871cd432af1795b0663d",
+  "scope_sha256": "98a180d45257fa2bdbf766bfeb7f98e56d6ac0d2e7f44e16492a299f62efc7b9",
+  "incorporation": "Captura histórica revisada, TODO canônico inicializado e teste direto da medição concluído. Ver constructor/todo-assessment-2026-11-27.md para os limites de aceite.",
+  "continuations": [
+    {
+      "date": "2026-11-30",
+      "source": "continuacao-2026-11-30.md",
+      "preservation": "todo-migration.json"
+    },
+    {
+      "date": "2026-11-30",
+      "source": "resposta do usuário neste chat sobre a ausência de extrato de custos",
+      "text": "Não possuo. POde fazer o teste manual se for necessário - ou implementar mecanismo que não consumo recursos pagos que seja capaz de medir sem despender recursos significativos do computador.",
+      "delivery": "constructor/supervisor-usage.mts"
+    }
+  ],
+  "initial_packet_sha256": "25eea04dc881bfe010b8b5b0c4ffc2f9c3c4128d800dffbcf99f8edd48d23cb3",
+  "job_id": "3e4b369c-098f-4bd9-8180-4bf1874e7cf4",
+  "evidence_selection": "TODO integral; C2/C7/C9 e trechos finais selecionados, com linhas originais; request-reduced.json11147chars; anterior recusado sem job"
 }

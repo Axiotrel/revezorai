@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "date": "2026-11-30",
+  "source": "TODO.ia.md",
+  "original_sha256": "025ee32987e5f305ab8b7c56449c982421cc70605ad289d52512521e722e9ce0",
+  "destination": ".ia.rules/state/TODO.ia.md",
+  "prepared_sha256": "650a35a8a269606d07b3b13c5cb81dcfaa0e098122aa841d064579dcb9eb3bfa",
+  "governance_source": ".ia.rules/scenarios/governance/state-and-todo.md",
+  "governance_sha256": "ca49b70cedbb5a08f67b49c78c95beab0f6ee040d4c3f59cab571ff4840573e7",
+  "root_count": 1,
+  "criteria": [
+    {
+      "source_line": 4,
+      "status": "🔎"
+    },
+    {
+      "source_line": 5,
+      "status": "🔎"
+    },
+    {
+      "source_line": 6,
+      "status": "🔎"
+    },
+    {
+      "source_line": 7,
+      "status": "🔎"
+    },
+    {
+      "source_line": 8,
+      "status": "✅"
+    },
+    {
+      "source_line": 9,
+      "status": "🔎"
+    },
+    {
+      "source_line": 10,
+      "status": "🔎"
+    }
+  ],
+  "reversal": "Recortar o bloco original após o marcador # TO-DOs até a nota FT-AUDIT-TODO-20261127, restaurar os sete prefixos subordinados a dois espaços, hífen e [ ] em sua ordem; SHA-256 sobre os bytes CRLF originais.",
+  "steering": "continuacao-2026-11-30.md",
+  "steering_sha256": "a68c2503c2a6cc07c8e547be07903d28dfe6c00f14d81bf9677ca52f0b4141b9",
+  "continue": {
+    "source": ".ia.rules/state/continue.ia",
+    "original_sha256": "9a1fb325276c66455a529a6bd51ddd6db43fe65bb3382122420473f36568f8cd",
+    "updated_sha256": "11870e670ffce5806b9dfcc8df4187f24bb2b18319f5f946adcd6b6aa95be4f4",
+    "unchanged_suffix_sha256": "f589b897755ddbc9aca510f5da2c7baf6151f377e04911b0767ce12a7fe2b584",
+    "legacy_projection_present_before": false
+  }
+}

@@ -1,5 +1,9 @@
 # Reconciliação da auditoria — 23/10/2026
 
+## Fechamento da captura em 30/11/2026
+
+O conjunto examinado passou de 427 para 453 com 26 revisões identificadas na tabela de `audit-review-2026-10-23.md`. A união dos 264 IDs anteriores e dos 198 da tabela tem nove IDs em comum e coincide exatamente com os 453 IDs do inventário. O único registro ativo no instante da captura é o próprio coletor, cujo recibo posterior já havia sido examinado. Os 26 acréscimos preservam o hash do relatório predecessor quando removidos. A prova privada `coverage-reconciliation-2026-11-30-final.json` tem SHA-256 `f1a061b5e8d68c35929c2de5cb4822d0284b240ad2c28fa85a63ae89bc8c0730`. O universo é fixo e as ressalvas de cada caso permanecem válidas.
+
 ## Estado comprovado
 
 A captura de 15/10 contém 264 jobs não cancelados. Seus 67 registros incrementais foram revisados em `audit-review-2026-10-15.md`, com correções e limitações explícitas. A comparação dos IDs encontrou 67 linhas, sem ausência, duplicação ou registro extra. Isso não significa que todos os trabalhos históricos tenham sido concluídos.
@@ -1486,3 +1490,53 @@ N7C: nenhum mecanismo nativo exposto ligado à conversa viva, nem percentual bar
 ## Checkpoint C62S
 
 Resultado74fdb034 recebido uma vez, examinado e Q8S10 revision1 registrado. Teste incremental da segunda estratégia aceito com stdout real, fonte de sucesso vinculada ao checkpointC61R e limites de base/dependências. Não core/retry automático ou conclusãoFT105. Git histórico dev/ahead4 distinto de main limpo do auditor. Cobertura421/453,32 pendentes; CANCELLED excluídos. Provas privadas completed-strategy-c62s-*.json; cobertura SHA256 47adcc53024352fc9dc8bf2c6256493d4248497e4ec10d4f407a6fdf7fac3411. Sem replay de testes históricos.
+
+## Checkpoint C63E 2026-11-27
+
+0828ead3 recebidoUMAvez/Q8S7rev1. Pedido/patch/stdout sustentam teste incremental:2runs/0reads/2exhausted/estadosvalue0/erroEXECUTE_RESILIENT_FAILED, casos anteriores executados. Acrescentado erro tecnico omitido pelo Worker; sem codigo historico executado, core/retryautomatico/bloqueio/gateglobalFT105. Corpo563chars, nao569 do plano.
+
+Cobertura predecessora coverage-reconciliation-2026-10-25.json SHA47adcc53024352fc9dc8bf2c6256493d4248497e4ec10d4f407a6fdf7fac3411 e cinco fontes conferidas antes da alteracao. Novo coverage-reconciliation-2026-11-27-c63e.json SHAab80dbb7013c933e6c9804bdbf8f98b6709f51efe57cd520c7560f0086efac9c:422/453,31pendentes, IDs/cardinalidades sem duplicacao. Captura fixa/CANCELLEDexcluidos; sem recapturar auditores. Commit/pushbloqueadoauto-review, alteracoes locais nao publicadas.
+
+Proxima unidade C64: ef423bba encerramento tecnico/documental FT105, pedido preserva aceitehumano pendente e nega gateglobal. Extracao direta JSON/argv/recibos/corpo396chars, hashes/offsets conferidos; sem executar codigo historico. Pacote compacto7385chars, Githeaderdev/ahead7historico com paths omitidos explicitamente e preservados no bruto. Examinar fonte independente de preservacao de outrasFTs, nao inferir por marker de stdout.
+
+Handoff C64: job59f04234-ad3e-4db0-b0b5-d401ad6a242f RUNNING/R8V1, chat01a21cfa-c416-7fc2-acfa-cf403c53e85c/C:\auto-local. Request privado todo-equalization-2026-11-27/c64-closure-request.json. Retomar local_result UMAvez, conferir record/verify versus pedido e fonte independente de preservacao, Q8S, incorporar somenteef423bba se sustentado; cobertura atual422/453,31pendentes. Sem codigo historico/replay/recaptura; N7Csemrota/medicaoautor., impedimento; sempolling. Commit/pushbloqueadoauto-review, fontesherdadaspreservadas.
+
+## Checkpoint C64 2026-11-27
+
+59f04234 recebidoUMAvez/Q8S7rev1; encerramento tecnico ef423bba aceito com developerValidated:false e gate global pendente. Baseline canonico anterior before.json sustenta comparacao delimitada de outrasFTs no continue; nao apenas literals do proprio teste. Corpo396chars, record/verify exit0; sem diff integral/autoria de herdadas/prova global. Sem codigo historico executado. Cobertura423/453,30pendentes; arquivo coverage-reconciliation-2026-11-27-c64.json SHA177aadf401da86549accfe80cf3a4a1f2df398e5febfbff407bf4195b94fea81, conjuntos/cardinalidades conferidos e predecessorab80dbb preservado.
+
+Proximo C65: cb040a56 FT107/U3D1, derivacao payload/legenda pequena e deterministica apos releituras do predecessor. Pedido nega matriz/composicao neste checkpoint, exige build/verify e financeiros intactos. Dados de captura/facts selados, corpo/offset/hash, create/build/verify exit0; pacote6244chars completo de argv, footerheader e SHA, caminhos omitidos explicitamente. Nao executar outra raiz nem repetir predecessor.
+
+Handoff C65: jobad14fce5-0739-4dc5-970a-1ee197c7019b RUNNING/R8V1, destino01a21cfa-c416-7fc2-acfa-cf403c53e85c/C:\auto-local. Request privado todo-equalization-2026-11-27/c65-u3d1-request.json; fonte c65-u3d1-evidence.json. RetornoUMAvez, revisar pedido/argv/stdout/origemexpectativas e limites, Q8S; incorporar cb040a56 somente se sustentado. Atual423/453,30pendentes; sem replay/negocio/codigo historico. N7Cimpedido: semrota/medicaoautor.;sempolling. Commit/pushbloqueadoauto-review.
+
+## Checkpoint C65 2026-11-27
+
+ad14fce5 recebidoUMAvez/Q8S7rev1; cb040a56 incorporado com aceite local derivacao/testes e origem mista de expectativas. Matriz/composicao/contrato integral/UX/FT107 nao concluidos. Proximo candidato dependente bb98c72d U3D2: biblioteca madura injetada, H/Byte, limite dimensional e teste dos cinco payloads; pacote c66-u3d2-evidence.json ja extraido sem executar historico.
+
+Cobertura424/453,29pendentes na captura fixa; coverage-reconciliation-2026-11-27-c65.json SHA700236e4f4d99f711b25040e4bad5843a7ab577f537d9bf2f6bed33b55bb6254. Cinco fontes/predecessor/conjuntos conferidos; sem recaptura dos auditores. TODOglobalpendente, sem codigo historico executado. Commit/pushbloqueadoauto-review, sem contorno.
+
+Handoff C66: job66180b1d-2ace-45b8-835b-0decf3395229 RUNNING/R8V1, destino01a21cfa-c416-7fc2-acfa-cf403c53e85c/C:\auto-local. Request privado todo-equalization-2026-11-27/c66-u3d2-request.json; evidencia c66-u3d2-evidence.json. RetornoUMAvez, revisar argv/asserts/stdout/origemexpectativas/limites H-Byte-matriz, Q8S; incorporar bb98c72d somente se sustentado. Atual424/453,29pendentes; sem codigo historico/replay/recaptura. N7Cimpedido: semrota/medicaoautor.;sempolling. Commit/pushbloqueadoauto-review. Receitas deterministicas de extracao/cobertura/preparacao preservadas no store desta sessao para evitar reescrever orquestracao; nao sao novo runtime do produto.
+
+## Checkpoint C66 2026-11-27
+
+66180b1d recebidoUMAvez/Q8S8rev1; bb98c72d incorporado com aceite do adaptador/cinco matrizes byte exact. Guarda dimensional implementada, negativo nao demonstrado; composicao/UI/FT107 pendentes. Proximo bb93446f U4B: funcoes reutilizaveis de copia/encurtamento/PNG, mocks Clipboard/toBlob e ausencia de UI/clipboard real. Pacote c67-u4b-evidence.json extraido sem executar historico.
+
+Cobertura425/453,28pendentes na captura fixa; coverage-reconciliation-2026-11-27-c66.json SHA7ce3c893940506e5d2ba58db185fa8c7b0621c030dc7482cb61a8e9abfadec6b. Cinco fontes/predecessor/conjuntos conferidos; sem recaptura dos auditores. TODOglobalpendente, sem codigo historico executado. Commit/pushbloqueadoauto-review, sem contorno.
+
+Handoff C67: job28b1e5c2-f1f8-4b1c-a4fb-ca53a4d81f36 RUNNING/R8V1, destino01a21cfa-c416-7fc2-acfa-cf403c53e85c/C:\auto-local. Request privado todo-equalization-2026-11-27/c67-u4b-request.json; evidencia c67-u4b-evidence.json. RetornoUMAvez, revisar copia/encurtamento/PNG/erros/mocks/origemexpectativas, Q8S; incorporar bb93446f somente se sustentado. Atual425/453,28pendentes; sem codigo historico/replay/recaptura. N7Cimpedido semrota/medicaoautor.;sempolling. Commit/pushbloqueadoauto-review. Receitas audit_extract_recipe/audit_coverage_recipe/audit_prepare_recipe no store da sessao reduzem orquestracao repetida, sem novo runtime.
+
+## Checkpoint C67 2026-11-27
+
+28b1e5c2 recebidoUMAvez/Q8S7rev1; bb93446f incorporado: helpers/mocks e origem mista de expectativas, sem APIs/UI reais. Proximo da2d7453/U4C1b: tres GET exatos pinados apos filtro por prefixo excessivo; somente aquisicao de candidatos/licenca e metadata, sem integracao/publicacao. Pacote c68-u4c1b-evidence.json ja extraido, sem downloads ou codigo historico.
+
+Cobertura426/453,27pendentes na captura fixa; coverage-reconciliation-2026-11-27-c67.json SHAacd19674bc1ca500b4edc49695c30fa38b28978291ce4479d04a51b7ad60be8a. Cinco fontes/predecessor/conjuntos conferidos; sem recaptura dos auditores. TODOglobalpendente, sem codigo historico executado. Commit/pushbloqueadoauto-review, sem contorno.
+
+Handoff C68: job7d35f3d2-1cbe-42f5-8d12-e6d139af3518 RUNNING/R8V1, destino01a21cfa-c416-7fc2-acfa-cf403c53e85c/C:\auto-local. Request privado todo-equalization-2026-11-27/c68-u4c1b-request.json; evidencia c68-u4c1b-evidence.json. RetornoUMAvez, revisar3GET pinados/hash/PNG128/alpha/licenca e limites identidadevisual/integracao/direitosterceiros, Q8S; incorporar da2d7453 somente se sustentado. Atual426/453,27pendentes; sem HTTP/codigo historico/replay/recaptura. N7Cimpedido semrota/medicaoautor.;sempolling. Commit/pushbloqueadoauto-review. Receitas de extracao/cobertura/preparacao no store da sessao para reduzir orquestracao repetida.
+
+## Checkpoint C68 2026-11-27
+
+7d35f3d2 recebidoUMAvez/Q8S7rev1; da2d7453 incorporado como aquisicao pinada limitada. Supervisor acrescenta provas omitidas de commit/tresGET/PNG128/sem_discovery. Proximo d86bae63/U4E2: instalar somente ecash/tron pinados, catalogo4 e compartilhamento XEC/moeda-rede/BTTC-redeTRON, financeiro e atribuicoes; BNB/BitTorrent excluidos. Pacote c69-u4e2-evidence.json extraido sem executar historico.
+
+Cobertura427/453,26pendentes na captura fixa; coverage-reconciliation-2026-11-27-c68.json SHAa4ad9fe2384564a0dedaeb86f218066aad551aba4132ebf077df71c29eab30d8. Cinco fontes/predecessor/conjuntos conferidos; sem recaptura dos auditores. TODOglobalpendente, sem codigo historico executado. Commit/pushbloqueadoauto-review, sem contorno.
+
+Handoff C69: job6e6d1033-084c-42cd-bc11-e70429ccacb1 RUNNING/R8V1, destino01a21cfa-c416-7fc2-acfa-cf403c53e85c/C:\auto-local. Request privado todo-equalization-2026-11-27/c69-u4e2-request.json; evidencia c69-u4e2-evidence.json. RetornoUMAvez, revisar catalogo4/XEC-BTTC/PNG/financeiro/atribuicoes/limites da prova visual e dependencias, Q8S; incorporar d86bae63 somente se sustentado. Atual427/453,26pendentes; sem HTTP/codigo historico/replay/recaptura. N7Cimpedido: catalogo rechecado neste turno sem ferramenta nativa/medicaoautor.;sempolling. Commit/pushbloqueadoauto-review. Receitas de extracao/cobertura/preparacao no store da sessao reduzem orquestracao repetida.
