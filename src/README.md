@@ -109,7 +109,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/supervisor/README.md` | `81d4e394bdb9aa195d7057993a7fa40d1a36cab798d90162ddeaf3d2b1345cd6` |
 | `src/localworker/AGENTS.md` | `6a27d457247aeb78c2a0f05e481d81c3dbdff490e5b453ee62fed8d2da0f7adb` |
 | `src/localworker/governance.mjs` | `a5026d5a9e0ce4d5f4e321f0b7cac1e8f689686534600abf936594b1c51cdde1` |
-| `src/localworker/governance.lock.json` | `7bf0377fda939540c164cea72aa166c663b0cc26d0e024c9a71c898622a79b3a` |
+| `src/localworker/governance.lock.json` | `acec6f7eae9372b5f8a8f452a97b7a162248332cace3ae925fdba84223abd4e7` |
 | `src/localworker/install-governance.ps1` | `bb6892541909d8300c11c1c0229281947beb89e63da0a4437d6a03393b35ec85` |
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `27a6750c9ce0bb5d65ff7034a7010c29a07df210b9c769532a18c52ecc39c953` |

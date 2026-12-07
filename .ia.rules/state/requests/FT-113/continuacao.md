@@ -21,3 +21,20 @@ Complemento da retomada das instalações em 07/12/2026:
 > O projeto/repositório DEVE ser independete do tipo de plano, ou seja, a gestão disso não é atribuição deste repositório, que apenas implementa a integração e reinvoca automatizados, garantindo a continuidade da execuição.
 
 A API e o histórico nativos permitiram reproduzir o recibo legado com metadados observados antes da mudança de plano. Os dois chats estavam arquivados. Os IDs de criador do blog coincidiram com o usuário e a conta autenticados. O instalador migrou esse vínculo, preservou a chave dos eventos e verificou os hashes da distribuição e da recuperação. O outro chat divergiu nos dois IDs e permaneceu pausado. A suíte da integração e o teste isolado de retomada, recusa de conta divergente e arquivamento passaram. A ativação do perfil migrado depende da restauração explícita do chat arquivado.
+
+## Adoção da v0.1.16 em 07/12/2026
+
+> Nova versão de agents.md foi lançada resolvendo as issues. Atualize a governança e continue concluindo a adequação.
+
+O atualizador publicou o commit `f6a97e8`. O verificador aceitou 164 arquivos e 47 nós normativos. O Worker, o marcador global do Supervisor e a recuperação do perfil de titularidade confirmada usam a revisão `da36c22404a67037c17de922464a661a0265cdf1`. Os cinco módulos coincidiram com os blobs da tag. A suíte completa passou. O cliente recebeu o marcador atualizado. A entrega das normas por evento real aguarda confiança no hook do Desktop.
+
+A migração de estado preserva as quatro entradas do commit `f6a97e8`. As referências da fila apontavam para o mesmo pedido por caminhos relativos diferentes. Na retomada, a cópia da raiz de governança já incorporava a conclusão da Issue 1, a atualização do perfil e o andamento da FT-113.
+
+| Entrada antes da migração | Blob original | Destino |
+| --- | --- | --- |
+| `TODO.ia.md` | `b8a3cc163d1c4a6e9cd69e13e84dff3dc8e0ef7f` | Fila ativa na raiz |
+| `.ia.rules/state/TODO.ia.md` | `fd1b18c3fef3399c5c8261be2dc87f24532b8edb` | Histórico íntegro em `state/TODO.pre-v0.1.16.md` |
+| `.ia.rules/continue.ia` | `5aa91d11a79e26d9d97b652cf863d009650a864b` | Retomada ativa, com resultado da atualização |
+| `.ia.rules/state/continue.ia` | `e5ee670b2f6a0157f8199a2e5d8b7c6fbd3e6b5e` | Histórico íntegro em `state/continue.pre-v0.1.16.txt` |
+
+O índice gerado pelo migrador determina a fila e a retomada operacionais. A referência antiga do cabeçalho protegido é objeto da [Issue 15](https://github.com/jcempro/agents.md/issues/15).
