@@ -1,7 +1,18 @@
 function Assert-WorkerConfigC9R {
-  param([string]$Before,[string]$After,[string]$ResolvedCodex)
+  param([string]$Before,[string]$After,[string]$ResolvedCodex,[string]$VerifiedGovernanceDir,[string]$WorkerHome)
   $beforeC9R=$Before|ConvertFrom-Json
   $afterC9R=$After|ConvertFrom-Json
+  # Deriva o estado esperado das entradas verificadas, sem usar a configuração gravada como oráculo.
+  if ($VerifiedGovernanceDir) {
+    if (-not $WorkerHome -or -not [IO.Path]::IsPathRooted($WorkerHome) -or -not [IO.Path]::IsPathRooted($VerifiedGovernanceDir)) {
+      throw 'GOVERNANCE_MIGRATION_PATHS_REQUIRED'
+    }
+    if ($beforeC9R.worker_rules -and [IO.Path]::GetFullPath($beforeC9R.worker_rules) -ine [IO.Path]::GetFullPath((Join-Path $WorkerHome 'AGENTS.md'))) {
+      throw 'CUSTOM_WORKER_RULES_MIGRATION'
+    }
+    $beforeC9R.PSObject.Properties.Remove('worker_rules')
+    $beforeC9R | Add-Member -NotePropertyName governance_dir -NotePropertyValue $VerifiedGovernanceDir -Force
+  }
   $beforeKeysC9R=@($beforeC9R.PSObject.Properties.Name|Sort-Object)
   $afterKeysC9R=@($afterC9R.PSObject.Properties.Name|Sort-Object)
   if(($beforeKeysC9R -join "`n") -cne ($afterKeysC9R -join "`n")){throw 'WORKER_CONFIG_KEYS_CHANGED'}

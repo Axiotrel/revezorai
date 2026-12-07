@@ -106,9 +106,9 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/supervisor/install.ps1` | `7c74635145fafb3cc6f95ff15fcc31ef3590f8df57e416ed4bcbf23302ea77d2` |
 | `src/supervisor/README.md` | `ee132ea9b60d76ac7462c8a14560320a3c71d35ca9533a649f91fc39ecf6d272` |
 | `src/localworker/AGENTS.md` | `6a27d457247aeb78c2a0f05e481d81c3dbdff490e5b453ee62fed8d2da0f7adb` |
-| `src/localworker/governance.mjs` | `c3a71deb93a7550acbb6624dd9ae14f246d1fe853bf1f22ae57a75c45a9e6e9a` |
+| `src/localworker/governance.mjs` | `a5026d5a9e0ce4d5f4e321f0b7cac1e8f689686534600abf936594b1c51cdde1` |
 | `src/localworker/governance.lock.json` | `7bf0377fda939540c164cea72aa166c663b0cc26d0e024c9a71c898622a79b3a` |
-| `src/localworker/install-governance.ps1` | `3839ebd7134e9ca27b3d35accf71e0e4dc39450b1f621026e93e95692a43b741` |
+| `src/localworker/install-governance.ps1` | `bb6892541909d8300c11c1c0229281947beb89e63da0a4437d6a03393b35ec85` |
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `27a6750c9ce0bb5d65ff7034a7010c29a07df210b9c769532a18c52ecc39c953` |
 | `src/localworker/package-lock.json` | `55e70aca5313cf73e19f790bc0b030357b31d9d9453e7613d0fc4c9c6a2f868d` |
@@ -145,9 +145,13 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/update-installed.ps1` | `c442c3f420636dd23f3163b4007f5bd1a161a2880833a7e9d376c9b98671644b` |
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |
-| `src/install.ps1` | `b0aae87e420ff03e368ee60f9fdb73a8a90894fef133160bd1b1463c8cecab4f` |
-| `src/agents.supervisor.md` | `05e84e3d34812533d2dccbcf29f70e1ccfba9fda494d26e0bef48348190e8dc9` |
+| `src/install.ps1` | `179969c1ab4cf865d358d35dabd4da655d90ef9e24e46b9dfadde726eaad64c6` |
+| `src/agents.supervisor.md` | `6701d16640be608a8146fb4ae053a3f3ec40b515fe979c4e9979bf63d6921684` |
 <!-- LOCALWORKER_GENERATED_END -->
+
+## Atribuição do Supervisor no Desktop
+
+Configure e aprove um hook de comando `SessionStart` no perfil. O comando é `node "<WorkerHome>/governance.mjs" --session-start "<UUID do chat>" "<raiz absoluta>"`, com caminhos absolutos para Node e o adaptador. Use o matcher `^(startup|resume|clear|compact)$` e `additionalContextLimit = 0` para entregar os módulos oficiais completos. Na modalidade `-GlobalRulesOnly`, use o campo `loader` retornado e acrescente o campo `governance_dir` como último argumento. Revise os caminhos após atualizar essa modalidade. [Configuração e confiança de hooks](https://learn.chatgpt.com/docs/hooks)
 
 ## Continuidade U6C
 

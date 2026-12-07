@@ -1,15 +1,28 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { execFile } from 'node:child_process';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { openGovernance } from '../localworker/governance.mjs';
 import { scopeHashS4W } from '../localworker/delegation-policy.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const distribution = path.join(repo, '.ia.rules/resources/execution-role');
+const exec = promisify(execFile);
+
+test('instalação dos módulos e contrato SessionStart do Desktop', { skip: process.platform !== 'win32' }, async () => {
+  await exec(process.execPath, ['constructor/test-global-rules.mts'], { cwd: repo, windowsHide: true });
+});
+
+test('migração das configurações em Windows PowerShell 5.1', { skip: process.platform !== 'win32' }, async () => {
+  const shell = path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe');
+  await exec(shell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+    '-File', 'constructor/test-worker-config-invariant.ps1'], { cwd: repo, windowsHide: true });
+});
 
 test('seleção pela atribuição do host e leitura dos módulos oficiais', async () => {
   const runId = randomUUID(), threadId = randomUUID();

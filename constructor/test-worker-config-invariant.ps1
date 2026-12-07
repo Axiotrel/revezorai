@@ -26,3 +26,45 @@ try{$null=Assert-WorkerConfigC9R -Before $baseTextC9R -After ($removedC9R|Conver
 catch{$rejectedC9R++}
 if($rejectedC9R -ne 9){throw 'CONFIG_REMOVAL_ACCEPTED'}
 Write-Output 'C9R_CONFIG_INVARIANT_OK 2 accepted, 9 rejected'
+
+# A revisão e o diretório esperado vêm da distribuição do instalador, fora do JSON migrado.
+$profile = Join-Path $env:TEMP ('config-governance-' + [guid]::NewGuid())
+$installer = Join-Path $PSScriptRoot '../src/localworker/install-governance.ps1'
+$worker = Join-Path $profile 'worker'
+try {
+  $missing = $false
+  try { $null = & $installer -CodexHome $profile -VerifyOnly } catch { $missing = $_.Exception.Message -like 'Distribuicao de governanca ausente:*' }
+  if (-not $missing -or (Test-Path -LiteralPath $profile)) { throw 'VERIFY_ONLY_MATERIALIZED_MISSING_PROFILE' }
+  $installed = & $installer -CodexHome $profile
+  $expected = & $installer -CodexHome $profile -VerifyOnly
+  if ($installed -cne $expected) { throw 'VERIFIED_DIRECTORY_MISMATCH' }
+  $legacy = $beforeC9R.Clone()
+  $legacy.worker_rules = Join-Path $worker 'AGENTS.md'
+  $migrated = $afterC9R.Clone()
+  $migrated.governance_dir = $expected
+  function Test-Migration($original,$updated) {
+    Assert-WorkerConfigC9R -Before ($original | ConvertTo-Json -Depth 20) -After ($updated | ConvertTo-Json -Depth 20) -ResolvedCodex $exeC9R -VerifiedGovernanceDir $expected -WorkerHome $worker
+  }
+  $null = Test-Migration $legacy $migrated
+  $null = Test-Migration $migrated $migrated
+  foreach ($key in 'model','governance_dir','worker_rules') {
+    $changed = $migrated.Clone()
+    $changed[$key] = 'inesperado'
+    try { $null = Test-Migration $legacy $changed } catch { continue }
+    throw "MIGRATION_ACCEPTED_INVALID_FIELD:$key"
+  }
+  $legacy.worker_rules = Join-Path $worker 'personal.md'
+  $refused = $false
+  try { $null = Test-Migration $legacy $migrated } catch { $refused = $_.Exception.Message -eq 'CUSTOM_WORKER_RULES_MIGRATION' }
+  if (-not $refused) { throw 'MIGRATION_ACCEPTED_CUSTOM_RULES' }
+  $module = Join-Path $expected 'worker.md'
+  [IO.File]::WriteAllText($module, 'fixture')
+  $refused = $false
+  try { $null = & $installer -CodexHome $profile -VerifyOnly } catch { $refused = $_.Exception.Message -like 'Governanca incompativel:*' }
+  if (-not $refused -or [IO.File]::ReadAllText($module) -cne 'fixture') { throw 'VERIFY_ONLY_ACCEPTED_OR_MODIFIED_INVALID_MODULE' }
+  Write-Output 'FT113_MIGRATION_AND_READ_ONLY_VERIFICATION_OK'
+} finally {
+  if ((Test-Path -LiteralPath $profile) -and ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($profile)) -ieq [IO.Path]::GetFullPath($env:TEMP).TrimEnd('\'))) {
+    Remove-Item -LiteralPath $profile -Recurse -Force
+  }
+}

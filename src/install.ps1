@@ -117,12 +117,12 @@ function Install-GlobalRulesA3C {
     if (Test-Path -LiteralPath $GLOBAL_RULES_A3C -PathType Leaf) { [IO.File]::Replace($temp,$GLOBAL_RULES_A3C,$rulesBackup) }
     else { [IO.File]::Move($temp,$GLOBAL_RULES_A3C) }
   }
+  return [pscustomobject]@{status='GLOBAL_RULES_INSTALLED';path=$GLOBAL_RULES_A3C;loader=(Join-Path $loaderDir 'governance.mjs');governance_dir=$governanceDir}
 }
 if ($GlobalRulesOnly) {
   if ($EnableHybridMaintenance) { throw 'EnableHybridMaintenance exige instalação completa, não GlobalRulesOnly.' }
   if ($SkipGlobalRules) { throw 'GlobalRulesOnly e SkipGlobalRules sao mutuamente exclusivos.' }
-  Install-GlobalRulesA3C
-  [pscustomobject]@{status='GLOBAL_RULES_INSTALLED';path=$GLOBAL_RULES_A3C} | ConvertTo-Json
+  Install-GlobalRulesA3C | ConvertTo-Json
   return
 }
 if ($WaitForIdle) { Wait-WorkerIdleA3C $WORKER_HOME_A3C }
@@ -313,7 +313,7 @@ if (Test-Path -LiteralPath $WORKER_HOME_A3C) {
 if ($LASTEXITCODE -ne 0) { throw 'Instalação ou atualização do Worker falhou.' }
 
 if (-not $SkipGlobalRules) {
-  Install-GlobalRulesA3C
+  $null = Install-GlobalRulesA3C
 }
 if (-not $SkipWatchdog) {
   & (Join-Path $WORKER_SOURCE_A3C 'register-watchdog.ps1') -Target $WORKER_HOME_A3C -NodePath $NODE_EXE_A3C -TaskName $WatchdogTaskName -IntervalMinutes $WatchdogIntervalMinutes

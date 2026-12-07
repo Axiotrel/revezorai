@@ -1,5 +1,5 @@
 # Materializa uma unica distribuicao oficial por revisao e perfil Codex.
-param([Parameter(Mandatory)][string]$CodexHome, [string]$ResourceSource)
+param([Parameter(Mandatory)][string]$CodexHome, [string]$ResourceSource, [switch]$VerifyOnly)
 $ErrorActionPreference = 'Stop'
 $lock = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'governance.lock.json') | ConvertFrom-Json
 $destination = Join-Path ([IO.Path]::GetFullPath($CodexHome)) ("governance/jcempro-agents/" + $lock.revision)
@@ -18,6 +18,7 @@ function Confirm-Distribution {
   }
 }
 if (Test-Path -LiteralPath $destination) { Confirm-Distribution; return $destination }
+if ($VerifyOnly) { throw "Distribuicao de governanca ausente: $destination" }
 if (-not $ResourceSource) {
   foreach ($parent in '..','../..') {
     $candidate = Join-Path $PSScriptRoot "$parent/.ia.rules/resources/execution-role"

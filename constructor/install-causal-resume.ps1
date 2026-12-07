@@ -46,6 +46,8 @@ $filesC9R=@('continuity.mts','continuity.mjs','delivery.mts','delivery.mjs','wat
 foreach($nameC9R in $filesC9R){
   if((Get-FileHash -LiteralPath (Join-Path $workerC9R $nameC9R)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $projectC9R ('src/localworker/'+$nameC9R))).Hash){throw 'WORKER_HASH_MISMATCH'}
 }
+$governanceDirC9R = & (Join-Path $projectC9R 'src/localworker/install-governance.ps1') -CodexHome $targetsC9R[0].config.codexHome -VerifyOnly
+$settingsC9R=Assert-WorkerConfigC9R -Before $workerConfigBeforeC9R -After (Get-Content -LiteralPath (Join-Path $workerC9R 'config.json') -Raw) -ResolvedCodex $cliC9R -VerifiedGovernanceDir $governanceDirC9R -WorkerHome $workerC9R
 $resultC9R=@()
 $supervisorFilesC9R=@('continuity.mts','continuity.mjs','core.mts','core.mjs','run.mts','run.mjs','receipts.mts','receipts.mjs')
 foreach($targetC9R in $targetsC9R){
@@ -69,7 +71,6 @@ foreach($targetC9R in $targetsC9R){
   $resultC9R+=@{thread_id=$cfgC9R.threadId;mode=$controlC9R.mode;reason=$controlC9R.reason;control_preserved=$true;hashes_and_manifest_match=$true;boot_logon=$false;wake_or_catchup=$false}
 }
 if((Get-FileHash -LiteralPath $globalConfigC9R).Hash -ne $globalHashC9R){throw 'GLOBAL_CONFIG_CHANGED'}
-$settingsC9R=Assert-WorkerConfigC9R -Before $workerConfigBeforeC9R -After (Get-Content -LiteralPath (Join-Path $workerC9R 'config.json') -Raw) -ResolvedCodex $cliC9R
 $proofC9R=@{timestamp_utc=[DateTime]::UtcNow.ToString('o');files=$filesC9R;supervisor_files=$supervisorFilesC9R;installations=$resultC9R;global_config_preserved=$true;worker_config_preserved=$settingsC9R.settings_preserved;codex_command_refreshed=$settingsC9R.codex_command_refreshed;verification_only=[bool]$VerifyOnly;worker_install_skipped=[bool]$SkipWorkerInstall;real_chat_sends=0;real_inference=$false;resume_executed=$false}
 [IO.File]::WriteAllText((Join-Path $proofRootC9R 'causal-resume-installed-proof.json'),($proofC9R|ConvertTo-Json -Depth 8),(New-Object Text.UTF8Encoding($false)))
 Write-Output 'C9R_INSTALLED_HASHES_VERIFIED_AUTHORIZATION_PRESERVED'

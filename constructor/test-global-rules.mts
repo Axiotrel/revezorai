@@ -24,6 +24,9 @@ try{
  assert.deepEqual(entries.filter(x=>x.isFile()).map(x=>x.name).sort(),Object.keys(lock.files).sort());
  const loader=path.join(installed,entries.find(x=>x.isDirectory() && x.name.startsWith('client-')).name,'governance.mjs');
  assert.ok(text.includes(loader));
+ assert.equal(JSON.parse(first.stdout).loader,loader);assert.equal(JSON.parse(first.stdout).governance_dir,installed);
+ const withoutHost=spawnSync(process.execPath,[loader,'--load',installed],{cwd:root,encoding:'utf8'});
+ assert.equal(withoutHost.status,2);assert.equal(withoutHost.stdout,'');assert.match(withoutHost.stderr,/descritor 3 do anfitrião/);
  const runId=randomUUID(), metadata=path.join(root,'launch.json');
  await fs.writeFile(metadata,JSON.stringify({version:1,runId,repoPath:root,autonomous:false,supervisor:{runId,threadId:randomUUID()}}));
  const fd=openSync(metadata,'r');
@@ -33,6 +36,23 @@ try{
    const loaded=JSON.parse(selected.stdout);assert.equal(loaded.role,'SUPERVISOR');
    assert.deepEqual(loaded.modules,['shared.md','supervisor.md']);
  }finally{closeSync(fd);}
+ const threadId=randomUUID();
+ const event={hook_event_name:'SessionStart',source:'startup',session_id:threadId,cwd:root};
+ const hook=(change:object={},args=[threadId,root,installed])=>spawnSync(process.execPath,
+   [loader,'--session-start',...args],{cwd:root,input:JSON.stringify({...event,...change}),encoding:'utf8'});
+ const expectedContext=(await Promise.all(['shared.md','supervisor.md'].map(async name=>
+   (await fs.readFile(path.join(installed,name),'utf8')).replaceAll('\r\n','\n')))).join('\n\n');
+ for(const source of ['startup','resume','clear','compact']){
+   const reply=hook({source});assert.equal(reply.status,0,reply.stderr);
+   assert.deepEqual(JSON.parse(reply.stdout),{hookSpecificOutput:{hookEventName:'SessionStart',additionalContext:expectedContext}});
+ }
+ for(const other of [{session_id:randomUUID()},{source:'fork'}]){
+   const reply=hook(other);assert.equal(reply.status,0);assert.equal(reply.stdout,'');
+ }
+ for(const invalid of [{hook_event_name:'SubagentStart'},{agent_id:'subagent'},{source:'unknown'},{cwd:os.tmpdir()},{dispatch:{}},{session_id:null}]){
+   const reply=hook(invalid);assert.equal(reply.status,2);assert.equal(reply.stdout,'');
+ }
+ const wrongRoot=hook({},[threadId,os.tmpdir(),installed]);assert.equal(wrongRoot.status,2);assert.equal(wrongRoot.stdout,'');
  const files=await fs.readdir(root);assert.equal(run().status,0);assert.deepEqual(await fs.readdir(root),files);assert.equal(await fs.readFile(base,'utf8'),text);
  await assert.rejects(fs.stat(worker),{code:'ENOENT'});
  await fs.writeFile(override,'Override pessoal preservado\n');assert.equal(run().status,0);assert.equal(await fs.readFile(base,'utf8'),text);
@@ -42,6 +62,8 @@ try{
  await fs.writeFile(override,end+'\n'+start);assert.notEqual(run().status,0);assert.equal(await fs.readFile(override,'utf8'),end+'\n'+start);
  await fs.writeFile(override,'Texto pessoal');await fs.writeFile(path.join(installed,'worker.md'),'alterado');
  assert.notEqual(run().status,0);assert.equal(await fs.readFile(override,'utf8'),'Texto pessoal');
+ await fs.writeFile(path.join(installed,'supervisor.md'),'alterado');
+ const corrupt=hook();assert.equal(corrupt.status,2);assert.equal(corrupt.stdout,'');assert.match(corrupt.stderr,/SHA-256/);
  console.log('PASS: PowerShell 5.1; regras isoladas, prefixo/sufixo, override, idempotencia, conflito e bloco parcial preservados; sem runtime');
 }finally{
  const actual=await fs.realpath(root);assert.equal(path.dirname(actual).toLowerCase(),(await fs.realpath(os.tmpdir())).toLowerCase());
