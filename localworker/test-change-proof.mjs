@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createServer } from "node:http";
@@ -45,19 +46,19 @@ process.env.LOCAL_MODEL = "fake-test-model";
 try {
   const { runLocalAnalysis } = await import("./worker-core.mjs");
   const command = [{ id: "git-check", description: "Consulta Git", program: gitExe, args: ["status", "--short", "--branch"] }];
-  await assert.rejects(runLocalAnalysis(repo, "Teste: comando de leitura não é mutação.", "write", event => { events.push(event); }, command, true), /WORKER_INCOMPLETE/);
+  await assert.rejects(runWorkerFixture(runLocalAnalysis, repo, "Teste: comando de leitura não é mutação.", "write", event => { events.push(event); }, command, true), /WORKER_INCOMPLETE/);
   assert.equal(calls, 3);
 
   await fs.writeFile(path.join(repo, same), marker, { flag: "wx" });
   scenario = "same"; calls = 0;
-  await assert.rejects(runLocalAnalysis(repo, "Teste: escrita idêntica não é mutação.", "write", event => { events.push(event); }, [], true), /WORKER_INCOMPLETE/);
+  await assert.rejects(runWorkerFixture(runLocalAnalysis, repo, "Teste: escrita idêntica não é mutação.", "write", event => { events.push(event); }, [], true), /WORKER_INCOMPLETE/);
   assert.ok(events.some(event => event.phase === "tool_result" && event.tool === "write_file" && event.outcome === "rejected"));
 
   scenario = "required"; calls = 0;
-  await assert.rejects(runLocalAnalysis(repo, "Teste: outro arquivo não substitui o obrigatório.", "write", event => { events.push(event); }, [], true, [required]), /WORKER_INCOMPLETE/);
+  await assert.rejects(runWorkerFixture(runLocalAnalysis, repo, "Teste: outro arquivo não substitui o obrigatório.", "write", event => { events.push(event); }, [], true, [required]), /WORKER_INCOMPLETE/);
   assert.ok(events.some(event => event.phase === "change_requirement" && event.missing_paths.includes(required)));
   scenario = "untracked"; calls = 0;
-  const result = await runLocalAnalysis(repo, "Teste: conteúdo de arquivo novo já presente muda.", "write", event => { events.push(event); }, [], true, [same]);
+  const result = await runWorkerFixture(runLocalAnalysis, repo, "Teste: conteúdo de arquivo novo já presente muda.", "write", event => { events.push(event); }, [], true, [same]);
   assert.match(result, /concluído/);
   assert.equal(await fs.readFile(path.join(repo, same), "utf8"), changedContent);
   console.log(JSON.stringify({ status: "change-proof-ok", scenarios: 4 }));

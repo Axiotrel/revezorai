@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -33,13 +34,13 @@ process.env.OLLAMA_URL = `http://127.0.0.1:${ollama.address().port}`;
 process.env.LOCAL_MODEL = "fake-test-model";
 try {
   const { runLocalAnalysis } = await import(process.env.TEST_CORE_PATH ? pathToFileURL(process.env.TEST_CORE_PATH).href : "./worker-core.mjs");
-  const result = await runLocalAnalysis(repo, "Teste de bloqueio de comando repetido.", "write", event => events.push(event));
+  const result = await runWorkerFixture(runLocalAnalysis, repo, "Teste de bloqueio de comando repetido.", "write", event => events.push(event));
   assert.match(result, /alternativa legítima/);
   assert.equal(calls, 4);
   assert.equal(events.filter(event => event.phase === "strategy_blocked").length, 1);
   assert.equal(events.filter(event => event.phase === "tool_result" && event.outcome === "rejected").length, 2);
   scenario = "varied"; calls = 0; events.length = 0;
-  await assert.rejects(runLocalAnalysis(repo, "Teste de variantes inválidas da mesma classe.", "write", event => events.push(event)),
+  await assert.rejects(runWorkerFixture(runLocalAnalysis, repo, "Teste de variantes inválidas da mesma classe.", "write", event => events.push(event)),
     /ausência de progresso verificável em quatro ações/);
   assert.equal(calls, 4);
   assert.ok(events.some(event => event.phase === "strategy_blocked"));

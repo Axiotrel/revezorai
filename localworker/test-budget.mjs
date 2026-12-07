@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -23,7 +24,7 @@ process.env.LOCAL_WORKER_MAX_STEPS = "8";
 try {
   const { runLocalAnalysis, WorkerIncompleteError } = await import("./worker-core.mjs");
   const events = [];
-  await assert.rejects(runLocalAnalysis(repo, "Teste de orçamento sem alteração.", "write", async event => events.push(event), [], true),
+  await assert.rejects(runWorkerFixture(runLocalAnalysis, repo, "Teste de orçamento sem alteração.", "write", async event => events.push(event), [], true),
     error => error instanceof WorkerIncompleteError && /ausência de progresso/.test(error.message));
   assert.ok(calls < 8);
   assert.ok(events.some(event => event.phase === "strategy_blocked"));

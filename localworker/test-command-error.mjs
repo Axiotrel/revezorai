@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -29,7 +30,7 @@ process.env.OLLAMA_URL = `http://127.0.0.1:${ollama.address().port}`;
 process.env.LOCAL_MODEL = "fake-test-model";
 try {
   const { runLocalAnalysis } = await import("./worker-core.mjs");
-  const result = await runLocalAnalysis(repo, "Teste controlado da saída de falha de comando, sem editar arquivos.", "write",
+  const result = await runWorkerFixture(runLocalAnalysis, repo, "Teste controlado da saída de falha de comando, sem editar arquivos.", "write",
     event => { events.push(event); }, [{ id: "failure-test", description: "Falha simulada", program: process.execPath,
       args: ["-e", "process.stderr.write('ERRO_DE_TESTE_VISIVEL'); process.exit(7)"] }], false);
   assert.match(result, /falha diagnosticada/);
@@ -37,7 +38,7 @@ try {
   assert.ok(events.some(event => event.phase === "tool_result" && event.outcome === "error" && event.diagnostic.includes("falha 7")));
   scenario = "checked";
   calls = 0;
-  const checked = await runLocalAnalysis(repo, "Teste de erro de comando limitado, sem editar arquivos.", "write", event => { events.push(event); }, [], false);
+  const checked = await runWorkerFixture(runLocalAnalysis, repo, "Teste de erro de comando limitado, sem editar arquivos.", "write", event => { events.push(event); }, [], false);
   assert.match(checked, /falha diagnosticada/);
   assert.equal(calls, 4);
   assert.ok(events.some(event => event.phase === "tool_result" && event.tool === "run_command" && event.outcome === "error"));

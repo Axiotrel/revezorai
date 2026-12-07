@@ -2,7 +2,7 @@
 
 `supervisor/` é componente opcional e independente de retomada do chat após restauração de cota. `supervisor/install.ps1` recebe `ThreadId` e `RepoPath`; demais paths são descobertos/parametrizados. O [contrato e todos os parâmetros](supervisor/README.md) descreve conta, runtime, tarefas, mutex, limiar, relógio, backoff e limitações. Nenhum ID de chat, path de desenvolvimento ou segredo é distribuído.
 
-`install.ps1` é a entrada para Windows 11 2025H2+. `localworker/` contém os arquivos que serão instalados no perfil escolhido. `agents.supervisor.md` define o bloco global do Codex; `agents.worker.md` espelha as regras instaladas do Worker. O runtime testado reside em `../localworker/`; `../scripts/sync-src.mjs` gera os espelhos e verifica sua equivalência antes de cada commit.
+`install.ps1` instala o runtime e os identificadores de papel. Supervisor e Worker compartilham a distribuição oficial de `jcempro/agents.md` no perfil Codex. O lock do runtime identifica o commit e os cinco hashes. O procedimento de instalação e atualização consta das seções 5 e 6 de `howto.md`.
 
 `localworker/supervisor-review.mts` é a fonte Q8S; `.mjs` é gerado. Parâmetros de `local_review`: job/recibo/credencial devolvidos por `local_result`, revisão esperada, confirmação de exame, ID/diretório atuais do supervisor, nota inteira0–10 e motivo≤360 caracteres (obrigatório≤3/≥8). Não edite credenciais no arquivo nem as publique. Limites centralizados no topo da fonte:16 retornos,32 revisões e1000 entradas transitórias de cache; alteração exige regeneração/validação, não edição do artefato instalado. A avaliação persiste somente no diretório do job; exclusão/retenção abrangem o registro. O monitor projeta nota/motivo/histórico sem token. Não há path privado ou nota padrão configurada.
 
@@ -49,7 +49,7 @@ Contrato por job: `provided_evidence={source,content}` opcional somente em `read
 | Reserva de VRAM | `LOCAL_WORKER_GPU_RESERVE_BYTES` no instalador e runtime. O runtime exige pelo menos 512 MiB ou 10% da GPU NVIDIA livres antes de inferir; após pressão, descarrega o modelo e ajusta `num_gpu` para a próxima chamada. A calibração fica em `jobs/gpu-policy.json`, expira após sete dias e é ignorada se a memória disponível mudar materialmente. O instalador contabiliza pelo menos 512 MiB ou 20% da menor GPU NVIDIA em `OLLAMA_GPU_OVERHEAD` como estimativa de carga, preservando valor preexistente maior. Se Ollama já estiver em execução, reinicie-o após `ollama_restart_required_for_gpu_reserve=true`. |
 | Retenção do modelo na memória | `LOCAL_OLLAMA_KEEP_ALIVE` ou `config.json:ollama_keep_alive`; padrão `2m`, para liberar RAM/VRAM após ociosidade. |
 | Resposta HTTP Ollama | Limite de 32 MiB centralizado no topo de `worker-core.mjs`; sem prazo por padrão; prazo total positivo somente por configuração explícita. |
-| Regras do Worker | `LOCAL_WORKER_RULES`; padrão `AGENTS.md` instalado. |
+| Governança | `governance_dir` em `config.json`, configurado pela instalação. O runner seleciona os módulos para o despacho confirmado. |
 | CLI de entrega | `LOCAL_CODEX_CMD`, `CODEX_CLI_PATH` ou `config.json:codex_command`, com redescoberta no PATH/Desktop. |
 | Pré-argumentos do CLI | `LOCAL_CODEX_PREARGS_JSON`; somente cenários controlados. |
 | Pasta de jobs, recuperação e latência | Derivadas do diretório instalado; não editar manualmente. |
@@ -64,7 +64,7 @@ Contrato por job: `provided_evidence={source,content}` opcional somente em `read
 | Configuração Codex dos scripts internos | `-CodexConfig`; padrão `CODEX_HOME/config.toml`. |
 | Destino e executáveis nos scripts internos | `-Target`, `-NodePath`, `-NpmCommand`, `-CodexCommand`; o instalador principal calcula e passa esses valores. |
 | Recursos opcionais do instalador | `-SkipPrerequisites`, `-SkipModel`, `-SkipWatchdog`, `-SkipGlobalRules`; apenas para instalação parcial/controlada. |
-| Somente norma global | `-GlobalRulesOnly`, com `-CodexHome`/`CODEX_HOME`; usa a mesma mesclagem e backup, sem runtime/dependências/tarefas nem espera do job. Conflita com `-SkipGlobalRules`; não comprova prontidão do Worker. |
+| Somente identificador global e dependência normativa | `-GlobalRulesOnly` usa a mesma mesclagem e backup, independe de Node e preserva o job ativo. Conflita com `-SkipGlobalRules`. |
 | Download de modelos Ollama | `OLLAMA_MODELS` conforme configuração oficial do Ollama. |
 | Remoção de notificações | `LOCAL_DISABLE_NOTIFY=1` para testes sem balão. |
 | Monitor local | `monitor_url` abre o detalhe; `monitor_index_url`, `local_monitor` ou `node monitor.mjs index` dão acesso ao inventário. Host `127.0.0.1`, porta primária `49767` e fallback `49768`, chave aleatória em `monitor.json` no destino. Não publique os links. Limites de heartbeat/espera e reconciliação de anomalias (60 s) estão no topo de `monitor.mjs`; carência de órfão (120 s) no topo de `watchdog.mjs`. A UI atualiza sem reload em 3 s no detalhe e 10 s no inventário enquanto visível. |
@@ -103,20 +103,23 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/supervisor/run.mts` | `ef7e9567e2752fd367f9409d98dbdfdbe1598a401fe5ad85fa29d7a0808cd92b` |
 | `src/supervisor/run.mjs` | `31e04f1acce617c42a76d81c350e3e3edfe2ef6e49a8f890ca44798846c1afee` |
 | `src/supervisor/platform.ps1` | `56f059a445107bff10e54463934382040eaa4e0fc944175819c5a7b0db1c51e6` |
-| `src/supervisor/install.ps1` | `519a4c4071121ccd3adddd517558685320554f3187378ccfdf6b773132660d3e` |
+| `src/supervisor/install.ps1` | `7c74635145fafb3cc6f95ff15fcc31ef3590f8df57e416ed4bcbf23302ea77d2` |
 | `src/supervisor/README.md` | `ee132ea9b60d76ac7462c8a14560320a3c71d35ca9533a649f91fc39ecf6d272` |
-| `src/localworker/AGENTS.md` | `43e2c94f751ae095639f5dab18ca2e8b953e55319fc698223269ede7c0ade77a` |
+| `src/localworker/AGENTS.md` | `6a27d457247aeb78c2a0f05e481d81c3dbdff490e5b453ee62fed8d2da0f7adb` |
+| `src/localworker/governance.mjs` | `c3a71deb93a7550acbb6624dd9ae14f246d1fe853bf1f22ae57a75c45a9e6e9a` |
+| `src/localworker/governance.lock.json` | `7bf0377fda939540c164cea72aa166c663b0cc26d0e024c9a71c898622a79b3a` |
+| `src/localworker/install-governance.ps1` | `3839ebd7134e9ca27b3d35accf71e0e4dc39450b1f621026e93e95692a43b741` |
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `27a6750c9ce0bb5d65ff7034a7010c29a07df210b9c769532a18c52ecc39c953` |
-| `src/localworker/package-lock.json` | `1c1f7f1e2c68af0041ea911237d1dee9ff36bc604f3a7c52ba75de470110b91f` |
+| `src/localworker/package-lock.json` | `55e70aca5313cf73e19f790bc0b030357b31d9d9453e7613d0fc4c9c6a2f868d` |
 | `src/localworker/server.mts` | `17bf561726266af197297343eed29f1f350d4d2c3ed69ad2eb797b8d3d8ab623` |
 | `src/localworker/server.mjs` | `17bf561726266af197297343eed29f1f350d4d2c3ed69ad2eb797b8d3d8ab623` |
 | `src/localworker/response-contract.mts` | `27bc1ffbf52e32b5758e30922aa400f6e15480db8f50adfc937f770ad226c19e` |
 | `src/localworker/response-contract.mjs` | `17457d13030387d9413523fe40179197e08c6cd9e1133da4ccd4e3604791e1ab` |
 | `src/localworker/supervisor-review.mts` | `3293b645f10bc9270fe5b01ff69b315a72a20a8fce7024c462b3b230209b1d89` |
 | `src/localworker/supervisor-review.mjs` | `53210647454bd3b062f1425749ee19054cd9ede5cdcb2446410cf8fc55988576` |
-| `src/localworker/delegation-policy.mts` | `450ac2416ff1fb87f45e4d98f64a5c2a5ab2d63745b335257beca5d0d57940c9` |
-| `src/localworker/delegation-policy.mjs` | `9d424dbe6ab0dc0640ce2ef98364f6d2ab73c3fcc92d0239f9aa3930f1ec534d` |
+| `src/localworker/delegation-policy.mts` | `4d33695342e0ed93fa72646d4119c402e74380e12d9e08c471d6465ee568ccde` |
+| `src/localworker/delegation-policy.mjs` | `b08a0b508f1a1cc852fde01ed7c24b64a5f65c4a41ab1ee0bc51450e1fb6f0d2` |
 | `src/localworker/continuity.mts` | `8863572d25d32a632dc1fde2dd91836edb6c061c81c37ee0891d53ecfd11b258` |
 | `src/localworker/continuity.mjs` | `739301ccb005e09927875cfdd4ca0199099978895ecdbf6abfbf9d39968e682c` |
 | `src/localworker/continuity.ps1` | `85f51151ba955a5abcc84ebb8a729fbe32d85a7c562705c4e7fa27826f0bc47c` |
@@ -125,11 +128,11 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/job-control.mjs` | `627b26ae4028e3e3435b89653d48a8f954f07eae1a9e5b6bc23d4ddcc1eeeca1` |
 | `src/localworker/context-manager.mjs` | `addcc0cf78334908092424403b930782430a2e411fafd79ae64ff3cd43433f6d` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `a4a4c7238e786b9bd08eb7987941c3031b3a8113bc9f351518585ed4342b14fe` |
-| `src/localworker/worker-core.mjs` | `a4a4c7238e786b9bd08eb7987941c3031b3a8113bc9f351518585ed4342b14fe` |
+| `src/localworker/worker-core.mts` | `09be35d50a3d006f2b6503d1926abdbba312dbaa021d2c8080ad83dc304cf2bc` |
+| `src/localworker/worker-core.mjs` | `09be35d50a3d006f2b6503d1926abdbba312dbaa021d2c8080ad83dc304cf2bc` |
 | `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
 | `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
-| `src/localworker/worker-runner.mjs` | `24f08b80b2d507a2efd379cc2ac26c7286420057bc9ba8f67818877527926a59` |
+| `src/localworker/worker-runner.mjs` | `6d714ab60ded0b99d4631cd00a6d2ff56c2acaa3e3479655e1579c3f1f16f5a4` |
 | `src/localworker/delivery.mts` | `cad3fc68586d2fb0ebbbf34684f1e50295a38d908b263e4e2702eb72aa10fc02` |
 | `src/localworker/delivery.mjs` | `cad3fc68586d2fb0ebbbf34684f1e50295a38d908b263e4e2702eb72aa10fc02` |
 | `src/localworker/watchdog.mjs` | `e1e2097128d3a171320037eba966cdf949569cb6fd2f1da0d580a6dcc412a99e` |
@@ -138,12 +141,12 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/mcp-config.mjs` | `7fa6b853c9eb57b5fc3aa2c7ffeeb95818653874d6498955c98e0711906d1cdb` |
 | `src/localworker/mcp-call.mjs` | `2f1e2823a4b05a741997f3b345b0da40303e06ed71747635e14c6edc881fe01e` |
 | `src/localworker/notify.ps1` | `013280cd736de251f2e687f61fb3a83bbb6c9ee83a08eeec67cc22b9adef66cc` |
-| `src/localworker/install.ps1` | `3fbd5c6b310c2b71d3ae2e0709ab50fae27b95cb734f933b6a44db6b9cefa8a8` |
-| `src/localworker/update-installed.ps1` | `161dde2c5fc042ffdc202baf4cec662064d46fcd7a781399d308d50ec29be592` |
+| `src/localworker/install.ps1` | `97fb3c1d0910802e5b3d33158a4d2dfeba23cb8238ecbbdc29c02711b78ffc6a` |
+| `src/localworker/update-installed.ps1` | `c442c3f420636dd23f3163b4007f5bd1a161a2880833a7e9d376c9b98671644b` |
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |
-| `src/install.ps1` | `cfb246b604d170886b788fa294cc1a3841867a648895f40706d3a7f06c311467` |
-| `src/agents.supervisor.md` | `b09e54ffbbe6e6c9803ae634219c53561cdf2a1d99654c27fccbe896538f2468` |
+| `src/install.ps1` | `b0aae87e420ff03e368ee60f9fdb73a8a90894fef133160bd1b1463c8cecab4f` |
+| `src/agents.supervisor.md` | `05e84e3d34812533d2dccbcf29f70e1ccfba9fda494d26e0bef48348190e8dc9` |
 <!-- LOCALWORKER_GENERATED_END -->
 
 ## Continuidade U6C

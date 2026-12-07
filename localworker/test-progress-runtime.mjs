@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -21,17 +22,17 @@ try {
  const {runLocalAnalysis}=await import("./worker-core.mjs");
  const commands=[{id:"fail",program:process.execPath,args:["-e","process.stderr.write('assertion failed');process.exit(1)"],description:"Teste isolado de erro determinístico",timeout_ms:5000}];
  const events=[];
- await assert.rejects(runLocalAnalysis(repo,"Teste somente leitura de proteção contra loop.","write",e=>events.push(e),commands),/ausência de progresso/);
+ await assert.rejects(runWorkerFixture(runLocalAnalysis, repo,"Teste somente leitura de proteção contra loop.","write",e=>events.push(e),commands),/ausência de progresso/);
  assert.ok(requests<10);
  assert.equal(events.filter(e=>e.phase==="tool_result"&&e.outcome==="error").length,1);
  assert.ok(events.some(e=>e.phase==="strategy_blocked"&&e.sequence));
  assert.ok(events.some(e=>e.phase==='strategy_adaptation'));
  scenario="adapt";requests=0;
- const answer=await runLocalAnalysis(repo,"Teste somente leitura; diagnostique por alternativa permitida.","write",()=>{},commands);
+ const answer=await runWorkerFixture(runLocalAnalysis, repo,"Teste somente leitura; diagnostique por alternativa permitida.","write",()=>{},commands);
  assert.match(answer,/alternativa autorizada/);
  assert.equal(requests,3);
  scenario='hint';requests=0;hinted=false;
- const recovered=await runLocalAnalysis(repo,'Teste de adaptacao orientada a evidencia, sem mudancas.', 'write',()=>{},commands);
+ const recovered=await runWorkerFixture(runLocalAnalysis, repo,'Teste de adaptacao orientada a evidencia, sem mudancas.', 'write',()=>{},commands);
  assert.match(recovered,/alternativa autorizada/);assert.equal(hinted,true);assert.equal(requests,5);
  console.log("runtime: execução repetida bloqueada; alternativa executada; diagnóstico antecipado OK");
 } finally {server.close();}

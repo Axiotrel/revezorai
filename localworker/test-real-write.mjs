@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import { promises as fs } from "node:fs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -18,7 +19,7 @@ const target = path.join(repo, relative);
 let result = "";
 try {
   const { runLocalAnalysis } = await import(process.env.TEST_CORE_PATH ? pathToFileURL(process.env.TEST_CORE_PATH).href : "./worker-core.mjs");
-  result = await runLocalAnalysis(repo,
+  result = await runWorkerFixture(runLocalAnalysis, repo,
     `Teste operacional mínimo: crie exclusivamente o arquivo ${relative} com uma única linha literal ${marker}. Não altere outro arquivo. Use write_file e então responda com o caminho.`,
     "write", async event => {
       if (["step", "tool", "tool_result", "write_budget_warning", "ollama_error", "resource_budget", "resource_pressure", "resource_released", "resource_release_error", "gpu_layers_adjusted", "gpu_policy_loaded", "gpu_policy_saved", "gpu_policy_save_error"].includes(event.phase))

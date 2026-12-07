@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -18,7 +19,7 @@ const ahead = Number((await execFileAsync("git", ["-C", repo, "rev-list", "--cou
 const events = [];
 try {
   const { runLocalAnalysis } = await import(pathToFileURL(core).href);
-  const result = await runLocalAnalysis(repo,
+  const result = await runWorkerFixture(runLocalAnalysis, repo,
     "Teste operacional somente leitura: execute git_status e responda em uma frase qual é o ramo atual; não altere arquivos.",
     "read-only", async event => {
       events.push(event);

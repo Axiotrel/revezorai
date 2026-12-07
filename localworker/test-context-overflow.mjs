@@ -80,7 +80,7 @@ try {
     await fs.mkdir(dir, { recursive: true });
     try {
       await atomicJson(path.join(dir, "state.json"), { job_id: id, status: "QUEUED", created_at: at });
-      await atomicJson(path.join(dir, "request.json"), { repoPath: repo, task: "Teste de continuidade; somente leitura.", mode: "read-only",
+      await atomicJson(path.join(dir, "request.json"), { repoPath: repo, thread_id: randomUUID(), task: "Teste de continuidade; somente leitura.", mode: "read-only",
         ...(scenario==="rejected-draft"?{required_read_paths:["README.md"]}:scenario==="markdown-repeat"?{required_read_paths:["AGENTS.md"]}:{}) });
       // Nunca enviar mensagem a chat real durante reprodução determinística.
       await atomicJson(path.join(dir, "delivery.json"), { status: "TEST_SUPPRESSED" });

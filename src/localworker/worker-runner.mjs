@@ -73,8 +73,10 @@ async function main() {
     });
   }, 30_000);
   try {
+  const launch = { version: 1, runId: id, repoPath: request.repoPath, autonomous: false,
+    dispatch: { runId: id, jobId: id, threadId: request.thread_id } };
   const runtime = {};
-  for (const name of ["worker-core.mjs", "delegation-policy.mjs", "context-manager.mjs", "progress-guard.mjs", "AGENTS.md"]) {
+  for (const name of ["worker-core.mjs", "delegation-policy.mjs", "context-manager.mjs", "progress-guard.mjs", "governance.mjs", "governance.lock.json", "AGENTS.md"]) {
     const bytes = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), name));
     runtime[name] = createHash("sha256").update(bytes).digest("hex");
   }
@@ -107,7 +109,7 @@ async function main() {
         await setState(id, state);
       });
       await pendingHeartbeat;
-    }, request.authorized_commands ?? [], request.expect_changes ?? (request.mode === "write"), request.required_change_paths ?? [], request.mode === "write" && request.commit_policy !== "supervisor", 0, undefined, request);
+    }, request.authorized_commands ?? [], request.expect_changes ?? (request.mode === "write"), request.required_change_paths ?? [], request.mode === "write" && request.commit_policy !== "supervisor", 0, undefined, request, null, launch);
     const gitEvidence = await gitEvidenceK9P(request.repoPath);
     clearInterval(heartbeat);
     await pendingHeartbeat;

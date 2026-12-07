@@ -2,7 +2,7 @@
  * Fonte: localWorkOllama, https://github.com/jcempro/localWorkOllama; licença ISC.
  * Contrato/CLI/limites: RCF SW-HYBRID e src/README.md. Não atribui notas nem autentica o caller.
  */
-import { createHash } from 'node:crypto';
+import { openGovernance } from './governance.mjs';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
@@ -36,16 +36,7 @@ export function normalizedEvidenceS4W(value     )                               
 }
 /** Projeção coincide com os defaults/normalização do MCP; avaliação/patente não entra no próprio hash. */
 export function scopeHashS4W(request     )         {
-  const mode = request.mode ?? 'read-only';
-  const material = { repoPath: foldS4W(path.resolve(request.repoPath)), task: request.task, thread_id: request.thread_id,
-    mode, expect_changes: request.expect_changes ?? (mode === 'write'), commit_policy: request.commit_policy ?? 'worker',
-    required_change_paths: request.required_change_paths ?? [], required_read_paths: request.required_read_paths ?? [],
-    required_command_ids: request.required_command_ids ?? [], command_sequence: request.command_sequence ?? [],
-    provided_evidence: normalizedEvidenceS4W(request.provided_evidence),
-    ...(request.response_contract!==undefined?{response_contract:request.response_contract}:{}),
-    assessment: request.maintenance_supervision ? Object.fromEntries(Object.entries(request.maintenance_supervision).filter(([k]) => k !== 'scope_sha256')) : undefined,
-    authorized_commands: (request.authorized_commands ?? []).map((c     ) => ({ ...c, mode: c.mode ?? 'write', network: c.network ?? false, repeatable: c.repeatable ?? false })) };
-  return createHash('sha256').update(canonicalS4W(material)).digest('hex');
+  return openGovernance().operations().scopeHash(request);
 }
 /** Paths exatos de alteração, não diretórios/traversal/aliases. Guarda física existente continua. */
 function relativeS4W(value     )         {

@@ -8,7 +8,7 @@ import vm from 'node:vm';
 const source=path.dirname(fileURLToPath(import.meta.url));
 const fixture=await fs.mkdtemp(path.join(source,'.q8s-fixture-')),canonical=await fs.realpath(fixture);
 try{
-  for(const f of await fs.readdir(source))if((f.endsWith('.mjs')&&!f.startsWith('test-'))||f==='config.json')
+  for(const f of await fs.readdir(source))if((f.endsWith('.mjs')&&!f.startsWith('test-'))||f==='config.json'||f==='governance.lock.json')
     await fs.copyFile(path.join(source,f),path.join(fixture,f));
   const load=f=>import(pathToFileURL(path.join(fixture,f)));
   const s=await load('job-store.mjs'),q=await load('supervisor-review.mjs'),control=await load('job-control.mjs');
@@ -25,7 +25,7 @@ try{
   const callback=queueMessage(randomUUID(),{status:'COMPLETED'});
   assert.match(callback,/Consulte local_result uma única vez/);assert.match(callback,/local_review/);
   assert.match(callback,/sem nova inferência/);assert.match(callback,/sem nota inventada nem repetir local_result/);
-  assert.match(await fs.readFile(path.join(source,'AGENTS.md'),'utf8'),/somente o supervisor atribui\/confirma nota/i);
+  assert.match(await fs.readFile(path.join(source,'../.ia.rules/resources/execution-role/worker.md'),'utf8'),/Nunca atribua ou confirme nota Q8S/i);
   async function add(status='COMPLETED',det=false){
     const id=randomUUID(),dir=s.jobDir(id),now=new Date().toISOString();await fs.mkdir(dir,{recursive:true});
     await s.setState(id,{job_id:id,status,created_at:now,completed_at:now});

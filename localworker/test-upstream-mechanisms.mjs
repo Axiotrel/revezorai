@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -38,7 +39,7 @@ process.env.OLLAMA_URL = `http://127.0.0.1:${ollama.address().port}`;
 process.env.LOCAL_MODEL = "fake-test-model";
 try {
   const { runLocalAnalysis } = await import(process.env.TEST_CORE_PATH ? pathToFileURL(process.env.TEST_CORE_PATH).href : "./worker-core.mjs");
-  const result = await runLocalAnalysis(repo, "Teste read-only de delegação isolada sob AGENTS.md.");
+  const result = await runWorkerFixture(runLocalAnalysis, repo, "Teste read-only de delegação isolada sob AGENTS.md.");
   assert.match(result, /recebeu a evidência/);
   assert.equal(calls, 5);
   console.log(JSON.stringify({ status: "upstream-mechanisms-ok", calls }));

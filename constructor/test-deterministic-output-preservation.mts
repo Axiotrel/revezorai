@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 // D8O: integração real do runtime, comandos sintéticos read-only; sem Ollama ou negócio externo.
 import assert from 'node:assert/strict';
 import {promises as fs} from 'node:fs';
@@ -22,7 +23,7 @@ async function run(commands,contract={}){
  const request={repoPath:fixture,task,mode:'read-only',authorized_commands:commands,expect_changes:false,required_change_paths:[],commit_policy:'supervisor',command_sequence:commands.map(c=>c.id),required_command_ids:commands.map(c=>c.id),...contract};
  request.maintenance_supervision={version:1,criticality:5,regime:'junior',uncertainty_resolved:true,scope_paths:['constructor/test-deterministic-output-preservation.mts'],rationale:'Probe sintético restrito: comandos exatos só emitem fixtures, sem fonte/configuração/negócio/rede. Temporários e recibos pertencem ao harness, sem inferência. Alteração do core permanece C8 exclusiva do supervisor.',evidence:'Código do probe previamente examinado pelo supervisor; comandos Node exatos de console/stdout/stderr/exit, orçamento finito. Raiz de fixture e UUIDs próprios validados antes da limpeza; nenhum chat/callback ou manutenção real executados.'};
  request.maintenance_supervision.scope_sha256=scopeHashS4W(request);validateSupervisionS4W(request,true);
- return runLocalAnalysis(fixture,task,'read-only',e=>events.push(e),commands,false,[],false,0,1,request);
+ return runWorkerFixture(runLocalAnalysis, fixture,task,'read-only',e=>events.push(e),commands,false,[],false,0,1,request);
 }
 function noCompletion(){assert.equal(events.some(e=>e.phase==='completion_verified'),false);}
 const results=[];

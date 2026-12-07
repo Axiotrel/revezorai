@@ -3,6 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { openSync, closeSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const source=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../src/install.ps1');
 const powershell=path.join(process.env.SystemRoot??'','System32/WindowsPowerShell/v1.0/powershell.exe');
@@ -14,13 +16,32 @@ try{
  const run=(extra:string[]=[])=>spawnSync(powershell,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',source,'-GlobalRulesOnly','-CodexHome',root,'-WorkerHome',worker,'-NodeExe',path.join(root,'missing-node.exe'),...extra],{encoding:'utf8',windowsHide:true});
  const first=run();assert.equal(first.status,0,first.stderr);assert.equal(JSON.parse(first.stdout).status,'GLOBAL_RULES_INSTALLED');
  const text=await fs.readFile(base,'utf8');assert.ok(text.startsWith('Prefixo preservado\n'));assert.ok(text.endsWith('\nSufixo preservado\n'));
- assert.ok(text.includes('authorized_commands[].program'));assert.ok(!text.includes('Norma antiga'));
+ assert.ok(text.includes('--load') && !text.includes('authorized_commands[].program'));assert.ok(!text.includes('Norma antiga'));
+ const lock=JSON.parse(await fs.readFile(new URL('../localworker/governance.lock.json',import.meta.url),'utf8'));
+ const installed=path.join(root,'governance','jcempro-agents',lock.revision);
+ assert.ok(text.includes(installed));
+ const entries=await fs.readdir(installed,{withFileTypes:true});
+ assert.deepEqual(entries.filter(x=>x.isFile()).map(x=>x.name).sort(),Object.keys(lock.files).sort());
+ const loader=path.join(installed,entries.find(x=>x.isDirectory() && x.name.startsWith('client-')).name,'governance.mjs');
+ assert.ok(text.includes(loader));
+ const runId=randomUUID(), metadata=path.join(root,'launch.json');
+ await fs.writeFile(metadata,JSON.stringify({version:1,runId,repoPath:root,autonomous:false,supervisor:{runId,threadId:randomUUID()}}));
+ const fd=openSync(metadata,'r');
+ try{
+   const selected=spawnSync(process.execPath,[loader,'--load',installed],{cwd:root,stdio:['ignore','pipe','pipe',fd],encoding:'utf8'});
+   assert.equal(selected.status,0,selected.stderr);
+   const loaded=JSON.parse(selected.stdout);assert.equal(loaded.role,'SUPERVISOR');
+   assert.deepEqual(loaded.modules,['shared.md','supervisor.md']);
+ }finally{closeSync(fd);}
  const files=await fs.readdir(root);assert.equal(run().status,0);assert.deepEqual(await fs.readdir(root),files);assert.equal(await fs.readFile(base,'utf8'),text);
  await assert.rejects(fs.stat(worker),{code:'ENOENT'});
  await fs.writeFile(override,'Override pessoal preservado\n');assert.equal(run().status,0);assert.equal(await fs.readFile(base,'utf8'),text);
  assert.ok((await fs.readFile(override,'utf8')).startsWith('Override pessoal preservado'));
  const overrideText=await fs.readFile(override,'utf8');assert.notEqual(run(['-SkipGlobalRules']).status,0);assert.equal(await fs.readFile(override,'utf8'),overrideText);
  await fs.writeFile(override,start+'\nBloco parcial');assert.notEqual(run().status,0);assert.equal(await fs.readFile(override,'utf8'),start+'\nBloco parcial');
+ await fs.writeFile(override,end+'\n'+start);assert.notEqual(run().status,0);assert.equal(await fs.readFile(override,'utf8'),end+'\n'+start);
+ await fs.writeFile(override,'Texto pessoal');await fs.writeFile(path.join(installed,'worker.md'),'alterado');
+ assert.notEqual(run().status,0);assert.equal(await fs.readFile(override,'utf8'),'Texto pessoal');
  console.log('PASS: PowerShell 5.1; regras isoladas, prefixo/sufixo, override, idempotencia, conflito e bloco parcial preservados; sem runtime');
 }finally{
  const actual=await fs.realpath(root);assert.equal(path.dirname(actual).toLowerCase(),(await fs.realpath(os.tmpdir())).toLowerCase());

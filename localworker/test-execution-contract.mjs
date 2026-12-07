@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {promises as fs} from 'node:fs';
@@ -31,7 +32,7 @@ const id=randomUUID(),dir=jobDir(id);
 process.env.LOCAL_WORKER_JOB_ID=id;
 await fs.mkdir(dir,{recursive:true});
 const {runLocalAnalysis,committedUnitSince}=await import('./worker-core.mjs');
-const run=(commands,contract,mode='write',task='Teste de contrato; nenhuma alteração funcional.')=>runLocalAnalysis(repo,task,mode,e=>eventsR8V.push(e),commands,false,[],false,0,12,contract);
+const run=(commands,contract,mode='write',task='Teste de contrato; nenhuma alteração funcional.')=>runWorkerFixture(runLocalAnalysis, repo,task,mode,e=>eventsR8V.push(e),commands,false,[],false,0,12,contract);
 try {
   const r8vSchema={type:'object',properties:{quote:{type:'string',maxLength:180},kind:{type:'string',maxLength:20,enum:['historical']}},required:['quote','kind'],additionalProperties:false};
   const r8v={provided_evidence:{source:'recibo controlado R8V',content:'{"receipt":"diff_check; exit_code=0"}'},response_contract:{version:1,max_words:30,json_schema:r8vSchema,citations:[{output_pointer:'/quote',source_pointer:'/receipt'}]}};
@@ -110,7 +111,7 @@ try {
   const result=await run(commands,{command_sequence:['one','two'],required_command_ids:['one','two']});
   assert.match(result,/ONE/);assert.match(result,/NEWLINE_OK/);assert.match(result,/TWO/);assert.equal(calls,0);
   const deterministicEvents=[];
-  const bounded=await runLocalAnalysis(repo,'Sequência governada.', 'read-only',e=>deterministicEvents.push(e),commands.map(c=>({...c,mode:'read-only'})),false,[],false,0,1,{command_sequence:['one','two']});
+  const bounded=await runWorkerFixture(runLocalAnalysis, repo,'Sequência governada.', 'read-only',e=>deterministicEvents.push(e),commands.map(c=>({...c,mode:'read-only'})),false,[],false,0,1,{command_sequence:['one','two']});
   assert.match(bounded,/TWO/);
   assert.equal(calls,0,'Sequência não pode chamar Ollama');
   assert.ok(!deterministicEvents.some(e=>e.phase.startsWith('context_')||e.phase==='gpu_policy_loaded'),'Sequência não depende de contexto ou camadas do modelo');
@@ -120,14 +121,14 @@ try {
   assert.equal(calls,0);
   const postconditionEvents=[];
   const postconditionExpectChanges=true, postconditionRequireCommits=false;
-  await assert.rejects(runLocalAnalysis(repo,'Sequencia sem alteracao; deve falhar pela pos-condicao.', 'write',e=>postconditionEvents.push(e),commands,postconditionExpectChanges,['package.json'],postconditionRequireCommits,0,1,{command_sequence:['one'],required_command_ids:['one']}),error=>
+  await assert.rejects(runWorkerFixture(runLocalAnalysis, repo,'Sequencia sem alteracao; deve falhar pela pos-condicao.', 'write',e=>postconditionEvents.push(e),commands,postconditionExpectChanges,['package.json'],postconditionRequireCommits,0,1,{command_sequence:['one'],required_command_ids:['one']}),error=>
     /alteração obrigatória não comprovada/.test(error.message) && !/limite de .*ciclos/.test(error.message));
   assert.equal(calls,0,'Falha de pos-condicao deterministica nao chama Ollama');
   assert.equal(postconditionEvents.filter(e=>e.phase==='tool_result'&&e.outcome==='ok').length,1,'Comando bem-sucedido nao pode ser repetido');
   assert.ok(!postconditionEvents.some(e=>e.phase==='change_requirement'),'Sequencia nao envia lembrete a modelo ausente');
   scenario='repeat';calls=0;
   const events=[];
-  await runLocalAnalysis(repo,'Teste de não repetição de comando.','write',e=>events.push(e),[{id:'once',program:process.execPath,args:['-e','console.log("ONCE")']}]);
+  await runWorkerFixture(runLocalAnalysis, repo,'Teste de não repetição de comando.','write',e=>events.push(e),[{id:'once',program:process.execPath,args:['-e','console.log("ONCE")']}]);
   assert.equal(events.filter(e=>e.phase==='tool_result'&&e.tool==='run_authorized_command'&&e.outcome==='ok').length,1);
   assert.ok(events.some(e=>e.diagnostic?.includes('já executado com sucesso')));
   const evidence=(await fs.readFile(path.join(dir,'evidence.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);

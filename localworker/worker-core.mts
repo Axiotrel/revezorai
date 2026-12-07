@@ -1,3 +1,4 @@
+import {openGovernance} from "./governance.mjs";
 import {renderProvidedEvidenceE4J} from "./evidence-rendering.mjs";
 import { promises as fs } from "node:fs";
 import { createReadStream } from "node:fs";
@@ -25,10 +26,6 @@ const OLLAMA_URL = process.env.OLLAMA_URL ?? config.ollama_url ?? "http://127.0.
 
 const MODEL = process.env.LOCAL_MODEL ?? config.model ?? "qwen3-coder-next-32k";
 
-const WORKER_RULES =
-  process.env.LOCAL_WORKER_RULES ??
-  config.worker_rules ??
-  path.join(installRoot, "AGENTS.md");
 
 // 0 desativa o teto do job; limites pontuais protegem recursos, comandos e respostas.
 const TOTAL_TIMEOUT_MS = Number(process.env.LOCAL_WORKER_TIMEOUT_MS ?? config.timeout_ms ?? 0);
@@ -1460,7 +1457,7 @@ async function ollamaChat(messages, tools, timeoutMs, onProgress = async () => {
 export class WorkerIncompleteError extends Error {}
 export class SupervisorCheckpointError extends WorkerIncompleteError {}
 
-export async function runLocalAnalysis(repoPath, task, mode = "read-only", onProgress = async () => {}, authorizedCommands = [], expectChanges = false, requiredChangePaths = [], requireCommits = false, subagentDepth = 0, stepLimit = MAX_STEPS, contract = {}, inheritedSupervision = null) {
+export async function runLocalAnalysis(repoPath, task, mode = "read-only", onProgress = async () => {}, authorizedCommands = [], expectChanges = false, requiredChangePaths = [], requireCommits = false, subagentDepth = 0, stepLimit = MAX_STEPS, contract = {}, inheritedSupervision = null, launch = null) {
   if (![0, 1].includes(subagentDepth) || !Number.isSafeInteger(stepLimit) || stepLimit < 1 || stepLimit > MAX_STEPS) {
     throw new Error("Limites de subagente inválidos");
   }
@@ -1523,8 +1520,15 @@ export async function runLocalAnalysis(repoPath, task, mode = "read-only", onPro
     `[localWorker] filesystem OK: ${repo}; entries=${probe.length}`,
   );
 
-  const workerRules = await readOptional(WORKER_RULES);
-  if (!workerRules.trim()) throw new Error(`WORKER_INFRA_ERROR: AGENTS.md global ausente ou vazio: ${WORKER_RULES}`);
+  const legacyRules = process.env.LOCAL_WORKER_RULES ?? config.worker_rules;
+  if (legacyRules && path.resolve(legacyRules) !== path.join(installRoot, "AGENTS.md")) {
+    throw new Error("WORKER_INFRA_ERROR: origem legada de normas do Worker configurada. Migre para a distribuição de jcempro/agents.md antes de executar.");
+  }
+  const governance = openGovernance();
+  const selected = governance.rules(launch, repo);
+  if (selected.role !== "LOCALWORKER") throw new Error("Execução do Worker exige despacho confirmado");
+  const { invokeOperation } = governance.operations();
+  const workerRules = selected.rules.join("\n\n");
 
   const rootAgentFile = await findAgentInDir(repo);
   const rootAgent = rootAgentFile
@@ -1558,7 +1562,7 @@ Sua função é executar a unidade delimitada pelo supervisor, com autonomia té
 ${supervision ? `MANUTENÇÃO SW-HYBRID: patente ${supervision.regime}, mesmo modelo/runtime. Não participar de QUALQUER avaliação, triagem, ponderação ou recomendação de risco/criticidade/consequências/regime; apenas fatos objetivos estritamente pedidos. Paths de alteração: ${JSON.stringify(supervision.scope_paths)}. ${supervision.regime==='intern' ? `Estagiário: ${supervision.approved_action ? 'único efeito aprovado '+JSON.stringify(supervision.approved_action) : 'unidade exclusivamente factual read-only'}. Antes de outro efeito, checkpoint para revisão; não reinicie/reaplique efeitos anteriores.` : 'Autonomia técnica no microescopo; aceite independente do supervisor.'} Dúvida/conflito/necessidade fora da autorização: preserve evidências e NEEDS_SUPERVISOR, sem autoelevação.` : ''}
 
 REGRAS GLOBAIS DO WORKER:
-${workerRules || "(nenhum AGENTS.md global encontrado)"}
+${workerRules}
 
 INSTRUÇÕES RAIZ DO REPOSITÓRIO ALVO (${repo}):
 ${rootAgent || "(nenhum AGENTS.md na raiz)"}
@@ -1904,10 +1908,11 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
           if (subagentDepth > 0) throw new ToolRejected("Subagente não pode criar outra delegação");
           if (typeof args.task !== "string" || !args.task.trim() || args.task.length > 1800) throw new ToolRejected("Objetivo do subagente deve ser texto não vazio de até 1800 caracteres");
           await onProgress({ phase: "subagent_started", step: step + 1, reason: "investigação local read-only" });
-          result = await runLocalAnalysis(repo, args.task, "read-only", async event => onProgress({ ...event, phase: `subagent_${event.phase}` }), [], false, [], false, 1, Math.min(12, MAX_STEPS), {}, supervision);
+          result = await runLocalAnalysis(repo, args.task, "read-only", async event => onProgress({ ...event, phase: `subagent_${event.phase}` }), [], false, [], false, 1, Math.min(12, MAX_STEPS), {}, supervision, launch);
           await onProgress({ phase: "subagent_completed", step: step + 1 });
         } else {
-          result = await executeTool(repo, call, deliveredInstructions, mode, authorizedCommands, commitContext);
+          result = await invokeOperation(launch, repo, { authorize: () => () =>
+            executeTool(repo, call, deliveredInstructions, mode, authorizedCommands, commitContext) }, toolName, args);
         }
         if (beforeHead) {
           const commits = await committedUnitSince(repo, beforeHead, commitContext);

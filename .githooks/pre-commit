@@ -6,6 +6,6 @@ if ! git diff --quiet -- localworker supervisor src/install.ps1 src/agents.super
   exit 1
 fi
 node scripts/sync-src.mjs --write
-git add -- src/localworker src/supervisor src/agents.worker.md RCF.md howto.md src/README.md
+git add -- src/localworker src/supervisor RCF.md howto.md src/README.md
 node scripts/sync-src.mjs --check
 git diff --cached --check

@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
@@ -86,24 +87,24 @@ process.env.OLLAMA_URL = `http://127.0.0.1:${ollama.address().port}`;
 process.env.LOCAL_MODEL = "fake-test-model";
 try {
   const { runLocalAnalysis } = await import("./worker-core.mjs");
-  const result = await runLocalAnalysis(repo, "Teste controlado de criar, editar, verificar sintaxe e consultar Git em arquivo único temporário.", "write", async () => {}, [], true, [relative]);
+  const result = await runWorkerFixture(runLocalAnalysis, repo, "Teste controlado de criar, editar, verificar sintaxe e consultar Git em arquivo único temporário.", "write", async () => {}, [], true, [relative]);
   assert.match(result, /arquivo temporário validado/);
   assert.equal(await fs.readFile(target, "utf8"), "export const value = 2;\n");
   refuseWrites = true;
   await assert.rejects(
-    runLocalAnalysis(repo, "Nova implementação obrigatória de teste, sem escrita simulada.", "write", async () => {}, [], true),
+    runWorkerFixture(runLocalAnalysis, repo, "Nova implementação obrigatória de teste, sem escrita simulada.", "write", async () => {}, [], true),
     /WORKER_INCOMPLETE/,
   );
   assert.equal(calls, 7);
   refuseWrites = false;
   validationMode = true;
-  const validated = await runLocalAnalysis(repo, "Teste controlado de falha e correção de validação autorizada.",
+  const validated = await runWorkerFixture(runLocalAnalysis, repo, "Teste controlado de falha e correção de validação autorizada.",
     "write", async () => {}, [{ id: "syntax", program: process.execPath, args: ["--check", relative] }], false);
   assert.match(validated, /validação corrigida e aprovada/);
   assert.equal(validationCalls, 5);
   validationMode = false;
   validationFailureMode = true;
-  await assert.rejects(runLocalAnalysis(repo, "Teste controlado de validação que permanece falha.",
+  await assert.rejects(runWorkerFixture(runLocalAnalysis, repo, "Teste controlado de validação que permanece falha.",
     "write", async () => {}, [{ id: "always-fails", program: process.execPath, args: ["-e", "process.exit(1)"] }], false),
   /WORKER_INCOMPLETE: validações falharam/);
   assert.equal(validationFailureCalls, 3);

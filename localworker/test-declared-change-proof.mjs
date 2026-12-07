@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import assert from "node:assert/strict";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -35,7 +36,7 @@ process.env.OLLAMA_URL=`http://127.0.0.1:${server.address().port}`;
 const {runLocalAnalysis} = await import("./worker-core.mjs");
 const run = async (id, source, required, extra = {}) => {
   const command = {id,program:process.execPath,args:["-e",source,folder],mode:"write",network:false,repeatable:false,timeout_ms:10000};
-  return runLocalAnalysis(repo,"Teste determinístico isolado de mudança declarada; commit supervisor.","write",e=>events.push(e),[command],true,required.map(relative),false,0,1,
+  return runWorkerFixture(runLocalAnalysis, repo,"Teste determinístico isolado de mudança declarada; commit supervisor.","write",e=>events.push(e),[command],true,required.map(relative),false,0,1,
     {command_sequence:[id],required_command_ids:[id],...extra});
 };
 const prelude = "const fs=require('node:fs'),p=require('node:path'),d=process.argv[1];";
@@ -59,7 +60,7 @@ try {
   await fs.writeFile(local("counter.json"),"0",{flag:"wx"});
   const progressEvents=[];
   const counter={id:"counter",program:process.execPath,args:["-e",prelude+"const f=p.join(d,'counter.json');fs.writeFileSync(f,String(Number(fs.readFileSync(f,'utf8'))+1));console.log('constant-output');",folder],mode:"write",network:false,repeatable:true,timeout_ms:10000};
-  assert.match(await runLocalAnalysis(repo,"Teste de progresso real em alvo declarado ignorado.","write",e=>progressEvents.push(e),[counter],true,[relative("counter.json")],false),/cinco alterações/); assertions++;
+  assert.match(await runWorkerFixture(runLocalAnalysis, repo,"Teste de progresso real em alvo declarado ignorado.","write",e=>progressEvents.push(e),[counter],true,[relative("counter.json")],false),/cinco alterações/); assertions++;
   assert.equal(calls,6); assert.equal(await fs.readFile(local("counter.json"),"utf8"),"5"); assertions++;
   assert.equal(progressEvents.filter(e=>e.phase==="tool_result"&&e.progress===true).length,5); assertions++;
   assert(!progressEvents.some(e=>e.phase==="strategy_blocked")); assertions++;

@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
@@ -70,7 +71,7 @@ process.env.OLLAMA_URL = `http://127.0.0.1:${ollama.address().port}`;
 process.env.LOCAL_MODEL = "fake-test-model";
 try {
   const { runLocalAnalysis } = await import(process.env.TEST_CORE_PATH ? pathToFileURL(process.env.TEST_CORE_PATH).href : "./worker-core.mjs");
-  const result = await runLocalAnalysis(repo, "Teste controlado de operações em um arquivo temporário.", "write", async () => {}, [
+  const result = await runWorkerFixture(runLocalAnalysis, repo, "Teste controlado de operações em um arquivo temporário.", "write", async () => {}, [
     { id: "git-status", description: "Consultar status Git", program: gitExe, args: ["status", "--short"] },
   ]);
   assert.match(result, /operações autorizadas concluídas/);

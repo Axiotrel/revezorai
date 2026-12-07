@@ -13,14 +13,16 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Instalação falhou.' }
   $firstS4W=Get-Content -LiteralPath (Join-Path $WORKER_S4W 'config.json') -Raw | ConvertFrom-Json
   if ($firstS4W.maintenance_hybrid_version -ne 1 -or -not $firstS4W.maintenance_id) { throw 'Adoção/identidade ausentes.' }
-  foreach($nameS4W in @('delegation-policy.mts','delegation-policy.mjs','server.mjs','worker-core.mjs','worker-runner.mjs')) {
+  if (-not $firstS4W.governance_dir.StartsWith($CODEX_S4W + [IO.Path]::DirectorySeparatorChar)) { throw 'Governanca fora do perfil isolado.' }
+  if (-not (Test-Path -LiteralPath (Join-Path $firstS4W.governance_dir 'route.js') -PathType Leaf)) { throw 'Seletor ausente.' }
+  foreach($nameS4W in @('governance.lock.json','governance.mjs','delegation-policy.mts','delegation-policy.mjs','server.mjs','worker-core.mjs','worker-runner.mjs')) {
     if ((Get-FileHash -LiteralPath (Join-Path $WORKER_S4W $nameS4W)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $WORKSPACE_S4W ('src/localworker/'+$nameS4W))).Hash) { throw "Artefato divergente: $nameS4W" }
   }
   # Atualização SEM repetir opt-in deve preservar a adoção e escolhas anteriores.
   & $SCRIPT_S4W -WorkerHome $WORKER_S4W -CodexHome $CODEX_S4W -SkipPrerequisites -SkipModel -SkipWatchdog
   if ($LASTEXITCODE -ne 0) { throw 'Reinstalação falhou.' }
   $secondS4W=Get-Content -LiteralPath (Join-Path $WORKER_S4W 'config.json') -Raw | ConvertFrom-Json
-  foreach($keyS4W in @('maintenance_hybrid_version','maintenance_id','model','context_tokens','timeout_ms')) {
+  foreach($keyS4W in @('governance_dir','maintenance_hybrid_version','maintenance_id','model','context_tokens','timeout_ms')) {
     if($firstS4W.$keyS4W -ne $secondS4W.$keyS4W) { throw "Configuração não preservada: $keyS4W" }
   }
   Write-Output 'hybrid installer: instalação nova, arquivos equivalentes, adoção/identidade, atualização idempotente e escolhas preservadas OK'

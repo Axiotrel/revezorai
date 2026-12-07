@@ -25,7 +25,7 @@ if (Test-Path -LiteralPath $activeFile) {
   }finally{Pop-Location;Remove-Item Env:LOCAL_WORKER_UPDATE_ROOT_R8Q}
 }
 $stamp = Get-Date -Format yyyyMMddHHmmss
-$files = @('AGENTS.md','server.mts','server.mjs','response-contract.mts','response-contract.mjs','supervisor-review.mts','supervisor-review.mjs','delegation-policy.mts','delegation-policy.mjs','continuity.mts','continuity.mjs','continuity.ps1','thread-check.mjs','job-store.mjs','job-control.mjs','context-manager.mjs','progress-guard.mjs','worker-core.mts','worker-core.mjs','evidence-rendering.mts','evidence-rendering.mjs','worker-runner.mjs','delivery.mts','delivery.mjs','watchdog.mjs','monitor.mjs','monitor-page.mjs','mcp-config.mjs','mcp-call.mjs','notify.ps1','package.json','package-lock.json')
+$files = @('AGENTS.md','governance.mjs','governance.lock.json','install-governance.ps1','server.mts','server.mjs','response-contract.mts','response-contract.mjs','supervisor-review.mts','supervisor-review.mjs','delegation-policy.mts','delegation-policy.mjs','continuity.mts','continuity.mjs','continuity.ps1','thread-check.mjs','job-store.mjs','job-control.mjs','context-manager.mjs','progress-guard.mjs','worker-core.mts','worker-core.mjs','evidence-rendering.mts','evidence-rendering.mjs','worker-runner.mjs','delivery.mts','delivery.mjs','watchdog.mjs','monitor.mjs','monitor-page.mjs','mcp-config.mjs','mcp-call.mjs','notify.ps1','package.json','package-lock.json')
 $existingFiles = @()
 $newFiles = @()
 foreach ($name in $files) {
@@ -43,6 +43,9 @@ foreach ($name in $files) {
 $configFile = Join-Path $target 'config.json'
 if (-not (Test-Path -LiteralPath $configFile -PathType Leaf)) { throw 'config.json instalado ausente.' }
 $config = Get-Content -LiteralPath $configFile -Raw | ConvertFrom-Json
+if ($config.worker_rules -and [IO.Path]::GetFullPath($config.worker_rules) -ine [IO.Path]::GetFullPath((Join-Path $target 'AGENTS.md'))) {
+  throw 'Origem worker_rules personalizada: preserve o arquivo e migre a configuracao para a distribuicao oficial antes de atualizar.'
+}
 $config.PSObject.Properties.Remove('worker_rules')
 $maintenance = if ($MaintenanceRepo) { (Resolve-Path -LiteralPath $MaintenanceRepo).Path } elseif ($env:LOCAL_WORKER_MAINTENANCE_REPO) { (Resolve-Path -LiteralPath $env:LOCAL_WORKER_MAINTENANCE_REPO).Path } else { (Resolve-Path -LiteralPath (Join-Path $source '..')).Path }
 $config | Add-Member -NotePropertyName maintenance_repo -NotePropertyValue $maintenance -Force
@@ -52,7 +55,9 @@ if ($EnableHybridMaintenance) {
   $config | Add-Member -NotePropertyName maintenance_hybrid_version -NotePropertyValue 1 -Force
 }
 $config | Add-Member -NotePropertyName codex_command -NotePropertyValue $CodexCommand -Force
-$codexConfigPath = if ($CodexConfig) { [IO.Path]::GetFullPath($CodexConfig) } elseif ($config.codex_config) { [IO.Path]::GetFullPath($config.codex_config) } else { Join-Path (if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }) 'config.toml' }
+$codexConfigPath = if ($CodexConfig) { [IO.Path]::GetFullPath($CodexConfig) } elseif ($config.codex_config) { [IO.Path]::GetFullPath($config.codex_config) } else { Join-Path $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }) 'config.toml' }
+$governanceDir = & (Join-Path $source 'install-governance.ps1') -CodexHome (Split-Path -Parent ([IO.Path]::GetFullPath($codexConfigPath)))
+$config | Add-Member -NotePropertyName governance_dir -NotePropertyValue $governanceDir -Force
 $config | Add-Member -NotePropertyName codex_config -NotePropertyValue $codexConfigPath -Force
 if (-not $config.PSObject.Properties['ollama_attempts']) { $config | Add-Member -NotePropertyName ollama_attempts -NotePropertyValue 4 }
 if ($config.timeout_ms -eq 7200000) { $config.timeout_ms = 0 } # Migração do antigo padrão; demais escolhas explícitas permanecem.

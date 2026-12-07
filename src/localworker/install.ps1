@@ -33,7 +33,7 @@ if (-not $CodexCommand) {
     $CodexCommand = $native.FullName
   }
 }
-$files = @('AGENTS.md','config.json','package.json','package-lock.json','server.mts','server.mjs','response-contract.mts','response-contract.mjs','supervisor-review.mts','supervisor-review.mjs','delegation-policy.mts','delegation-policy.mjs','continuity.mts','continuity.mjs','continuity.ps1','thread-check.mjs','job-store.mjs','job-control.mjs','context-manager.mjs','progress-guard.mjs','worker-core.mts','worker-core.mjs','evidence-rendering.mts','evidence-rendering.mjs','worker-runner.mjs','delivery.mts','delivery.mjs','watchdog.mjs','monitor.mjs','monitor-page.mjs','mcp-config.mjs','mcp-call.mjs','notify.ps1')
+$files = @('AGENTS.md','governance.mjs','governance.lock.json','install-governance.ps1','config.json','package.json','package-lock.json','server.mts','server.mjs','response-contract.mts','response-contract.mjs','supervisor-review.mts','supervisor-review.mjs','delegation-policy.mts','delegation-policy.mjs','continuity.mts','continuity.mjs','continuity.ps1','thread-check.mjs','job-store.mjs','job-control.mjs','context-manager.mjs','progress-guard.mjs','worker-core.mts','worker-core.mjs','evidence-rendering.mts','evidence-rendering.mjs','worker-runner.mjs','delivery.mts','delivery.mjs','watchdog.mjs','monitor.mjs','monitor-page.mjs','mcp-config.mjs','mcp-call.mjs','notify.ps1')
 foreach ($exe in @($NodePath,$NpmCommand,$CodexCommand)) {
   if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Executável ausente: $exe" }
 }
@@ -44,6 +44,7 @@ if ($LASTEXITCODE -ne 0 -or -not (($queueHelp -join "`n") -match '--thread\s+<')
 foreach ($name in $files) {
   if (-not (Test-Path -LiteralPath (Join-Path $source $name) -PathType Leaf)) { throw "Fonte ausente: $name" }
 }
+$governanceDir = & (Join-Path $source 'install-governance.ps1') -CodexHome (Split-Path -Parent ([IO.Path]::GetFullPath($CodexConfig)))
 $Target = [IO.Path]::GetFullPath($Target)
 $CodexConfig = [IO.Path]::GetFullPath($CodexConfig)
 if (Test-Path -LiteralPath $Target) { throw "Destino já existe; preserve ou use update-installed.ps1: $Target" }
@@ -63,6 +64,7 @@ if ($EnableHybridMaintenance) {
 }
 $workerConfig | Add-Member -NotePropertyName codex_command -NotePropertyValue $CodexCommand -Force
 $workerConfig | Add-Member -NotePropertyName codex_config -NotePropertyValue $CodexConfig -Force
+$workerConfig | Add-Member -NotePropertyName governance_dir -NotePropertyValue $governanceDir -Force
 $workerConfig.model = $WorkerModel
 $workerConfig.context_tokens = $ContextTokens
 [IO.File]::WriteAllText((Join-Path $StageTarget 'config.json'), ($workerConfig | ConvertTo-Json -Depth 10) + "`n", [Text.UTF8Encoding]::new($false))

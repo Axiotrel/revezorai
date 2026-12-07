@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import path from "node:path";
@@ -117,20 +118,20 @@ try {
   assert.equal(await relieveGpuPressureR8N(async () => gpuBudgetR8N(12_288, 2_048, 0),
     async () => { unloads++; }), false);
   assert.equal(unloads, 1);
-  const result = await runLocalAnalysis(repo, "Teste read-only do retry HTTP; consulte Git e conclua.", "read-only", async event => events.push(event));
+  const result = await runWorkerFixture(runLocalAnalysis, repo, "Teste read-only do retry HTTP; consulte Git e conclua.", "read-only", async event => events.push(event));
   assert.match(result, /transporte recuperado/);
   assert.equal(calls, 3);
   assert.ok(events.some(x => x.phase === "ollama_error" && x.retryable));
   assert.ok(events.some(x => x.phase === "tool" && x.tool === "git_status"));
   noToolMode = true;
-  const recovered = await runLocalAnalysis(repo, "Consulte git_status antes de responder.", "read-only");
+  const recovered = await runWorkerFixture(runLocalAnalysis, repo, "Consulte git_status antes de responder.", "read-only");
   assert.match(recovered, /Git consultado/);
   assert.equal(noToolCalls, 3);
   ramPressureMode = true;
   simulatedFreeRam = 3 * 1024 ** 3;
   os.freemem = () => simulatedFreeRam ?? realFreeRam();
   const ramRecoveryEvents = [];
-  const ramRecovery = await runLocalAnalysis(repo, "Consulte Git após recuperar RAM do próprio modelo.", "read-only",
+  const ramRecovery = await runWorkerFixture(runLocalAnalysis, repo, "Consulte Git após recuperar RAM do próprio modelo.", "read-only",
     async event => ramRecoveryEvents.push(event));
   assert.match(ramRecovery, /RAM recuperada/);
   assert.equal(ramCalls, 2);

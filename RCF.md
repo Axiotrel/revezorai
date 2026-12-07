@@ -8,9 +8,17 @@ Migração de estado DEVE preservar compatibilidade com processos MCP ainda carr
 
 Rejeição de entrada ou falha antes do job DEVE distinguir contrato de argumentos, revisão de aprovação, transporte e infraestrutura; ausência de `job_id` NÃO prova ausência de efeitos em timeout/fechamento de transporte. Executável autorizado exige path absoluto descoberto e descrição dentro do limite publicado. Pedido genérico de continuidade NÃO concede fallback pago equivalente; a autorização deve ser inequívoca, preservando a exceção econômica de operação determinística trivial.
 
-O instalador DEVE permitir atualizar somente a norma global por `GlobalRulesOnly`, reutilizando a mesma mesclagem, precedência do override e backup. Esse modo NÃO instala runtime, dependências, modelo ou tarefa; NÃO aguarda nem interrompe job e NÃO afirma prontidão operacional. Conflito com SkipGlobalRules e bloco parcial são erros preservadores. O fluxo de instalação completa mantém suas validações e guarda de job ativo.
+O modo `GlobalRulesOnly` DEVE disponibilizar a dependência normativa e migrar o identificador global com a mesma precedência de override e backup da instalação completa. Conflito com `SkipGlobalRules` ou marcadores ambíguos DEVE preservar as instruções existentes e gerar erro. Esse modo independe do modelo, do runtime instalado e do estado do job.
 
 O localWorker executa tarefas delegáveis em inferência Ollama local, com jobs persistentes, resultado verificável e retomada do mesmo chat no Codex Desktop. A seleção de modelo e esforço do supervisor permanece independente. `AGENTS.md` e `agents.local.md` governam a atuação; este RCF define o produto e seus contratos.
+
+## Autoridade e dependência normativa
+
+O projeto [jcempro/agents.md](https://github.com/jcempro/agents.md) detém autoridade exclusiva sobre as normas comuns, a especialização por papel, o seletor e as operações portáveis que absorveu. A integração DEVE consumir a distribuição oficial. Seus executores MCP, transporte, verificação de posse, autorização de efeitos, persistência, instalação e testes permanecem sob responsabilidade deste projeto. As extensões locais permanecem restritas ao respectivo alvo.
+
+Correção, extensão ou depuração que exija alterar recurso absorvido DEVE ser encaminhada ao responsável por Issue no GitHub ou item no TODO.IA.md daquele projeto, segundo a organização do destino. O registro DEVE identificar contexto, problema, evidência reproduzível, revisão e componentes afetados, justificativa e comportamento esperado, com segredos e dados sensíveis removidos. Uma alteração autorizada de TODO no repositório responsável exige commit e push. Na integração, registrar o vínculo e a condição de aceite. É proibido manter uma implementação concorrente ou alterar a árvore de outro repositório a partir deste checkout.
+
+A integração DEVE fixar a revisão e validar a integridade dos recursos antes da ativação. A instalação compartilha uma distribuição por revisão e perfil, disponível offline após provisionamento. Ao adotar nova revisão, o mantenedor DEVE confrontar os recursos com o upstream, atualizar o lock e validar instalação, migração, hash de escopo e seleção dos três papéis. Indisponibilidade, incompatibilidade ou atribuição divergente exigem diagnóstico antes de efeitos do Worker. O papel soberano carrega zero módulos da integração. A presença de um marcador global, a tarefa escrita pelo usuário ou o nome do modelo são insuficientes para atribuir papel.
 
 ## Avaliação do retorno pelo supervisor — FT-SUPERVISOR-QUALITY-Q8S
 
@@ -32,7 +40,7 @@ Migração legada explícita: retorno já recebido/examinado antes de Q8S pode u
 
 Na validação proporcional, o supervisor DEVE conferir o vínculo entre requisito, fonte canônica, expectativa e evidência. Teste de fidelidade não pode justificar aceite apenas por comparar artefato e expectativa recopiados da mesma implementação. Quando a tarefa exigir derivar valores de fonte, recadastrá-los no teste viola o contrato; fixture literal continua válida quando sua origem/invariante independente estiverem comprovados. Conferir versões/campos/invariantes críticos ausentes da suíte quando houver evidência específica, sem reexecutar testes confiáveis por precaução genérica. Diagnóstico executado, igualdade de hash, estabilidade e exit0 conservam seus limites e não equivalem a cumprimento integral.
 
-I2O é obrigação normativa de supervisão, distribuída pelo bloco global e aplicada no checkpoint existente; não é verificador automático de verdade semântica. Normas aplicáveis são lidas antes de efeitos; required_read_paths comprova leitura para conclusão no runtime atual, sem assegurar ordem. Leitura tardia não convalida efeitos anteriores. Fonte, risco e verificação: constructor/independent-test-oracle-plan.md. Preservar permissões, testes, recuperação e Q8S.
+I2O é obrigação normativa de supervisão, definida pelo módulo oficial do Supervisor e aplicada no checkpoint existente; não é verificador automático de verdade semântica. Normas aplicáveis são lidas antes de efeitos; required_read_paths comprova leitura para conclusão no runtime atual, sem assegurar ordem. Leitura tardia não convalida efeitos anteriores. Fonte, risco e verificação: constructor/independent-test-oracle-plan.md. Preservar permissões, testes, recuperação e Q8S.
 
 ## Contratos formais de resposta — R8V
 
@@ -46,9 +54,9 @@ Nos fluxos que necessitem compactar antes de continuar, o contrato solicitado é
 
 ## Compactação global do supervisor após delegação — N7C
 
-N7C constitui **modus operandi obrigatório, permanente e explícito** do supervisor, distribuído pelo AGENTS global: não depende de repetição no prompt, não é recomendação e promessa textual não satisfaz execução. Este reforço institui a obrigação, sem criar capacidade técnica nem dispensar confirmação.
+N7C constitui **modus operandi obrigatório, permanente e explícito** do supervisor, distribuído pelo módulo oficial do Supervisor: não depende de repetição no prompt, não é recomendação e promessa textual não satisfaz execução. Este reforço institui a obrigação, sem criar capacidade técnica nem dispensar confirmação.
 
-Fonte humana: `.ia.rules/state/requests/FT-SUPERVISOR-COMPACT-N7C/prompt.md`. A obrigação aplica-se globalmente ao supervisor em qualquer conversa/repositório: criação efetiva comprovada por RUNNING → preservação mínima do handoff → aviso no chat com job_id/links → compactação nativa do próprio contexto, imediatamente antes do encerramento, como última ação operacional. Não se aplica ao contexto do Worker nem autoriza polling/replay, ativação de interfaces ou alteração de modelo/esforço. A norma é distribuída por src/agents.supervisor.md e instalada no CODEX_HOME efetivo, independentemente de extensões locais dos repositórios.
+Fonte humana: `.ia.rules/state/requests/FT-SUPERVISOR-COMPACT-N7C/prompt.md`. A obrigação aplica-se globalmente ao supervisor em qualquer conversa/repositório: criação efetiva comprovada por RUNNING → preservação mínima do handoff → aviso no chat com job_id/links → compactação nativa do próprio contexto, imediatamente antes do encerramento, como última ação operacional. Não se aplica ao contexto do Worker nem autoriza polling/replay, ativação de interfaces ou alteração de modelo/esforço. A norma pertence ao módulo oficial do Supervisor e se aplica à execução designada.
 
 A única exceção por ocupação exige medição atual e autoritativa de contexto usado <10%, com disponibilidade/custo previamente avaliados e obtenção gratuita ou desprezível. Em 10% a compactação continua obrigatória. Preferir reutilização de telemetria já exposta; ausência de percentual barato não é dispensa. Tokens históricos, cota da conta, caracteres e janela presumida não substituem ocupação. Não iniciar inferência, varredura de histórico, watcher ou interação de UI onerosa para decidir a exceção.
 
@@ -124,13 +132,9 @@ Após duas ações sem progresso verificável, o runtime DEVE orientar adaptaç�
 - O recibo privado `runtime.json` do job preserva os hashes e identifica o modo de execução. Na inferência principal, distingue modelo solicitado, modelo relatado por Ollama, opções enviadas e amostra datada do modelo carregado em `/api/ps`. Digest e contexto do carregamento exigem correspondência única. Falta de telemetria conserva o diagnóstico e a execução. Eventos de chamada, compactação e reidratação permitem correlacionar volume ativo, checkpoint e resultado sem incluir mensagens no recibo.
 - Após falhas reiteradas, medir gratuitamente tempo, características e capacidade observadas, tentativas, resultados e qualidade examinada. Reduzir o escopo e reformular a solicitação. Com incapacidade persistente demonstrada, o supervisor assume somente o ponto impeditivo. Em consumidor, é proibido intervir no projeto de origem da integração, inclusive em Issues, solicitações e correções criadas pelo agente. Registrar o diagnóstico no alvo corrente. Somente atuando diretamente no repositório-fonte, antes de retomar a execução principal, abrir Issue em `JeanCarloEM/gpt-localworker` com evidências sanitizadas, diagnóstico, justificativa, solução e melhorias. Validar e versionar as correções pertinentes, publicar por push normal no repositório autorizado e atualizar a Issue com resultados e commits. Retomar imediatamente o trabalho cognitivo compatível no Worker assim que o impedimento estiver resolvido e a execução autorizada.
 
-- O supervisor é o engenheiro responsável pela direção, arquitetura, segurança, qualidade e aceite final. O Worker é executor e apoio técnico subordinado: pode explorar, analisar, planejar, propor arquitetura, implementar e validar partes delimitadas, mas sua saída não transfere a responsabilidade do supervisor.
-- Antes de delegar uma FT, o supervisor deve compreender o objetivo e o estado relevante e decompor o trabalho em menores unidades coerentes, executáveis e verificáveis. A decisão considera complexidade, quantidade e tamanho dos arquivos, contexto necessário, dependências, risco, custo pago potencial e capacidade real do Worker. Planejamento ou implementação extensos não podem ser enviados como uma única tarefa `implemente a FT`; se uma unidade ainda exigir contexto ou mudanças excessivas, ela deve ser novamente segmentada.
-- Cada delegação define objetivo, fronteiras, dependências, artefatos esperados e critério de conclusão inequívocos. Partes custosas da própria exploração, análise, proposta de arquitetura, planejamento e implementação do supervisor devem ser segmentadas e delegadas quando compatíveis com o Worker. O supervisor conserva síntese, decisões de autoridade e revisão crítica, sem refazer processamento volumoso delegável.
-- Cada unidade entrega evidência verificável de aderência, alterações e validação. A conclusão dispara um checkpoint: o supervisor consulta o resultado uma vez, confere direção, contratos e riscos proporcionalmente e só então libera a próxima unidade. Desvio, interpretação incorreta, expansão de escopo ou risco de retrabalho exigem correção da direção antes de prosseguir. Checkpoints ocorrem por eventos de conclusão ou bloqueio relevantes; não exigem polling nem acompanhamento pago contínuo.
-- O Worker cumpre integralmente o `AGENTS.md` aplicável e sua precedência, inclusive Skills, scripts, hooks e Subagents disparados pelos respectivos gatilhos. O supervisor considera essas obrigações ao dividir e autorizar a unidade, sem duplicar instruções existentes. Mecanismo obrigatório indisponível ou fora da autoridade recebida produz diagnóstico e solicitação precisa de acesso; não é tratado como executado.
+- O consumidor DEVE aplicar as atribuições, alçadas e critérios de segmentação do módulo oficial correspondente. A integração fornece os contratos de despacho, evidência e aceite definidos neste RCF.
 - A governança local é isolada por `repoPath`: cada repositório tem seu próprio `agents.local.md`, cuja ausência ou conteúdo jamais é inferido do repositório que desenvolve o Worker ou de outro alvo. Hooks, Skills, Subagents, scripts, especializações, configurações e mecanismos locais só são usados se sua presença e aplicabilidade forem comprovadas no alvo. O núcleo upstream/original de `AGENTS.md` só é tratado como comum quando efetivamente presente. Nenhuma extensão local atravessa a fronteira entre repositórios por analogia.
-- A instalação deve ser autossuficiente para as regras, scripts e recursos necessários ao supervisor e ao Worker: suas fontes generalistas ficam em `src/`, e os artefatos operacionais são copiados para o diretório instalado ou para a configuração global efetivamente carregada. A leitura e o uso desses artefatos em jobs de outros repositórios não dependem da árvore de desenvolvimento; extensões próprias de um alvo permanecem e são lidas somente nele. Falta de recurso obrigatório é detectada e diagnosticada, nunca suprida por extensão de outro repositório.
+- Cada instalação DEVE resolver os recursos compartilhados pelo vínculo descrito em Autoridade e dependência normativa. Artefatos próprios da integração são distribuídos em `src/`. O runtime instalado DEVE funcionar sem a árvore de desenvolvimento.
 - Minimizar tokens e processamento pago permanece obrigatório, inclusive ao delegar partes do planejamento. Essa economia não permite supervisão ausente, tarefa monolítica, aceitação acrítica nem descoberta tardia de direção errada que um checkpoint intermediário teria detectado.
 
 ## Arquitetura vigente
@@ -196,7 +200,7 @@ Conclusão recusada por inspeção, contrato, alteração, validação ou commit
 ## Instalação reproduzível
 
 - `src/` contém a representação generalista de todos os artefatos instaláveis; `src/install.ps1` instala e configura em Windows 11 2025H2+ limpo, com descoberta de caminhos e parâmetros. `howto.md` é o procedimento humano equivalente.
-- A preferência automática do Worker é instalada no arquivo global de instruções efetivamente carregado: `AGENTS.override.md` se existir no Codex home, senão `AGENTS.md`. O seletor nativo documentado do Desktop controla modelo e esforço, sem extensão documentada para variantes `+ Worker`; as instruções globais são a alternativa compatível e não alteram o modelo/esforço escolhido.
+- O instalador DEVE registrar o identificador de papel no arquivo global efetivo do perfil (`AGENTS.override.md` quando presente, senão `AGENTS.md`). A seleção depende da atribuição da execução pelo anfitrião e preserva o modelo e esforço escolhidos.
 - O instalador é idempotente: verifica estado antes de alterar, preserva configuração anterior, usa backups e valida cada etapa. Se um método falhar, tenta alternativas tecnicamente equivalentes e seguras. Não altera dados pessoais nem presume usernames, volumes ou roots.
 - O registro MCP é verificado semanticamente pelo CLI oficial na instalação e em cada atualização. A falta do registro no `config.toml` ativo é corrigida com backup e revalidação, mesmo quando o runtime já existe. O watchdog já agendado verifica essa disponibilidade e repara a perda posterior sem alterar jobs; registro presente divergente não é sobrescrito. O catálogo inicial do Codex recebe janela suficiente para inicialização do MCP; sessões abertas antes da restauração precisam recarregar o catálogo.
 - Se o catálogo de ferramentas de um chat já iniciado não contiver o MCP, `mcp-call.mjs` oferece a mesma chamada JSON-RPC ao `server.mjs` instalado, sem repetir implementação, remover validações nem depender de novo chat. A ponte inicia ou consulta jobs e termina sem encerrar o runner persistente; ela é usada somente como recuperação quando a ferramenta nativa estiver ausente.
@@ -205,7 +209,7 @@ Conclusão recusada por inspeção, contrato, alteração, validação ou commit
 ## Espelhamento e aceitação
 
 - `localworker/` é a implementação testada do runtime; `scripts/sync-src.mjs` replica os artefatos instaláveis para `src/localworker/` e atualiza os blocos gerados deste RCF, de `howto.md` e de `src/README.md`. O hook de pré-commit exige espelhos e documentação consistentes, ausência de dados locais exclusivos e sintaxe válida.
-- A representação do supervisor em `src/agents.supervisor.md` preserva a norma global; `src/agents.worker.md` representa `localworker/AGENTS.md`. O instalador aplica essas instruções sem apagar instruções existentes não geridas.
+- Os arquivos instaláveis de identificação global do Supervisor e do Worker DEVEM apontar para a governança selecionada. A migração DEVE substituir somente conteúdo gerido, preservar instruções pessoais e admitir reexecução idempotente.
 - Aceitação requer instalação em destino isolado/limpo, validação da configuração MCP, testes de sucesso, escrita, falha, recuperação e não regressão Git. Provas de UI real distinguem-se de testes simulados. Cada unidade coerente concluída recebe commit próprio e push imediato ao remote correto.
 
 <!-- LOCALWORKER_GENERATED_START -->
@@ -227,20 +231,23 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/supervisor/run.mts` | `ef7e9567e2752fd367f9409d98dbdfdbe1598a401fe5ad85fa29d7a0808cd92b` |
 | `src/supervisor/run.mjs` | `31e04f1acce617c42a76d81c350e3e3edfe2ef6e49a8f890ca44798846c1afee` |
 | `src/supervisor/platform.ps1` | `56f059a445107bff10e54463934382040eaa4e0fc944175819c5a7b0db1c51e6` |
-| `src/supervisor/install.ps1` | `519a4c4071121ccd3adddd517558685320554f3187378ccfdf6b773132660d3e` |
+| `src/supervisor/install.ps1` | `7c74635145fafb3cc6f95ff15fcc31ef3590f8df57e416ed4bcbf23302ea77d2` |
 | `src/supervisor/README.md` | `ee132ea9b60d76ac7462c8a14560320a3c71d35ca9533a649f91fc39ecf6d272` |
-| `src/localworker/AGENTS.md` | `43e2c94f751ae095639f5dab18ca2e8b953e55319fc698223269ede7c0ade77a` |
+| `src/localworker/AGENTS.md` | `6a27d457247aeb78c2a0f05e481d81c3dbdff490e5b453ee62fed8d2da0f7adb` |
+| `src/localworker/governance.mjs` | `c3a71deb93a7550acbb6624dd9ae14f246d1fe853bf1f22ae57a75c45a9e6e9a` |
+| `src/localworker/governance.lock.json` | `7bf0377fda939540c164cea72aa166c663b0cc26d0e024c9a71c898622a79b3a` |
+| `src/localworker/install-governance.ps1` | `3839ebd7134e9ca27b3d35accf71e0e4dc39450b1f621026e93e95692a43b741` |
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `27a6750c9ce0bb5d65ff7034a7010c29a07df210b9c769532a18c52ecc39c953` |
-| `src/localworker/package-lock.json` | `1c1f7f1e2c68af0041ea911237d1dee9ff36bc604f3a7c52ba75de470110b91f` |
+| `src/localworker/package-lock.json` | `55e70aca5313cf73e19f790bc0b030357b31d9d9453e7613d0fc4c9c6a2f868d` |
 | `src/localworker/server.mts` | `17bf561726266af197297343eed29f1f350d4d2c3ed69ad2eb797b8d3d8ab623` |
 | `src/localworker/server.mjs` | `17bf561726266af197297343eed29f1f350d4d2c3ed69ad2eb797b8d3d8ab623` |
 | `src/localworker/response-contract.mts` | `27bc1ffbf52e32b5758e30922aa400f6e15480db8f50adfc937f770ad226c19e` |
 | `src/localworker/response-contract.mjs` | `17457d13030387d9413523fe40179197e08c6cd9e1133da4ccd4e3604791e1ab` |
 | `src/localworker/supervisor-review.mts` | `3293b645f10bc9270fe5b01ff69b315a72a20a8fce7024c462b3b230209b1d89` |
 | `src/localworker/supervisor-review.mjs` | `53210647454bd3b062f1425749ee19054cd9ede5cdcb2446410cf8fc55988576` |
-| `src/localworker/delegation-policy.mts` | `450ac2416ff1fb87f45e4d98f64a5c2a5ab2d63745b335257beca5d0d57940c9` |
-| `src/localworker/delegation-policy.mjs` | `9d424dbe6ab0dc0640ce2ef98364f6d2ab73c3fcc92d0239f9aa3930f1ec534d` |
+| `src/localworker/delegation-policy.mts` | `4d33695342e0ed93fa72646d4119c402e74380e12d9e08c471d6465ee568ccde` |
+| `src/localworker/delegation-policy.mjs` | `b08a0b508f1a1cc852fde01ed7c24b64a5f65c4a41ab1ee0bc51450e1fb6f0d2` |
 | `src/localworker/continuity.mts` | `8863572d25d32a632dc1fde2dd91836edb6c061c81c37ee0891d53ecfd11b258` |
 | `src/localworker/continuity.mjs` | `739301ccb005e09927875cfdd4ca0199099978895ecdbf6abfbf9d39968e682c` |
 | `src/localworker/continuity.ps1` | `85f51151ba955a5abcc84ebb8a729fbe32d85a7c562705c4e7fa27826f0bc47c` |
@@ -249,11 +256,11 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/job-control.mjs` | `627b26ae4028e3e3435b89653d48a8f954f07eae1a9e5b6bc23d4ddcc1eeeca1` |
 | `src/localworker/context-manager.mjs` | `addcc0cf78334908092424403b930782430a2e411fafd79ae64ff3cd43433f6d` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `a4a4c7238e786b9bd08eb7987941c3031b3a8113bc9f351518585ed4342b14fe` |
-| `src/localworker/worker-core.mjs` | `a4a4c7238e786b9bd08eb7987941c3031b3a8113bc9f351518585ed4342b14fe` |
+| `src/localworker/worker-core.mts` | `09be35d50a3d006f2b6503d1926abdbba312dbaa021d2c8080ad83dc304cf2bc` |
+| `src/localworker/worker-core.mjs` | `09be35d50a3d006f2b6503d1926abdbba312dbaa021d2c8080ad83dc304cf2bc` |
 | `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
 | `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
-| `src/localworker/worker-runner.mjs` | `24f08b80b2d507a2efd379cc2ac26c7286420057bc9ba8f67818877527926a59` |
+| `src/localworker/worker-runner.mjs` | `6d714ab60ded0b99d4631cd00a6d2ff56c2acaa3e3479655e1579c3f1f16f5a4` |
 | `src/localworker/delivery.mts` | `cad3fc68586d2fb0ebbbf34684f1e50295a38d908b263e4e2702eb72aa10fc02` |
 | `src/localworker/delivery.mjs` | `cad3fc68586d2fb0ebbbf34684f1e50295a38d908b263e4e2702eb72aa10fc02` |
 | `src/localworker/watchdog.mjs` | `e1e2097128d3a171320037eba966cdf949569cb6fd2f1da0d580a6dcc412a99e` |
@@ -262,12 +269,12 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/mcp-config.mjs` | `7fa6b853c9eb57b5fc3aa2c7ffeeb95818653874d6498955c98e0711906d1cdb` |
 | `src/localworker/mcp-call.mjs` | `2f1e2823a4b05a741997f3b345b0da40303e06ed71747635e14c6edc881fe01e` |
 | `src/localworker/notify.ps1` | `013280cd736de251f2e687f61fb3a83bbb6c9ee83a08eeec67cc22b9adef66cc` |
-| `src/localworker/install.ps1` | `3fbd5c6b310c2b71d3ae2e0709ab50fae27b95cb734f933b6a44db6b9cefa8a8` |
-| `src/localworker/update-installed.ps1` | `161dde2c5fc042ffdc202baf4cec662064d46fcd7a781399d308d50ec29be592` |
+| `src/localworker/install.ps1` | `97fb3c1d0910802e5b3d33158a4d2dfeba23cb8238ecbbdc29c02711b78ffc6a` |
+| `src/localworker/update-installed.ps1` | `c442c3f420636dd23f3163b4007f5bd1a161a2880833a7e9d376c9b98671644b` |
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |
-| `src/install.ps1` | `cfb246b604d170886b788fa294cc1a3841867a648895f40706d3a7f06c311467` |
-| `src/agents.supervisor.md` | `b09e54ffbbe6e6c9803ae634219c53561cdf2a1d99654c27fccbe896538f2468` |
+| `src/install.ps1` | `b0aae87e420ff03e368ee60f9fdb73a8a90894fef133160bd1b1463c8cecab4f` |
+| `src/agents.supervisor.md` | `05e84e3d34812533d2dccbcf29f70e1ccfba9fda494d26e0bef48348190e8dc9` |
 <!-- LOCALWORKER_GENERATED_END -->
 
 ## Evidência fornecida e autoria da verificação

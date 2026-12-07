@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 // Reproduções do runtime real com Ollama simulado, somente no alvo de teste autorizado.
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -16,10 +17,10 @@ const git = async () => (await promisify(execFile)('git',['-C',repo,'status','--
 const baseline = await git();
 const fixture = path.join(workspace,'constructor','audit-private','hybrid-runtime-'+randomUUID());
 await fs.mkdir(fixture,{recursive:true});
-for (const name of ['worker-core.mjs','delegation-policy.mjs','job-store.mjs','context-manager.mjs','progress-guard.mjs','AGENTS.md'])
+for (const name of ['worker-core.mjs','delegation-policy.mjs','job-store.mjs','context-manager.mjs','progress-guard.mjs','governance.lock.json','governance.mjs','response-contract.mjs','evidence-rendering.mjs','AGENTS.md'])
   await fs.copyFile(path.join(workspace,'localworker',name),path.join(fixture,name));
 const id = randomUUID();
-await fs.writeFile(path.join(fixture,'config.json'),JSON.stringify({model:'fake-hybrid',context_tokens:32768,min_context_tokens:8192,max_steps:40,maintenance_repo:repo,maintenance_id:id,maintenance_hybrid_version:1}));
+await fs.writeFile(path.join(fixture,'config.json'),JSON.stringify({governance_dir:path.join(workspace,'.ia.rules/resources/execution-role'),model:'fake-hybrid',context_tokens:32768,min_context_tokens:8192,max_steps:40,maintenance_repo:repo,maintenance_id:id,maintenance_hybrid_version:1}));
 process.env.LOCAL_WORKER_MAINTENANCE_REPO=repo;
 process.env.LOCAL_WORKER_MAINTENANCE_ID=id;
 process.env.LOCAL_WORKER_ROOT=fixture;
@@ -32,7 +33,7 @@ const server=createServer(async(req,res)=>{
   let input='';for await(const b of req)input+=b;
   if(req.url==='/api/ps'){res.end('{"models":[]}');return;}
   const body=JSON.parse(input);calls++;
-  assert.ok(body.messages[0].content.includes('Não participar de QUALQUER avaliação'));
+  assert.ok(body.messages[0].content.includes('é proibido calcular, estimar, classificar'));
   assert.equal(body.model,'fake-hybrid','Patente não troca o modelo');
   const fn=calls===1?{name:'write_file',arguments:{path:scenario==='outside'?outside:relative,content:'one'}}:
     calls===2?{name:'edit_file',arguments:{path:relative,before:'one',after:'two'}}:null;
@@ -47,7 +48,7 @@ const request=(regime:string):any=>{
   r.maintenance_supervision.scope_sha256=scopeHashS4W(r);return r;
 };
 const events:any[]=[];
-const run=(r:any)=>runLocalAnalysis(repo,r.task,r.mode,e=>events.push(e),[],true,[relative],false,0,12,r);
+const run=(r:any)=>runWorkerFixture(runLocalAnalysis, repo,r.task,r.mode,e=>events.push(e),[],true,[relative],false,0,12,r);
 const cleanup=async(expected:string)=>{
   assert.equal(await fs.readFile(path.join(repo,relative),'utf8'),expected);
   await fs.unlink(path.join(repo,relative));

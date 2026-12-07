@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -51,7 +52,7 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   const events = [];
   const command = { id: 'validar', program: process.execPath, mode: 'read-only',
     args: ['-e', "require('node:assert/strict').equal(require('./soma.cjs')(2,3),5)"] };
-  await runLocalAnalysis(repo, 'Corrigir a soma e validar 2 + 3.', 'write', async event => {
+  await runWorkerFixture(runLocalAnalysis, repo, 'Corrigir a soma e validar 2 + 3.', 'write', async event => {
     events.push(event);
     await updateModelReceipt(receipt, event);
   }, [command], true, ['soma.cjs'], false, 0, 5, { required_command_ids: ['validar'] });

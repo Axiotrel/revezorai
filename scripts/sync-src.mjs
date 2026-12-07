@@ -10,7 +10,7 @@ const MODE_A3C = process.argv[2] ?? '--check';
 const START_A3C = '<!-- LOCALWORKER_GENERATED_START -->';
 const END_A3C = '<!-- LOCALWORKER_GENERATED_END -->';
 const RUNTIME_A3C = [
-  'AGENTS.md', 'config.json', 'package.json', 'package-lock.json',
+  'AGENTS.md', 'governance.mjs', 'governance.lock.json', 'install-governance.ps1', 'config.json', 'package.json', 'package-lock.json',
   'server.mts','server.mjs', 'response-contract.mts', 'response-contract.mjs', 'supervisor-review.mts', 'supervisor-review.mjs', 'delegation-policy.mts', 'delegation-policy.mjs', 'continuity.mts', 'continuity.mjs', 'continuity.ps1', 'thread-check.mjs', 'job-store.mjs', 'job-control.mjs', 'context-manager.mjs','progress-guard.mjs', 'worker-core.mts','worker-core.mjs','evidence-rendering.mts','evidence-rendering.mjs',
   'worker-runner.mjs', 'delivery.mts','delivery.mjs', 'watchdog.mjs', 'monitor.mjs', 'monitor-page.mjs', 'mcp-config.mjs', 'mcp-call.mjs', 'notify.ps1',
   'install.ps1', 'update-installed.ps1', 'register-watchdog.ps1', 'watchdog-launch.vbs.template',
@@ -44,27 +44,6 @@ async function updateBlock(relative, generated) {
   }
   const next = source.slice(0, begin + START_A3C.length) + '\n' + generated.trimEnd() + '\n' + source.slice(end);
   await putOrCompare(relative, Buffer.from(next, 'utf8'));
-}
-
-async function updateHowtoRules() {
-  const relative = 'howto.md';
-  const target = path.join(ROOT_A3C, relative);
-  let source = await fs.readFile(target, 'utf8');
-  for (const [heading, rulesFile] of [
-    ['Conteúdo completo de AGENTS.md global', 'src/agents.supervisor.md'],
-    ['Conteúdo completo de AGENTS.md do Worker', 'localworker/AGENTS.md'],
-  ]) {
-    const marker = `<summary>${heading}</summary>`;
-    const start = source.indexOf(marker);
-    if (start < 0 || source.indexOf(marker, start + 1) >= 0) throw new Error(`Bloco ausente/duplicado: ${heading}`);
-    const fence = source.indexOf('```markdown', start);
-    const close = source.indexOf('\n```', fence + 11);
-    const detailsEnd = source.indexOf('</details>', close);
-    if (fence < 0 || close < 0 || detailsEnd < 0) throw new Error(`Bloco inválido: ${heading}`);
-    const text = (await fs.readFile(path.join(ROOT_A3C, rulesFile), 'utf8')).trimEnd();
-    source = source.slice(0, fence + '```markdown'.length) + '\n' + text + source.slice(close);
-  }
-  await putOrCompare(relative, Buffer.from(source, 'utf8'));
 }
 
 async function walk(relative) {
@@ -126,8 +105,6 @@ for (const name of RUNTIME_A3C) {
   }
   inventory.push({ target, sha256: createHash('sha256').update(canonical(bytes)).digest('hex') });
 }
-await putOrCompare('src/agents.worker.md', await fs.readFile(path.join(ROOT_A3C, 'localworker', 'AGENTS.md')));
-await updateHowtoRules();
 for (const file of ['src/install.ps1', 'src/agents.supervisor.md']) {
   const bytes = await fs.readFile(path.join(ROOT_A3C, file));
   inventory.push({ target: file, sha256: createHash('sha256').update(canonical(bytes)).digest('hex') });

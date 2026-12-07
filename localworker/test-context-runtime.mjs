@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import assert from "node:assert/strict";
 import { promises as fs } from "node:fs";
 import { createServer } from "node:http";
@@ -50,7 +51,7 @@ process.env.LOCAL_MODEL = "fake-context-model";
 process.env.LOCAL_WORKER_JOB_ID = id;
 try {
   const { runLocalAnalysis } = await import("./worker-core.mjs");
-  const answer = await runLocalAnalysis(repo, "Teste de continuidade de contexto em modo somente leitura.", "read-only", event => events.push(event));
+  const answer = await runWorkerFixture(runLocalAnalysis, repo, "Teste de continuidade de contexto em modo somente leitura.", "read-only", event => events.push(event));
   assert.match(answer, /reidratação exata/);
   assert.ok(recalled);
   assert.ok(events.some(event => event.phase === "context_compacted"));

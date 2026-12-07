@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { openGovernance } from '../localworker/governance.mjs';
+import { scopeHashS4W } from '../localworker/delegation-policy.mjs';
+
+const repo = fileURLToPath(new URL('../', import.meta.url));
+const distribution = path.join(repo, '.ia.rules/resources/execution-role');
+
+test('seleção pela atribuição do host e leitura dos módulos oficiais', async () => {
+  const runId = randomUUID(), threadId = randomUUID();
+  const base = { version: 1, runId, repoPath: repo, autonomous: false };
+  const host = openGovernance(distribution);
+  for (const [assignment, role, modules] of [
+    [{ autonomous: true }, 'SOBERANO', []],
+    [{ supervisor: { runId, threadId } }, 'SUPERVISOR', ['shared.md', 'supervisor.md']],
+    [{ dispatch: { runId, threadId, jobId: randomUUID() } }, 'LOCALWORKER', ['shared.md', 'worker.md']],
+  ]) {
+    const actual = host.rules({ ...base, ...assignment }, repo);
+    assert.equal(actual.role, role);
+    assert.deepEqual(actual.modules, modules);
+    const expected = await Promise.all(modules.map(name => readFile(path.join(distribution, name), 'utf8')));
+    assert.deepEqual(actual.rules, expected.map(value => value.replaceAll('\r\n', '\n')));
+  }
+  for (const invalid of [null, base, { ...base, autonomous: true, supervisor: { runId, threadId } },
+    { ...base, dispatch: { runId: 'outro', threadId, jobId: randomUUID() } },
+    { ...base, autonomous: true, repoPath: os.tmpdir() }]) {
+    assert.throws(() => host.rules(invalid, repo), /Atribuição/);
+  }
+  const request = { repoPath: repo, thread_id: threadId, task: 'Fixture' };
+  assert.equal(scopeHashS4W(request), scopeHashS4W({ ...request, mode: 'read-only', command_sequence: [] }));
+  assert.notEqual(scopeHashS4W(request), scopeHashS4W({ ...request, task: 'Outro escopo' }));
+});
+
+test('dependência ausente ou alterada é recusada antes do uso', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'governance-check-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  assert.throws(() => openGovernance(root), /WORKER_INFRA_ERROR.*route.js/);
+  await cp(distribution, root, { recursive: true });
+  await writeFile(path.join(root, 'operations.js'), 'throw Error("executado");');
+  assert.throws(() => openGovernance(root).operations(), /SHA-256 divergente/);
+  await writeFile(path.join(root, 'worker.md'), 'papel incorreto');
+  const runId = randomUUID();
+  assert.throws(() => openGovernance(root).rules({ version: 1, repoPath: repo, runId, autonomous: false,
+    dispatch: { runId, jobId: randomUUID(), threadId: randomUUID() } }, repo), /SHA-256 divergente/);
+});

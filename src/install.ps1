@@ -58,24 +58,52 @@ function Wait-WorkerIdleA3C([string]$Root) {
 }
 $RULES_START_A3C = '<!-- LOCALWORKER_GLOBAL_START -->'
 $RULES_END_A3C = '<!-- LOCALWORKER_GLOBAL_END -->'
-$LEGACY_GLOBAL_SHA256_A3C = 'a8eff5e87698169d7d658758b165a27735a1272a6bebad8f35f98736b527603e'
+$LEGACY_GLOBAL_SHA256_A3C = @('a8eff5e87698169d7d658758b165a27735a1272a6bebad8f35f98736b527603e','d1a6f6fa2e987cc6f4d0fdbb611a6f4f58fdf0025703cdb0ffc8e36db8d75195')
+function Test-LegacyGlobalA3C([string]$Text) {
+  $sha = [Security.Cryptography.SHA256]::Create()
+  try { $bytes = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Text.Replace("`r`n","`n").Trim())) }
+  finally { $sha.Dispose() }
+  return $LEGACY_GLOBAL_SHA256_A3C -contains ([BitConverter]::ToString($bytes)).Replace('-','')
+}
+function Get-LoaderDigestA3C([string]$File) {
+  $sha = [Security.Cryptography.SHA256]::Create()
+  try { return ([BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($File)))).Replace('-','').ToLowerInvariant() }
+  finally { $sha.Dispose() }
+}
 function Install-GlobalRulesA3C {
   New-Item -ItemType Directory -Path $CODEX_HOME_A3C -Force | Out-Null
   $rules = [IO.File]::ReadAllText((Join-Path $SOURCE_ROOT_A3C 'agents.supervisor.md')).TrimEnd()
+  $governanceDir = & (Join-Path $WORKER_SOURCE_A3C 'install-governance.ps1') -CodexHome $CODEX_HOME_A3C
+  $loaderSource = Join-Path $WORKER_SOURCE_A3C 'governance.mjs'
+  $loaderHash = Get-LoaderDigestA3C $loaderSource
+  $loaderDir = Join-Path $governanceDir ("client-" + $loaderHash)
+  $null = [IO.Directory]::CreateDirectory($loaderDir)
+  foreach ($file in 'governance.mjs','governance.lock.json') {
+    $from = Join-Path $WORKER_SOURCE_A3C $file
+    $to = Join-Path $loaderDir $file
+    if (-not [IO.File]::Exists($to)) {
+      $candidate = "$to.$([guid]::NewGuid()).tmp"
+      try {
+        [IO.File]::Copy($from,$candidate)
+        try { [IO.File]::Move($candidate,$to) } catch { if (-not [IO.File]::Exists($to)) { throw } }
+      } finally { [IO.File]::Delete($candidate) }
+    }
+    if ((Get-LoaderDigestA3C $from) -ne (Get-LoaderDigestA3C $to)) { throw "Adaptador de governanca divergente: $file" }
+  }
+  $rules = $rules.Replace('{{GOVERNANCE_DIR}}',$governanceDir).Replace('{{LOADER}}',(Join-Path $loaderDir 'governance.mjs'))
   $block = "$RULES_START_A3C`r`n" + $rules + "`r`n$RULES_END_A3C"
   $existing = if (Test-Path -LiteralPath $GLOBAL_RULES_A3C -PathType Leaf) { [IO.File]::ReadAllText($GLOBAL_RULES_A3C) } else { '' }
   if ($existing.Contains($RULES_START_A3C) -and $existing.Contains($RULES_END_A3C)) {
     $begin = $existing.IndexOf($RULES_START_A3C)
     $end = $existing.IndexOf($RULES_END_A3C) + $RULES_END_A3C.Length
+    if ($begin -ge $end - $RULES_END_A3C.Length -or $existing.LastIndexOf($RULES_START_A3C) -ne $begin -or $existing.LastIndexOf($RULES_END_A3C) -ne $end - $RULES_END_A3C.Length) { throw 'Marcadores globais ambiguos; arquivo preservado.' }
     $prefix = $existing.Substring(0,$begin)
-    $sha = [Security.Cryptography.SHA256]::Create()
-    try { $hashBytes = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($prefix.Replace("`r`n","`n").Trim())) }
-    finally { $sha.Dispose() }
-    $prefixHash = ([BitConverter]::ToString($hashBytes)).Replace('-','').ToLowerInvariant()
-    if ($prefixHash -eq $LEGACY_GLOBAL_SHA256_A3C) { $prefix = '' }
+    if (Test-LegacyGlobalA3C $prefix) { $prefix = '' }
     $next = $prefix + $block + $existing.Substring($end)
   } elseif ($existing.Contains($RULES_START_A3C) -or $existing.Contains($RULES_END_A3C)) {
     throw 'Marcador parcial no AGENTS.md global; preservado para reparo manual.'
+  } elseif (Test-LegacyGlobalA3C $existing) {
+    $next = $block + "`r`n"
   } elseif ($existing.Contains($rules)) {
     $next = $existing
   } else {

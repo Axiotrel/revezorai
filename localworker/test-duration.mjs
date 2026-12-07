@@ -1,3 +1,4 @@
+import { runWorkerFixture } from '../constructor/worker-fixture.mjs';
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { execFile } from "node:child_process";
@@ -28,13 +29,13 @@ process.env.LOCAL_MODEL = "fake-test-model";
 try {
   process.env.LOCAL_WORKER_TIMEOUT_MS = "0";
   const unlimited = await import("./worker-core.mjs?duration-unlimited");
-  const result = await unlimited.runLocalAnalysis(repo, "Consulte Git e conclua após a resposta.", "read-only");
+  const result = await runWorkerFixture(unlimited.runLocalAnalysis, repo, "Consulte Git e conclua após a resposta.", "read-only");
   assert.match(result, /conclusão após inferência lenta/);
   assert.equal(calls, 2);
 
   process.env.LOCAL_WORKER_TIMEOUT_MS = "50";
   const bounded = await import("./worker-core.mjs?duration-explicit");
-  await assert.rejects(bounded.runLocalAnalysis(repo, "Teste de prazo explicitamente configurado.", "read-only"),
+  await assert.rejects(runWorkerFixture(bounded.runLocalAnalysis, repo, "Teste de prazo explicitamente configurado.", "read-only"),
     /Ollama \/api\/chat falhou|timeout total/);
   assert.equal(await status(), before, "O Git do repositório de teste deve permanecer intacto.");
   console.log(JSON.stringify({ unlimited_ms: 300, explicit_limit_ms: 50, git_preserved: true }));
