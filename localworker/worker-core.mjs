@@ -792,6 +792,9 @@ export async function searchText(
   maxMatches,
   deliveredInstructions,
 ) {
+  if (typeof query !== "string") {
+    throw new Error('search_text exige o argumento "query" do tipo string com o texto ou expressão a buscar.');
+  }
   const root = await safeRepoPath(repo, relativePath ?? ".");
 
   const coverage = { visited: 0, unreadable: 0, oversized: 0 };

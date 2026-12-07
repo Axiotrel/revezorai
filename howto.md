@@ -407,7 +407,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/supervisor/run.mts` | `ef7e9567e2752fd367f9409d98dbdfdbe1598a401fe5ad85fa29d7a0808cd92b` |
 | `src/supervisor/run.mjs` | `31e04f1acce617c42a76d81c350e3e3edfe2ef6e49a8f890ca44798846c1afee` |
 | `src/supervisor/platform.ps1` | `56f059a445107bff10e54463934382040eaa4e0fc944175819c5a7b0db1c51e6` |
-| `src/supervisor/install.ps1` | `7c74635145fafb3cc6f95ff15fcc31ef3590f8df57e416ed4bcbf23302ea77d2` |
+| `src/supervisor/install.ps1` | `831f8a415fecd524c426582fbc5d442883dfbf4119e9171feedf6ceb3d467776` |
 | `src/supervisor/README.md` | `ee132ea9b60d76ac7462c8a14560320a3c71d35ca9533a649f91fc39ecf6d272` |
 | `src/localworker/AGENTS.md` | `6a27d457247aeb78c2a0f05e481d81c3dbdff490e5b453ee62fed8d2da0f7adb` |
 | `src/localworker/governance.mjs` | `a5026d5a9e0ce4d5f4e321f0b7cac1e8f689686534600abf936594b1c51cdde1` |
@@ -432,8 +432,8 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/job-control.mjs` | `627b26ae4028e3e3435b89653d48a8f954f07eae1a9e5b6bc23d4ddcc1eeeca1` |
 | `src/localworker/context-manager.mjs` | `addcc0cf78334908092424403b930782430a2e411fafd79ae64ff3cd43433f6d` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `09be35d50a3d006f2b6503d1926abdbba312dbaa021d2c8080ad83dc304cf2bc` |
-| `src/localworker/worker-core.mjs` | `09be35d50a3d006f2b6503d1926abdbba312dbaa021d2c8080ad83dc304cf2bc` |
+| `src/localworker/worker-core.mts` | `340758c31ebf7750b08af1d419bd14f47a98db431157e6f3f5aaffe4ffd16ff5` |
+| `src/localworker/worker-core.mjs` | `340758c31ebf7750b08af1d419bd14f47a98db431157e6f3f5aaffe4ffd16ff5` |
 | `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
 | `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
 | `src/localworker/worker-runner.mjs` | `6d714ab60ded0b99d4631cd00a6d2ff56c2acaa3e3479655e1579c3f1f16f5a4` |

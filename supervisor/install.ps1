@@ -47,6 +47,19 @@ foreach($pS8R in @($RepoPath,$WorkerHome,$CodexHome,$NodeExe,$CodexExe,$OllamaEx
   if($itemS8R.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Path redirecionado recusado.'}
 }
 $Target=[IO.Path]::GetFullPath($Target)
+$utfS8R=New-Object Text.UTF8Encoding($false)
+$installMutexS8R=New-Object Threading.Mutex($false,('Local\CodexSupervisorResume-'+$ThreadId))
+$ownsS8R=$false
+try{
+  $ownsS8R=Enter-InstallationMutexI6W -Mutex $installMutexS8R -WaitForIdle:$WaitForIdle -IdleWaitSeconds $IdleWaitSeconds
+  if(-not $ownsS8R){throw 'Runtime ativo; mutex nao adquirido no prazo solicitado; instalacao pode ser repetida depois sem interrupcao.'}
+# Verifique também os ancestrais existentes de um destino ainda não criado.
+$cursorS8R=[IO.DirectoryInfo]::new($Target)
+while($cursorS8R){
+  if((Test-Path -LiteralPath $cursorS8R.FullName) -and ((Get-Item -LiteralPath $cursorS8R.FullName -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Raiz redirecionada recusada.'}
+  $cursorS8R=$cursorS8R.Parent
+}
+$oldS8R=$null
 if(Test-Path -LiteralPath $Target){
   if(Test-Path -LiteralPath (Join-Path $Target 'config.json')){
     $oldS8R=Get-Content -LiteralPath (Join-Path $Target 'config.json') -Raw | ConvertFrom-Json
@@ -56,30 +69,10 @@ if(Test-Path -LiteralPath $Target){
     if($partialS8R.threadId -ne $ThreadId -or $partialS8R.repoPath -ine [IO.Path]::GetFullPath($RepoPath)){throw 'Destino parcial pertence a outro escopo.'}
   }
 }
-New-Item -ItemType Directory -Path $Target -Force | Out-Null
-$cursorS8R=Get-Item -LiteralPath $Target
-while($cursorS8R){if($cursorS8R.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Raiz redirecionada recusada.'};$cursorS8R=$cursorS8R.Parent}
-$utfS8R=New-Object Text.UTF8Encoding($false)
-$installMutexS8R=New-Object Threading.Mutex($false,('Local\CodexSupervisorResume-'+$ThreadId))
-$ownsS8R=$false
-try{
-  $ownsS8R=Enter-InstallationMutexI6W -Mutex $installMutexS8R -WaitForIdle:$WaitForIdle -IdleWaitSeconds $IdleWaitSeconds
-  if(-not $ownsS8R){throw 'Runtime ativo; mutex nao adquirido no prazo solicitado; instalacao pode ser repetida depois sem interrupcao.'}
-  [IO.File]::WriteAllText((Join-Path $Target 'install-owner.json'),(@{threadId=$ThreadId;repoPath=[IO.Path]::GetFullPath($RepoPath)}|ConvertTo-Json),$utfS8R)
 $filesS8R=@('continuity.mts','continuity.mjs','continuity.ps1','core.mjs','core.mts','rpc.mjs','rpc.mts','receipts.mjs','receipts.mts','run.mjs','run.mts','platform.ps1','install.ps1')
 foreach($nameS8R in $filesS8R){
   if(-not(Test-Path -LiteralPath (Join-Path $PSScriptRoot $nameS8R) -PathType Leaf)){throw 'Fonte incompleta.'}
   if($nameS8R.EndsWith('.mjs')){& $NodeExe --check (Join-Path $PSScriptRoot $nameS8R);if($LASTEXITCODE -ne 0){throw 'Fonte JS invalida.'}}
-}
-# Fonte previamente validada; substituicao de cada arquivo com backup atomico.
-foreach($nameS8R in $filesS8R){
-  $srcS8R=Join-Path $PSScriptRoot $nameS8R
-  $dstS8R=Join-Path $Target $nameS8R
-  if(Test-Path -LiteralPath $dstS8R){
-    if((Get-FileHash -LiteralPath $srcS8R).Hash -eq (Get-FileHash -LiteralPath $dstS8R).Hash){continue}
-    Copy-Item -LiteralPath $srcS8R -Destination ($dstS8R+'.new')
-    [IO.File]::Replace(($dstS8R+'.new'),$dstS8R,($dstS8R+'.previous'))
-  }else{Copy-Item -LiteralPath $srcS8R -Destination $dstS8R}
 }
 $prefixS8R='CodexSupervisorResume-'+$ThreadId
 $cfgS8R=@{schema=1;threadId=$ThreadId;repoPath=[IO.Path]::GetFullPath($RepoPath);codexHome=[IO.Path]::GetFullPath($CodexHome);workerHome=[IO.Path]::GetFullPath($WorkerHome);node=$NodeExe;codex=$CodexExe;ollama=$OllamaExe;ollamaUrl=$workerConfigS8R.ollama_url;npm=$npmS8R;powershell=$psS8R;desktopAppId=$appS8R[0].AppID;taskPrefix=$prefixS8R;mutexName=('Local\'+$prefixS8R);scanMinutes=$ScanMinutes}
@@ -90,10 +83,22 @@ import {connect} from './rpc.mjs';import {digest} from './core.mjs';
 const c=JSON.parse(process.env.SUPERVISOR_INSTALL_CONFIG_S8R);const r=await connect(c);
 try{const a=await r.read('account/read',{refreshToken:true});if(a.account?.type!=='chatgpt')throw Error('CHATGPT_LOGIN_REQUIRED');const t=(await r.read('thread/read',{threadId:c.threadId})).thread;if(t.id!==c.threadId||t.cwd.toLowerCase()!==c.repoPath.toLowerCase())throw Error('TARGET_MISMATCH');console.log(digest(a.account));}finally{r.close();}
 '@
-Push-Location $Target
+Push-Location $PSScriptRoot
 try{$identityS8R=$probeS8R | & $NodeExe --input-type=module -;if($LASTEXITCODE -ne 0){throw 'Falha na autenticacao/identidade.'}}finally{Pop-Location;Remove-Item Env:SUPERVISOR_INSTALL_CONFIG_S8R}
 $cfgS8R.accountKey=($identityS8R|Select-Object -Last 1).Trim()
 if($oldS8R -and $oldS8R.accountKey -ne $cfgS8R.accountKey){throw 'Conta mudou; instalacao preservada sem ativacao.'}
+New-Item -ItemType Directory -Path $Target -Force | Out-Null
+  [IO.File]::WriteAllText((Join-Path $Target 'install-owner.json'),(@{threadId=$ThreadId;repoPath=[IO.Path]::GetFullPath($RepoPath)}|ConvertTo-Json),$utfS8R)
+# Fonte previamente validada; substituicao de cada arquivo com backup atomico.
+foreach($nameS8R in $filesS8R){
+  $srcS8R=Join-Path $PSScriptRoot $nameS8R
+  $dstS8R=Join-Path $Target $nameS8R
+  if(Test-Path -LiteralPath $dstS8R){
+    if((Get-FileHash -LiteralPath $srcS8R).Hash -eq (Get-FileHash -LiteralPath $dstS8R).Hash){continue}
+    Copy-Item -LiteralPath $srcS8R -Destination ($dstS8R+'.new')
+    [IO.File]::Replace(($dstS8R+'.new'),$dstS8R,($dstS8R+'.previous'))
+  }else{Copy-Item -LiteralPath $srcS8R -Destination $dstS8R}
+}
 $configFileS8R=Join-Path $Target 'config.json'
 [IO.File]::WriteAllText(($configFileS8R+'.new'),($cfgS8R|ConvertTo-Json -Depth 8),$utfS8R)
 if(Test-Path -LiteralPath $configFileS8R){[IO.File]::Replace(($configFileS8R+'.new'),$configFileS8R,($configFileS8R+'.previous'))}else{[IO.File]::Move(($configFileS8R+'.new'),$configFileS8R)}

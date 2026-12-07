@@ -27,6 +27,8 @@ test('a busca entrega a primeira ocorrência sem visitar a subárvore seguinte',
   });
   const search = (query: string, count: number, target = '.') =>
     searchText(repo, target, query, false, false, count, new Set());
+  await assert.rejects(searchText(repo, '.', undefined, false, false, 10, new Set()), /search_text exige o argumento "query"/);
+  assert.deepEqual(visits, []);
   const first = await search('alvo', 1);
   assert.match(first, /a\.txt:2: ALVO/);
   assert.match(first, /Regra local da fixture/);
