@@ -38,3 +38,15 @@ A migração de estado preserva as quatro entradas do commit `f6a97e8`. As refer
 | `.ia.rules/state/continue.ia` | `e5ee670b2f6a0157f8199a2e5d8b7c6fbd3e6b5e` | Histórico íntegro em `state/continue.pre-v0.1.16.txt` |
 
 O índice gerado pelo migrador determina a fila e a retomada operacionais. A referência antiga do cabeçalho protegido é objeto da [Issue 15](https://github.com/jcempro/agents.md/issues/15).
+
+## Aceite no Desktop
+
+Pedido de 07/12/2026, no mesmo chat da instalação:
+
+> Verifique novamente se o Desktop reconhece o SessionStart como confiável e se entregou as normas nesta retomada. Se ambos estiverem confirmados, conclua a FT-113 e sincronize o repositório.
+
+A consulta nativa `hooks/list` retornou o evento `sessionStart` com `enabled=true` e `trustStatus=trusted`. O comando registrado aponta para `governance.mjs` e identifica este chat e a raiz física do repositório.
+
+Em 07/12/2026 às 13h20min13s (Brasília), a mensagem de contexto do anfitrião imediatamente anterior ao pedido continha integralmente `shared.md` e `supervisor.md`. A conferência usou o registro desta retomada e comparou cada texto com o módulo da instalação oficial v0.1.16, uniformizando quebras de linha e desconsiderando espaços nas extremidades. Os dois textos coincidiram. A evidência de entrega é a própria mensagem recebida pelo Supervisor.
+
+Com as duas condições de aceite verificadas, a FT-113 foi concluída e retirada da fila ativa.
