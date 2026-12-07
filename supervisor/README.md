@@ -60,3 +60,5 @@ Operação/remoção: desabilitar/remover somente tarefas com o prefixo registra
 ## Espera durante atualização
 
 `install.ps1 -WaitForIdle` aguarda o mutex canônico sem interromper seu titular; `-IdleWaitSeconds` configura de1 a3600 segundos (padrão180). Sem a opção, a aquisição continua imediata. A espera usa o kernel, sem polling; timeout não autoriza copiar arquivos protegidos ou declarar sucesso. Não muda autorização de retomada, boot/logon, tarefas ou duração do Worker.
+
+O Codex identifica o usuário por `userId` e a conta por `workspaceRouting.chatgptAccountId`. SR-001 grava o hash desse par e confere o criador do chat ao instalar. Mudanças de plano e renomeações de workspace preservam a continuidade. Para migrar um vínculo antigo, o instalador também comprova o hash original com a resposta do cliente ou com os metadados históricos daquele chat. Conserva a chave dos eventos já gravados. `THREAD_CREATOR_MISMATCH` indica divergência de titularidade e `LEGACY_ACCOUNT_UNVERIFIED` indica prova original insuficiente. A retomada exige chat disponível, Desktop aberto e login correspondente.

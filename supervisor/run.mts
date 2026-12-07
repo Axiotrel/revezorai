@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { connect } from './rpc.mts';
+import { verifyAccount } from './identity.mts';
 import { planCycles, planQuotaFailure, planServiceFailureC9R, advance, digest, responseEvidence, dispatchDecisionC9R } from './core.mts';
 import { observeQueue, parseQueueReceipt, persistedTurn, correlatedTurn, latestTurn, pendingQueue, hasQueuedInputC9R } from './receipts.mts';
 import { observeContinuityU6C, sessionReasonU6C, causalSuspensionC9R } from './continuity.mts';
@@ -33,12 +34,13 @@ async function safeRoot(dir: string) {
   if (path.resolve(actual).toLowerCase() !== path.resolve(dir).toLowerCase()) throw new Error('REDIRECTED_ROOT');
   const info = await fs.lstat(dir); if (!info.isDirectory() || info.isSymbolicLink()) throw new Error('UNSAFE_ROOT');
 }
-function assertThread(config: any) {
+function assertThread(config: any, allowArchived = false) {
   const db = new DatabaseSync(path.join(config.codexHome, 'state_5.sqlite'), {readOnly:true});
   try {
     const row: any = db.prepare('SELECT cwd, archived FROM threads WHERE id = ?').get(config.threadId);
     const normalize = (p: string) => path.resolve(p.replace(/^\\\\\?\\/, '')).toLowerCase();
-    if (!row || row.archived || normalize(row.cwd) !== normalize(config.repoPath)) throw new Error('THREAD_TARGET_MISMATCH_OR_ARCHIVED');
+    if (!row || (row.archived && !allowArchived) || normalize(row.cwd) !== normalize(config.repoPath)) throw new Error('THREAD_TARGET_MISMATCH_OR_ARCHIVED');
+    return Boolean(row.archived);
   } finally { db.close(); }
 }
 async function repairWorker(config: any) {
@@ -72,13 +74,20 @@ async function main() {
   const config = await readJson(path.join(ROOT_S8R,'config.json'));
   if (config.schema !== 1 || !/^[\da-f-]{36}$/i.test(config.threadId)) throw new Error('INVALID_CONFIG');
   if (!process.argv.includes('--probe') && process.env.SUPERVISOR_MUTEX_S8R !== config.mutexName) throw new Error('USE_CANONICAL_MUTEX_LAUNCHER');
-  await safeRoot(ROOT_S8R); await safeRoot(config.repoPath); assertThread(config);
+  await safeRoot(ROOT_S8R); await safeRoot(config.repoPath);
+  const archived = assertThread(config,true);
   await fs.mkdir(path.join(ROOT_S8R,'events'),{recursive:true}); await safeRoot(path.join(ROOT_S8R,'events'));
   const controlFile=path.join(ROOT_S8R,'continuity.json');
   let control=await readJson(controlFile).catch((error:any)=>{if(error.code==='ENOENT')return {schema:1,mode:'PAUSED',reason:'MIGRATION_REQUIRES_EXPLICIT_RESUME'};throw error;});
-  const observation=process.argv.includes('--pause')?null:await observeContinuityU6C();
+  const observation=archived || process.argv.includes('--pause')?null:await observeContinuityU6C();
   if(process.argv.includes('--pause') || process.argv.includes('--resume')){
-    if(process.argv.includes('--resume') && !observation.desktopInstance)throw Error('DESKTOP_CLOSED_OR_UNAVAILABLE');
+    if(process.argv.includes('--resume')){
+      if(archived)throw Error('THREAD_ARCHIVED');
+      if(!observation.desktopInstance)throw Error('DESKTOP_CLOSED_OR_UNAVAILABLE');
+      const rpc=await connect(config);
+      try { verifyAccount(config,await rpc.read('account/read',{refreshToken:true})); }
+      finally { rpc.close(); }
+    }
     control={schema:1,mode:process.argv.includes('--resume')?'ACTIVE':'PAUSED',reason:process.argv.includes('--resume')?'EXPLICIT_RESUME':'EXPLICIT_PAUSE',
       session:observation,generation:randomUUID(),authorizedAt:Date.now()};
     await atomic(controlFile,control);
@@ -87,7 +96,8 @@ async function main() {
       for(const name of await fs.readdir(path.join(ROOT_S8R,'events'))){
         if(!/^[a-f0-9]{64}\.json$/.test(name))continue;
         const file=path.join(ROOT_S8R,'events',name),event=await readJson(file);
-        if(event.status==='PAUSED_USER' && !event.sendStartedAt && event.originTurnId===origin?.id &&
+        if(event.target?.accountKey===config.accountKey && event.target.threadId===config.threadId && event.target.repoPath===config.repoPath &&
+            event.status==='PAUSED_USER' && !event.sendStartedAt && event.originTurnId===origin?.id &&
             causalSuspensionC9R(origin)){
           await atomic(file,{...event,status:'SCHEDULED',continuity:{generation:control.generation},reauthorizedAt:Date.now()});
         }
@@ -114,7 +124,7 @@ async function main() {
     return {allowed:!reason,reason};
   };
   if(!process.argv.includes('--probe')){
-    const reason=control.mode==='ACTIVE'?sessionReasonU6C(control.session,observation):control.reason;
+    const reason=control.mode==='ACTIVE'?(archived?'THREAD_ARCHIVED':sessionReasonU6C(control.session,observation)):control.reason;
     if(reason){
       control={...control,mode:'PAUSED',reason,pausedAt:control.pausedAt??Date.now()};await atomic(controlFile,control);
       for(const name of await fs.readdir(path.join(ROOT_S8R,'events'))){
@@ -146,9 +156,7 @@ async function main() {
   const rpc = await connect(config);
   try {
     const account = await rpc.read('account/read',{refreshToken:true});
-    if (account.account?.type !== 'chatgpt') throw new Error('CHATGPT_LOGIN_REQUIRED');
-    const accountKey = digest(account.account);
-    if (accountKey !== config.accountKey) throw new Error('ACCOUNT_CHANGED');
+    const accountKey = verifyAccount(config,account);
     const target = {threadId:config.threadId,repoPath:config.repoPath,accountKey};
     const io = {
       now:Date.now, save: (e: any)=>atomic(path.join(ROOT_S8R,'events',`${e.id}.json`),e),
@@ -158,7 +166,7 @@ async function main() {
         const existing=await Promise.all(names.map(n=>readJson(path.join(ROOT_S8R,'events',n))));
         return dispatchDecisionC9R(event,existing,hasQueuedInputC9R(config));
       },
-      identity:async(t: any)=>{if(JSON.stringify(t)!==JSON.stringify(target))throw new Error('TARGET_CHANGED');assertThread(config);},
+      identity:async(t: any)=>{if(JSON.stringify(t)!==JSON.stringify(target))throw new Error('TARGET_CHANGED');assertThread(config);verifyAccount(config,await rpc.read('account/read',{refreshToken:false}));},
       quota:()=>rpc.read('account/rateLimits/read'),
       incidentCurrent:async(id: string)=>latestTurn(config)?.id===id,
       reconcileReceipt:async(event: any)=>{
@@ -207,7 +215,13 @@ async function main() {
         }catch(error: any){if(error.code==='ENOENT')error.code='SEND_NOT_STARTED';throw error;}finally{observer.close();}
       },
     };
-    if(process.argv.includes('--probe')){await io.ready();console.log(JSON.stringify({status:'READY',threadId:config.threadId,auth:'chatgpt',worker:'MCP_AND_MODEL_READY',continuity:control.mode}));return;}
+    if(process.argv.includes('--probe')){
+      if(archived){
+        if(control.mode!=='PAUSED')throw Error('ARCHIVED_TARGET_NOT_PAUSED');
+        console.log(JSON.stringify({status:'INSTALLED_PAUSED',reason:'THREAD_ARCHIVED',threadId:config.threadId}));return;
+      }
+      await io.ready();console.log(JSON.stringify({status:'READY',threadId:config.threadId,auth:'chatgpt',worker:'MCP_AND_MODEL_READY',continuity:control.mode}));return;
+    }
     const now=Date.now();
     let discoveryError: string | null=null;
     let detected: any[]=[];

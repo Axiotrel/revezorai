@@ -83,7 +83,7 @@ for(const [name,bytes] of [['continuity.mts',Buffer.from(continuitySource)],['co
   inventory.push({target:`src/supervisor/${name}`,sha256:createHash('sha256').update(canonical(bytes)).digest('hex')});
 }
 // Manifesto positivo do componente opcional; nunca copiar configuração privada.
-for (const name of ['core.mts', 'rpc.mts', 'receipts.mts', 'run.mts', 'platform.ps1', 'install.ps1', 'README.md']) {
+for (const name of ['core.mts', 'identity.mts', 'rpc.mts', 'receipts.mts', 'run.mts', 'platform.ps1', 'install.ps1', 'README.md']) {
   const bytes = await fs.readFile(path.join(ROOT_A3C, 'supervisor', name));
   const target = `src/supervisor/${name}`;
   await putOrCompare(target, bytes);

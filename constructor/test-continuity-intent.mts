@@ -128,12 +128,13 @@ try{
   // Full SR runtime, isolated RPC/sensor/platform: boot/close paths must not connect or launch.
   history.exec('ALTER TABLE thread_turns ADD COLUMN completed_at INTEGER');
   const sr=path.join(root,'supervisor');await fs.mkdir(sr);
-  for(const name of ['run.mjs','core.mjs','receipts.mjs'])await fs.copyFile(path.join('src/supervisor',name),path.join(sr,name));
+  for(const name of ['run.mjs','core.mjs','receipts.mjs','identity.mjs'])await fs.copyFile(path.join('src/supervisor',name),path.join(sr,name));
   await fs.copyFile(path.join(root,'continuity.mjs'),path.join(sr,'continuity.mjs'));
-  const account={type:'chatgpt',id:'isolated-test'};
-  const cfg={schema:1,threadId:thread,repoPath:repo,codexHome:home,accountKey:digest(account),mutexName:'test-only',powershell:path.join(process.env.SystemRoot!,'System32/WindowsPowerShell/v1.0/powershell.exe')};
+  const account={account:{type:'chatgpt'},userId:'test-user',workspaceRouting:{chatgptAccountId:'test-account'}};
+  const binding={version:1,principal:digest(['codex-chatgpt-principal-v1',account.userId,account.workspaceRouting.chatgptAccountId])};
+  const cfg={schema:1,threadId:thread,repoPath:repo,codexHome:home,accountKey:digest(account),accountBinding:binding,mutexName:'test-only',powershell:path.join(process.env.SystemRoot!,'System32/WindowsPowerShell/v1.0/powershell.exe')};
   await fs.writeFile(path.join(sr,'config.json'),JSON.stringify(cfg));await fs.mkdir(path.join(sr,'events'));
-  await fs.writeFile(path.join(sr,'rpc.mjs'),`import fs from'node:fs/promises';import path from'node:path';import{fileURLToPath}from'node:url';const root=path.dirname(fileURLToPath(import.meta.url));export async function connect(){await fs.appendFile(path.join(root,'rpc.log'),'connect\\n');return{read:async(name)=>{if(name==='account/read')return{account:${JSON.stringify(account)}};if(name==='account/rateLimits/read'){try{return JSON.parse(await fs.readFile(path.join(root,'quota.json'),'utf8'))}catch(e){if(e.code!=='ENOENT')throw e;return{rateLimits:{primary:{usedPercent:95,resetsAt:Math.ceil(Date.now()/1000)+100}}}}}throw Error('UNEXPECTED_RPC:'+name)},close(){}}}`);
+  await fs.writeFile(path.join(sr,'rpc.mjs'),`import fs from'node:fs/promises';import path from'node:path';import{fileURLToPath}from'node:url';const root=path.dirname(fileURLToPath(import.meta.url));export async function connect(){await fs.appendFile(path.join(root,'rpc.log'),'connect\\n');return{read:async(name)=>{if(name==='account/read')return ${JSON.stringify(account)};if(name==='account/rateLimits/read'){try{return JSON.parse(await fs.readFile(path.join(root,'quota.json'),'utf8'))}catch(e){if(e.code!=='ENOENT')throw e;return{rateLimits:{primary:{usedPercent:95,resetsAt:Math.ceil(Date.now()/1000)+100}}}}}throw Error('UNEXPECTED_RPC:'+name)},close(){}}}`);
   await fs.writeFile(path.join(sr,'platform.ps1'),`param([string]$Action,[string]$Config,[string]$EventId,[long]$DueAt)\nif($Action -notin @('Unschedule','Schedule')){throw 'FORBIDDEN_EFFECT'}\nAdd-Content -LiteralPath (Join-Path $PSScriptRoot 'platform.log') -Value $Action\n`);
   const tick=async(...args:string[])=>exec(process.execPath,[path.join(sr,'run.mjs'),...args],{env:{...env,SUPERVISOR_MUTEX_S8R:'test-only'},windowsHide:true,timeout:20_000});
   for(const sensor of [{...snapshot,bootId:'boot-b'},{...snapshot,desktopInstance:null},{...snapshot,desktopInstance:'app-b'}]){
@@ -146,8 +147,21 @@ try{
   }
   await fs.unlink(path.join(sr,'continuity.json'));assert.match((await tick()).stdout,/PAUSED_USER/); // Legacy install.
   assert.match((await tick('--pause')).stdout,/PAUSED/);
-  assert.match((await tick('--resume')).stdout,/ACTIVE/); // Explicit rearm, no send.
-  await assert.rejects(fs.stat(path.join(sr,'rpc.log')),{code:'ENOENT'});
+  const archiveDb=new DatabaseSync(path.join(home,'state_5.sqlite'));
+  try {
+    archiveDb.prepare('UPDATE threads SET archived=1 WHERE id=?').run(thread);
+    await assert.rejects(tick('--resume'));
+    assert.match((await tick()).stdout,/PAUSED_USER/);
+    await assert.rejects(fs.stat(path.join(sr,'rpc.log')),{code:'ENOENT'});
+    archiveDb.prepare('UPDATE threads SET archived=0 WHERE id=?').run(thread);
+  } finally {archiveDb.close();}
+  const pausedBeforeLoginCheck=await fs.readFile(path.join(sr,'continuity.json'),'utf8');
+  await fs.writeFile(path.join(sr,'config.json'),JSON.stringify({...cfg,accountBinding:{version:1,principal:digest('other')}}));
+  await assert.rejects(tick('--resume'));
+  assert.equal(await fs.readFile(path.join(sr,'continuity.json'),'utf8'),pausedBeforeLoginCheck);
+  await fs.writeFile(path.join(sr,'config.json'),JSON.stringify(cfg));
+  assert.match((await tick('--resume')).stdout,/ACTIVE/); // Explicit rearm with verified login.
+  assert.equal((await fs.readFile(path.join(sr,'rpc.log'),'utf8')).trim().split('\n').length,2);
   assert.match((await tick()).stdout,/MONITORING/);
   assert.equal((await fs.readdir(path.join(sr,'events'))).length,0); // Low quota + completed task != obligation.
   await assert.rejects(fs.stat(path.join(sr,'platform.log')),{code:'ENOENT'});

@@ -49,7 +49,7 @@ foreach($nameC9R in $filesC9R){
 $governanceDirC9R = & (Join-Path $projectC9R 'src/localworker/install-governance.ps1') -CodexHome $targetsC9R[0].config.codexHome -VerifyOnly
 $settingsC9R=Assert-WorkerConfigC9R -Before $workerConfigBeforeC9R -After (Get-Content -LiteralPath (Join-Path $workerC9R 'config.json') -Raw) -ResolvedCodex $cliC9R -VerifiedGovernanceDir $governanceDirC9R -WorkerHome $workerC9R
 $resultC9R=@()
-$supervisorFilesC9R=@('continuity.mts','continuity.mjs','core.mts','core.mjs','run.mts','run.mjs','receipts.mts','receipts.mjs')
+$supervisorFilesC9R=@('continuity.mts','continuity.mjs','core.mts','core.mjs','identity.mts','identity.mjs','run.mts','run.mjs','receipts.mts','receipts.mjs')
 foreach($targetC9R in $targetsC9R){
   $cfgC9R=$targetC9R.config
   if(-not $VerifyOnly){
