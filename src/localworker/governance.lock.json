@@ -1,11 +1,11 @@
 {
   "repository": "jcempro/agents.md",
-  "revision": "da36c22404a67037c17de922464a661a0265cdf1",
+  "revision": "06842c7037fa829f0d26381519b500998508de20",
   "files": {
     "route.js": "10f2f1693c2d418d7e57c622d8761ef7cc4566ee575adea116d6b4a8f30475ea",
     "operations.js": "491291e5bf777623ba22ac472e2dab4f60570ce0cfc9e94499d2f3bae598c1c8",
     "shared.md": "6bfc78181ecd7a3ad9db6b77207b65243e5ef6683f779fad94ba69a2114de3c9",
-    "supervisor.md": "99d5dbc46b047ca351b32489bd8ebfa6ffbd6e6cae3bd0565d37fff1fe801347",
+    "supervisor.md": "f6b60a20822dcad60aecddfadded249c497911d44c0f5bafccb082bca4f8f50d",
     "worker.md": "27531339da7cd543c9ba4b288dbc0aa6ed1aa01540568d97939185284b9ea4ac"
   }
 }

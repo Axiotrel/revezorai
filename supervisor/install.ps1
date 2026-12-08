@@ -9,7 +9,8 @@ param(
   [string]$OllamaExe,
   [ValidateRange(1,60)][int]$ScanMinutes=2,
   [switch]$WaitForIdle,
-  [ValidateRange(1,3600)][int]$IdleWaitSeconds=180
+  [ValidateRange(1,3600)][int]$IdleWaitSeconds=180,
+  [switch]$UpdatePayloadOnly
 )
 $ErrorActionPreference='Stop'
 # Use o modulo do processo atual, sem depender do PSModulePath herdado de outro host.
@@ -74,6 +75,41 @@ foreach($nameS8R in $filesS8R){
   if(-not(Test-Path -LiteralPath (Join-Path $PSScriptRoot $nameS8R) -PathType Leaf)){throw 'Fonte incompleta.'}
   if($nameS8R.EndsWith('.mjs')){& $NodeExe --check (Join-Path $PSScriptRoot $nameS8R);if($LASTEXITCODE -ne 0){throw 'Fonte JS invalida.'}}
 }
+function Install-SupervisorPayload {
+  # Fonte previamente validada; substituicao de cada arquivo com backup atomico.
+  foreach($nameS8R in $filesS8R){
+    $srcS8R=Join-Path $PSScriptRoot $nameS8R
+    $dstS8R=Join-Path $Target $nameS8R
+    if(Test-Path -LiteralPath $dstS8R){
+      if((Get-FileHash -LiteralPath $srcS8R).Hash -eq (Get-FileHash -LiteralPath $dstS8R).Hash){continue}
+      Copy-Item -LiteralPath $srcS8R -Destination ($dstS8R+'.new')
+      [IO.File]::Replace(($dstS8R+'.new'),$dstS8R,($dstS8R+'.previous'))
+    }else{Copy-Item -LiteralPath $srcS8R -Destination $dstS8R}
+    if((Get-FileHash -LiteralPath $dstS8R).Hash -ne (Get-FileHash -LiteralPath $srcS8R).Hash){throw "Installed hash mismatch: $nameS8R"}
+  }
+  # Copia privada de recuperacao: somente runtime e configuracao, nunca jobs/auth/tokens.
+  $recoveryS8R=Join-Path $Target 'worker-recovery'
+  New-Item -ItemType Directory -Path $recoveryS8R -Force|Out-Null
+  $manifestS8R=@()
+  $workerFilesS8R=@('AGENTS.md','governance.mjs','governance.lock.json','install-governance.ps1','config.json','package.json','package-lock.json','server.mts','server.mjs','handoff.mts','handoff.mjs','response-contract.mts','response-contract.mjs','supervisor-review.mts','supervisor-review.mjs','delegation-policy.mts','delegation-policy.mjs','continuity.mts','continuity.mjs','continuity.ps1','thread-check.mjs','job-store.mjs','job-control.mjs','context-manager.mjs','progress-guard.mjs','worker-core.mts','worker-core.mjs','evidence-rendering.mts','evidence-rendering.mjs','worker-runner.mjs','delivery.mts','delivery.mjs','watchdog.mjs','monitor.mjs','monitor-page.mjs','mcp-config.mjs','mcp-call.mjs','notify.ps1')
+  foreach ($nameS8R in $workerFilesS8R) {
+    $fromS8R = Join-Path $WorkerHome $nameS8R
+    $toS8R = Join-Path $recoveryS8R $nameS8R
+    $expected = (Get-FileHash -LiteralPath $fromS8R).Hash
+    Copy-Item -LiteralPath $fromS8R -Destination $toS8R -Force
+    if ((Get-FileHash -LiteralPath $toS8R).Hash -ne $expected) { throw "Recovery hash mismatch: $nameS8R" }
+    $manifestS8R += @{name=$nameS8R;sha256=$expected.ToLowerInvariant()}
+  }
+  [IO.File]::WriteAllText((Join-Path $recoveryS8R 'manifest.json'),(@{schema=1;files=$manifestS8R}|ConvertTo-Json -Depth 8),$utfS8R)
+}
+if ($UpdatePayloadOnly) {
+  if (-not $oldS8R -or $oldS8R.workerHome -ine [IO.Path]::GetFullPath($WorkerHome) -or $oldS8R.codexHome -ine [IO.Path]::GetFullPath($CodexHome)) {
+    throw 'Atualizacao de arquivos exige instalacao existente do mesmo Worker e perfil.'
+  }
+  Install-SupervisorPayload
+  Write-Output 'SUPERVISOR_PAYLOAD_UPDATED'
+  return
+}
 $prefixS8R='CodexSupervisorResume-'+$ThreadId
 $cfgS8R=@{schema=1;threadId=$ThreadId;repoPath=[IO.Path]::GetFullPath($RepoPath);codexHome=[IO.Path]::GetFullPath($CodexHome);workerHome=[IO.Path]::GetFullPath($WorkerHome);node=$NodeExe;codex=$CodexExe;ollama=$OllamaExe;ollamaUrl=$workerConfigS8R.ollama_url;npm=$npmS8R;powershell=$psS8R;desktopAppId=$appS8R[0].AppID;taskPrefix=$prefixS8R;mutexName=('Local\'+$prefixS8R);scanMinutes=$ScanMinutes}
 # Hash da identidade retornada pela API oficial; nenhum token/senha e nenhum perfil copiado.
@@ -97,26 +133,10 @@ $cfgS8R.accountKey=$bindingS8R.accountKey
 $cfgS8R.accountBinding=$bindingS8R.accountBinding
 New-Item -ItemType Directory -Path $Target -Force | Out-Null
   [IO.File]::WriteAllText((Join-Path $Target 'install-owner.json'),(@{threadId=$ThreadId;repoPath=[IO.Path]::GetFullPath($RepoPath)}|ConvertTo-Json),$utfS8R)
-# Fonte previamente validada; substituicao de cada arquivo com backup atomico.
-foreach($nameS8R in $filesS8R){
-  $srcS8R=Join-Path $PSScriptRoot $nameS8R
-  $dstS8R=Join-Path $Target $nameS8R
-  if(Test-Path -LiteralPath $dstS8R){
-    if((Get-FileHash -LiteralPath $srcS8R).Hash -eq (Get-FileHash -LiteralPath $dstS8R).Hash){continue}
-    Copy-Item -LiteralPath $srcS8R -Destination ($dstS8R+'.new')
-    [IO.File]::Replace(($dstS8R+'.new'),$dstS8R,($dstS8R+'.previous'))
-  }else{Copy-Item -LiteralPath $srcS8R -Destination $dstS8R}
-}
+Install-SupervisorPayload
 $configFileS8R=Join-Path $Target 'config.json'
 [IO.File]::WriteAllText(($configFileS8R+'.new'),($cfgS8R|ConvertTo-Json -Depth 8),$utfS8R)
 if(Test-Path -LiteralPath $configFileS8R){[IO.File]::Replace(($configFileS8R+'.new'),$configFileS8R,($configFileS8R+'.previous'))}else{[IO.File]::Move(($configFileS8R+'.new'),$configFileS8R)}
-# Copia privada de recuperacao: somente runtime e configuracao, nunca jobs/auth/tokens.
-$recoveryS8R=Join-Path $Target 'worker-recovery'
-New-Item -ItemType Directory -Path $recoveryS8R -Force|Out-Null
-$manifestS8R=@()
-$workerFilesS8R=@('AGENTS.md','governance.mjs','governance.lock.json','install-governance.ps1','config.json','package.json','package-lock.json','server.mts','server.mjs','response-contract.mts','response-contract.mjs','supervisor-review.mts','supervisor-review.mjs','delegation-policy.mts','delegation-policy.mjs','continuity.mts','continuity.mjs','continuity.ps1','thread-check.mjs','job-store.mjs','job-control.mjs','context-manager.mjs','progress-guard.mjs','worker-core.mts','worker-core.mjs','evidence-rendering.mts','evidence-rendering.mjs','worker-runner.mjs','delivery.mts','delivery.mjs','watchdog.mjs','monitor.mjs','monitor-page.mjs','mcp-config.mjs','mcp-call.mjs','notify.ps1')
-foreach($nameS8R in $workerFilesS8R){$fromS8R=Join-Path $WorkerHome $nameS8R;$toS8R=Join-Path $recoveryS8R $nameS8R;Copy-Item -LiteralPath $fromS8R -Destination $toS8R -Force;$manifestS8R+=@{name=$nameS8R;sha256=(Get-FileHash -LiteralPath $toS8R -Algorithm SHA256).Hash.ToLowerInvariant()}}
-[IO.File]::WriteAllText((Join-Path $recoveryS8R 'manifest.json'),(@{schema=1;files=$manifestS8R}|ConvertTo-Json -Depth 8),$utfS8R)
 $commandS8R='"'+$psS8R+'" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+(Join-Path $Target 'platform.ps1')+'" -Action Tick -Config "'+(Join-Path $Target 'config.json')+'"'
 $vbsS8R='Set shell = CreateObject("WScript.Shell")'+"`r`n"+'WScript.Quit shell.Run("'+$commandS8R.Replace('"','""')+'", 0, True)'+"`r`n"
 [IO.File]::WriteAllText((Join-Path $Target 'launch.vbs'),$vbsS8R,[Text.Encoding]::Unicode)

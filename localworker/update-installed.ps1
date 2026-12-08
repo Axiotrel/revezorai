@@ -77,6 +77,7 @@ try {
     $from = Join-Path $source $name
     $to = Join-Path $target $name
     Copy-Item -LiteralPath $from -Destination $to -Force
+    if ((Get-FileHash -LiteralPath $from).Hash -ne (Get-FileHash -LiteralPath $to).Hash) { throw "SHA-256 instalado divergente: $name" }
     if ($name.EndsWith('.mjs')) {
       & $node --check $to
       if ($LASTEXITCODE -ne 0) { throw "Verificação instalada falhou: $name" }

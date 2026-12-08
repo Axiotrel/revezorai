@@ -8,6 +8,8 @@ import path from 'node:path';
 import test from 'node:test';
 
 test('edição e teste com servidor Ollama simulado e paridade do módulo distribuído', async t => {
+  // A API Ollama deste teste é simulada e não carrega modelo na RAM do host.
+  t.mock.method(os, 'freemem', () => os.totalmem());
   const parent = await fs.realpath(os.tmpdir());
   const repo = await fs.mkdtemp(path.join(parent, 'model-receipt-'));
   t.after(async () => {

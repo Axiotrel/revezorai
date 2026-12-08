@@ -14,6 +14,10 @@ for url in fetch push; do
     *) echo "Push suspenso. Configure um único destino da integração em $remote ($url)." >&2; exit 1 ;;
   esac
 done
+# Apenas o checkout explicitamente vinculado a uma instalacao de uso.
+if target=$(git config --local --get localworker.installRoot); then
+  powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/install-in-use.ps1 -WorkerHome "$target" || exit 1
+fi
 git push -u "$remote" "HEAD:refs/heads/$branch" || {
   echo "Push automático falhou. Commit local preservado. Confira a referência remota antes de retomar." >&2
   exit 1

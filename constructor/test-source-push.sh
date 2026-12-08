@@ -10,10 +10,18 @@ git() {
     "config --get branch.main.remote") echo upstream ;;
     "remote get-url --all upstream") printf '%s\n' "$fetch_url" ;;
     "remote get-url --push --all upstream") printf '%s\n' "$push_url" ;;
+    "config --local --get localworker.installRoot") [ -n "$target_setting" ] || return 1; echo "$target_setting" ;;
     "push -u upstream HEAD:refs/heads/main") echo PUSH ;;
     *) return 99 ;;
   esac
 }
+target_setting=''
+powershell.exe() {
+  test "$*" = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/install-in-use.ps1 -WorkerHome $target_setting"
+  [ "$installer_exit" = 0 ] || return "$installer_exit"
+  echo INSTALL
+}
+installer_exit=0
 fetch_url=$source_url
 push_url=$source_url
 test "$( . "$hook" )" = PUSH
@@ -21,6 +29,12 @@ reject() {
   if output=$( . "$hook" 2>/dev/null ); then exit 1; fi
   test -z "$output"
 }
+target_setting='C:/worker teste'
+test "$( . "$hook" )" = "INSTALL
+PUSH"
+installer_exit=1
+reject
+installer_exit=0
 push_url=$consumer_url
 reject
 push_url="$source_url

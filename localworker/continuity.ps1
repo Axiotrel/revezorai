@@ -1,7 +1,7 @@
 # FT-CONTINUITY-U6C: observes this OS session and an existing visible Desktop only.
 # No startup, navigation, queue, recovery, credential access or mutation.
 $ErrorActionPreference='Stop'
-$bootU6C=(Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().Ticks.ToString()
+$bootU6C=(Get-CimInstance -ClassName Win32_OperatingSystem -Property LastBootUpTime).LastBootUpTime.ToUniversalTime().Ticks.ToString()
 $desktopU6C=Get-Process -Name Codex,ChatGPT -ErrorAction SilentlyContinue | Where-Object {
   $_.Path -and $_.Path -like '*\WindowsApps\OpenAI.Codex_*' -and $_.MainWindowHandle -ne 0
 } | Sort-Object StartTime | Select-Object -First 1

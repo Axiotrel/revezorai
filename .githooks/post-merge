@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+if target=$(git config --local --get localworker.installRoot); then
+  powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/install-in-use.ps1 -WorkerHome "$target" || exit 1
+fi

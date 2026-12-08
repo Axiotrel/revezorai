@@ -240,6 +240,9 @@ Se a saída do instalador contiver `ollama_restart_required_for_gpu_reserve: tru
 
 ## 3. Instalar o Worker como MCP
 
+Na fonte que mantém a instalação de uso, configure `core.hooksPath` como `.githooks` e registre o destino já instalado com `git config --local localworker.installRoot "<diretório do Worker>"`. Commit e merge de alteração funcional acionam o instalador. Para concluir uma instalação pendente, execute `powershell.exe -NoProfile -File scripts/install-in-use.ps1 -WorkerHome "<diretório do Worker>"`. A revisão instalada pode ser consultada por `git config --local --get localworker.installedCommit`.
+
+
 O instalador portável em `src/install.ps1` também instala os pré-requisitos da etapa 1, prepara o modelo da etapa 2, configura MCP/instruções globais e registra watchdog. As etapas 1 e 2 permitem inspecionar cada programa antes de executar a automação. Execute em PowerShell:
 
 ```powershell
@@ -407,7 +410,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | --- | --- |
 | `src/supervisor/continuity.mts` | `8863572d25d32a632dc1fde2dd91836edb6c061c81c37ee0891d53ecfd11b258` |
 | `src/supervisor/continuity.mjs` | `739301ccb005e09927875cfdd4ca0199099978895ecdbf6abfbf9d39968e682c` |
-| `src/supervisor/continuity.ps1` | `85f51151ba955a5abcc84ebb8a729fbe32d85a7c562705c4e7fa27826f0bc47c` |
+| `src/supervisor/continuity.ps1` | `9958a446711009af73c4841eaa73829e445d86cf44bf4be1e9961bbe08e27e17` |
 | `src/supervisor/core.mts` | `08aa52f224acdfa92206f0f5792a600be79debae7a3c7034cf680167bf352769` |
 | `src/supervisor/core.mjs` | `95a30716e050eaae40fa2dec77e06c29bdbadf762f36dd4d2aedfb6a88b61ed9` |
 | `src/supervisor/identity.mts` | `2135401a2cf81900075a50d90ccec7144bb70dfb28b5d0da208d8048b373af1d` |
@@ -419,11 +422,11 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/supervisor/run.mts` | `c861bbefaff7bde83ae7fb8cada6fa00170879353651c4f81cc13e5f2bbb53d3` |
 | `src/supervisor/run.mjs` | `fc81cf844f50340b88839d697bc6a2e1db9746bb33509f8cda3fe1970baa8c75` |
 | `src/supervisor/platform.ps1` | `56f059a445107bff10e54463934382040eaa4e0fc944175819c5a7b0db1c51e6` |
-| `src/supervisor/install.ps1` | `b64a13d27cb5f012a657f17c50ddd8d7bc7c6ccfd6a4a68d4fd89f884f13a233` |
+| `src/supervisor/install.ps1` | `c9e49570a76558ee4d8f460dbc1a6235b0726212e41f90900d5ceae6aa4d9b0b` |
 | `src/supervisor/README.md` | `81d4e394bdb9aa195d7057993a7fa40d1a36cab798d90162ddeaf3d2b1345cd6` |
 | `src/localworker/AGENTS.md` | `6a27d457247aeb78c2a0f05e481d81c3dbdff490e5b453ee62fed8d2da0f7adb` |
 | `src/localworker/governance.mjs` | `a5026d5a9e0ce4d5f4e321f0b7cac1e8f689686534600abf936594b1c51cdde1` |
-| `src/localworker/governance.lock.json` | `acec6f7eae9372b5f8a8f452a97b7a162248332cace3ae925fdba84223abd4e7` |
+| `src/localworker/governance.lock.json` | `d678a80f479072e66e08fb31872f15beb0d0135ab52b2f69ca973ddd5ef0f6d3` |
 | `src/localworker/install-governance.ps1` | `bb6892541909d8300c11c1c0229281947beb89e63da0a4437d6a03393b35ec85` |
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `27a6750c9ce0bb5d65ff7034a7010c29a07df210b9c769532a18c52ecc39c953` |
@@ -440,7 +443,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/delegation-policy.mjs` | `4d0f8131fc1834356fd8c0976cd5a2b28e346b8a9221a0e75073699d67f16dff` |
 | `src/localworker/continuity.mts` | `8863572d25d32a632dc1fde2dd91836edb6c061c81c37ee0891d53ecfd11b258` |
 | `src/localworker/continuity.mjs` | `739301ccb005e09927875cfdd4ca0199099978895ecdbf6abfbf9d39968e682c` |
-| `src/localworker/continuity.ps1` | `85f51151ba955a5abcc84ebb8a729fbe32d85a7c562705c4e7fa27826f0bc47c` |
+| `src/localworker/continuity.ps1` | `9958a446711009af73c4841eaa73829e445d86cf44bf4be1e9961bbe08e27e17` |
 | `src/localworker/thread-check.mjs` | `83683a14a1f451f20d2761eac851522241e870366b1b25be2582ccfeacddbb79` |
 | `src/localworker/job-store.mjs` | `a3a1c6c65dc41e5ee76c922c585a9152a92045e0ff3f03fd1a3d586c08065a62` |
 | `src/localworker/job-control.mjs` | `627b26ae4028e3e3435b89653d48a8f954f07eae1a9e5b6bc23d4ddcc1eeeca1` |
@@ -460,7 +463,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/mcp-call.mjs` | `2f1e2823a4b05a741997f3b345b0da40303e06ed71747635e14c6edc881fe01e` |
 | `src/localworker/notify.ps1` | `013280cd736de251f2e687f61fb3a83bbb6c9ee83a08eeec67cc22b9adef66cc` |
 | `src/localworker/install.ps1` | `7e294da136fe65623c69eacccd67b359a5962cc722e477b1e86a545905293540` |
-| `src/localworker/update-installed.ps1` | `8646351a0f351d350be3b41b7ca3e84c26a3b8e0a0bfc5887911aeb3cb10b90f` |
+| `src/localworker/update-installed.ps1` | `22feb891f3bdb3cd83b30ecf32e2f22cb0f537524e275cb6d7c16e8eeeffe90f` |
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |
 | `src/install.ps1` | `a0412f2982f28b111037a02c47e2bdb72ff675c24d73df51059cf3f45c540fbd` |

@@ -58,6 +58,13 @@ async function walk(relative) {
   return result;
 }
 
+const lock = JSON.parse(await fs.readFile(path.join(ROOT_A3C, 'localworker/governance.lock.json'), 'utf8'));
+for (const [name, expected] of Object.entries(lock.files)) {
+  const resource = await fs.readFile(path.join(ROOT_A3C, '.ia.rules/resources/execution-role', name));
+  if (createHash('sha256').update(canonical(resource)).digest('hex') !== expected) {
+    throw new Error(`Governança adotada diverge do lock de distribuição: ${name}`);
+  }
+}
 const inventory = [];
 const serverSourceS6D=await fs.readFile(path.join(ROOT_A3C,'localworker/server.mts'),'utf8');
 await putOrCompare('localworker/server.mjs',Buffer.from(stripTypeScriptTypes(serverSourceS6D,{mode:'strip'}).replace(/[ \t]+$/gm,'')));
