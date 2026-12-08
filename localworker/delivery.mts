@@ -126,7 +126,7 @@ async function deliverLocked(id) {
     if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(request.thread_id ?? "")) {
       await atomicText(path.join(dir, "delivery-error.txt"), "thread_id ausente ou inválido; retomada na UI indisponível.\n");
       await atomicJson(deliveryFile, { status: "BLOCKED_NO_THREAD", reason: "thread_id ausente ou inválido" });
-      await notify("localWorker: retomada pendente", `Job ${id}: informe a conversa de origem.`, "error");
+      await notify("RevezorAÍ · Retomada pendente", `Job ${id}: informe a conversa de origem.`, "error");
       return { status: "BLOCKED_NO_THREAD" };
     }
     try { await assertCallbackU6C(request,id); }
@@ -139,7 +139,7 @@ async function deliverLocked(id) {
     try {
       const acknowledgement = await queueInChat(request, id, state);
       await atomicJson(deliveryFile, { status: "QUEUED_TO_CHAT", causal_recovery:causalRecovery,queued_at: new Date().toISOString(), thread_id: request.thread_id, acknowledgement });
-      await notify("localWorker concluído", `Job ${id}: retomada enviada ao chat de origem.`);
+      await notify("RevezorAÍ · Retomada enviada", `Job ${id}: retomada enviada ao chat de origem.`);
       return { status: "QUEUED_TO_CHAT" };
     } catch (error) {
       if(error.code==="USER_PAUSED") {
@@ -154,7 +154,7 @@ async function deliverLocked(id) {
         failed_at: new Date().toISOString(), thread_id: request.thread_id,
         reason: definitelyNotSent ? "codex.exe ausente; mensagem não enviada" : "envio ao chat pode ter iniciado; sem repetição automática",
       });
-      await notify("localWorker: falha na retomada", `Job ${id}: verifique o chat antes de repetir.`, "error");
+      await notify("RevezorAÍ · Falha na retomada", `Job ${id}: verifique o chat antes de repetir.`, "error");
       return { status: "AMBIGUOUS" };
     }
   } finally {

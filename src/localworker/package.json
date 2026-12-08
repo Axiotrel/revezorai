@@ -1,7 +1,9 @@
 {
   "name": "local-codex-worker",
   "version": "1.0.0",
-  "description": "",
+  "productId": "revezorai",
+  "displayName": "RevezorAÍ",
+  "description": "Delegação local de tarefas com retomada verificável no Codex Desktop.",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"

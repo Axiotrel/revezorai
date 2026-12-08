@@ -35,7 +35,7 @@ async function gitRoot(repo) {
 }
 
 function createServer() {
-const server = new McpServer({ name: "local-codex-worker", version: "3.0.0" });
+const server = new McpServer({ name: "local-codex-worker", title: "RevezorAÍ", version: "3.0.0" });
 server.registerTool("local_analyze", {
   description: "Inicia um job Qwen/Ollama persistente e retorna job_id e RUNNING. Consulte o ID da conversa Codex que faz ESTA chamada (não reutilize ID citado no prompt ou de outro chat) e informe-o em thread_id: a conclusão retomará esse chat na UI. O ID é validado contra o estado local do Codex antes de iniciar. read-only é o padrão; modo write exige autorização na tarefa. Em implementação solicitada, use expect_changes=true e, para arquivos conhecidos, required_change_paths.",
   inputSchema: z.object({

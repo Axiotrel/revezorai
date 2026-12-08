@@ -1,4 +1,4 @@
-# Continuidade do supervisor
+# RevezorAÍ — continuidade do Supervisor
 
 Componente opcional, independente do Worker. `core.mts` é a máquina de estados; `rpc.mts` consulta o app-server oficial sem inferência; `run.mts` reconcilia quota, dependências e respostas; `platform.ps1` serializa por mutex e integra o Agendador; `install.ps1` instala por conversa. `scripts/sync-src.mjs` transpila TypeScript pelo Node e espelha somente a seleção positiva em `src/supervisor/`. Runtime testado: Node 22.21, PowerShell 5.1/7, Windows 11; mínimo técnico Node 22.13 para o gerador, 22 para os artefatos gerados com SQLite.
 

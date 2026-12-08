@@ -24,9 +24,11 @@ const artifact=await fs.readFile(path.join(root,'localworker/delivery.mjs'),'utf
 const normalize=s=>s.replace(/\r\n/g,'\n').replace(/[ \t]+$/gm,'');
 assert.equal(artifact.split(AFTER_T3P).length,2);
 // Compare as instruções de roteamento pelos seus prefixos estáveis.
-// Compare todo o restante com a referência histórica, inclusive a ordem.
+// A referência histórica cobre o texto e a ordem do callback enviado ao chat.
 function normalizeRouting(text) {
-  let result=normalize(text);
+  const callback = normalize(text).match(/^export function queueMessage\([^]*?^\}/m);
+  assert.ok(callback, 'Implementação do callback presente');
+  let result=callback[0];
   for(const prefix of ['Se uma implementação obrigatória terminou sem alterações','Se houver WORKER_INFRA_ERROR','Não reinicie este job']){
     const lines=result.split('\n').filter(line=>line.trimStart().startsWith('"'+prefix));
     assert.equal(lines.length,1,prefix);

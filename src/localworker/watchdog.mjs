@@ -72,7 +72,7 @@ export async function reconcileJob(id) {
     if (delivery.status === "STARTED" && !alive(delivery.pid)) {
       await atomicText(path.join(dir, "delivery-error.txt"), "Envio ao chat iniciado; processo de entrega ausente. Estado ambíguo: sem retry automático.\n");
       await atomicJson(path.join(dir, "delivery.json"), { status: "AMBIGUOUS", reason: "entrega interrompida após início do envio ao chat" });
-      await notify("localWorker: entrega ambígua", `Job ${id}: inspecione o chat antes de qualquer nova tentativa.`, "error");
+      await notify("RevezorAÍ · Entrega ambígua", `Job ${id}: inspecione o chat antes de qualquer nova tentativa.`, "error");
       return { status: "AMBIGUOUS", reconciled: true };
     }
     if (delivery.status !== "PENDING" && !causalDeliveryCandidateC9R(delivery)) return { status: delivery.status, reconciled: false };

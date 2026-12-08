@@ -1,4 +1,18 @@
-# RCF — localWorker para Codex Desktop
+# RCF — RevezorAÍ
+
+**Reveza aí.**
+
+## Identidade do produto
+
+A marca oficial da integração Supervisor ↔ Worker local é **RevezorAÍ**, com acento agudo no **Í** final. A apresentação pública DEVE preservar essa grafia. O identificador técnico do produto é `revezorai`, em ASCII e em minúsculas. A assinatura oficial é **“Reveza aí.”**, com a pontuação indicada.
+
+O projeto **RevezorAÍ** (`revezorai`) tem por finalidade instalar e manter a integração entre o Supervisor e o Worker local. A designação `agents.md` permanece própria das normas e de suas referências. O caminho `AGENTS.md` identifica o arquivo da raiz indicada; `jcempro/agents.md` identifica o repositório responsável pelas normas compartilhadas. A documentação, a interface e as comunicações do projeto DEVEM manter essas designações distintas. A integração consome a governança conforme a seção de autoridade e dependência normativa.
+
+O monitor, as notificações e a apresentação do servidor MCP DEVEM usar a marca. Novas referências técnicas ao produto DEVEM usar `revezorai`. Para compatibilidade, os clientes continuam usando o registro MCP `localworker`, o nome de servidor e de pacote `local-codex-worker`, as ferramentas `local_*`, os caminhos e as configurações existentes. Os nomes dos componentes Supervisor e localWorker continuam válidos em seus respectivos escopos.
+
+### Diretriz para o futuro logotipo
+
+O desenho tipográfico DEVE manter legível **RevezorAÍ** e admitir as duas leituras do final: a sigla visual **AI** e o português *aí*, pronunciado *a-Í*. Sobre o I maiúsculo, o logotipo DEVE usar um único sinal curto, de inclinação sutil e pontas arredondadas, que possa lembrar tanto um pingo quanto um acento agudo. A ambiguidade pretendida se limita ao sinal. O desenho DEVE preservar a leitura do nome em tamanho reduzido e em uma cor. Em texto selecionável, descrição acessível e metadados de apresentação, a grafia DEVE ser **RevezorAÍ**. [Diretriz de origem](.ia.rules/state/requests/FT-MARCA-REVEZORAI/prompt.md)
 
 ## Objetivo
 
@@ -243,16 +257,16 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/supervisor/run.mjs` | `fc81cf844f50340b88839d697bc6a2e1db9746bb33509f8cda3fe1970baa8c75` |
 | `src/supervisor/platform.ps1` | `56f059a445107bff10e54463934382040eaa4e0fc944175819c5a7b0db1c51e6` |
 | `src/supervisor/install.ps1` | `c9e49570a76558ee4d8f460dbc1a6235b0726212e41f90900d5ceae6aa4d9b0b` |
-| `src/supervisor/README.md` | `81d4e394bdb9aa195d7057993a7fa40d1a36cab798d90162ddeaf3d2b1345cd6` |
+| `src/supervisor/README.md` | `7f376d3de7acbf7ee5a7be3899d8be4f093e35b9f30e8e30a3caef21ec40296c` |
 | `src/localworker/AGENTS.md` | `6a27d457247aeb78c2a0f05e481d81c3dbdff490e5b453ee62fed8d2da0f7adb` |
 | `src/localworker/governance.mjs` | `a5026d5a9e0ce4d5f4e321f0b7cac1e8f689686534600abf936594b1c51cdde1` |
 | `src/localworker/governance.lock.json` | `d678a80f479072e66e08fb31872f15beb0d0135ab52b2f69ca973ddd5ef0f6d3` |
 | `src/localworker/install-governance.ps1` | `bb6892541909d8300c11c1c0229281947beb89e63da0a4437d6a03393b35ec85` |
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
-| `src/localworker/package.json` | `27a6750c9ce0bb5d65ff7034a7010c29a07df210b9c769532a18c52ecc39c953` |
+| `src/localworker/package.json` | `4c75aca3fdd2850e9e3c73ed0e4e42f9636fabff777db72c83ffb3d556adf452` |
 | `src/localworker/package-lock.json` | `55e70aca5313cf73e19f790bc0b030357b31d9d9453e7613d0fc4c9c6a2f868d` |
-| `src/localworker/server.mts` | `bd395076911246b102a776a3204b26c13a32442181457876623b197b78896009` |
-| `src/localworker/server.mjs` | `215d2b1f048e8e90a7e2d26a69e43bc7277b0450681d7c96121047e185e43764` |
+| `src/localworker/server.mts` | `6c71f3af30577539b1056cbea8fc1554d265d601886ccfa931fd98502a5de67a` |
+| `src/localworker/server.mjs` | `02c3dc378f184bc96f4b6419640babb5cfc17c22cbb8bae5dcb83a9c371f99ba` |
 | `src/localworker/handoff.mts` | `6b2399a95be44c862304456ac06ca5ee17710b92ac2e64723d533c16fc138c1e` |
 | `src/localworker/handoff.mjs` | `b5c1b8bad640d39938b281b7d20c25821829ff1a5ae7d3afdabd780277d39316` |
 | `src/localworker/response-contract.mts` | `27bc1ffbf52e32b5758e30922aa400f6e15480db8f50adfc937f770ad226c19e` |
@@ -274,11 +288,11 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
 | `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
 | `src/localworker/worker-runner.mjs` | `26489722fa3b4d494e41a7e4b64d76255fba815977ee9f11769cc7f6c2955ea2` |
-| `src/localworker/delivery.mts` | `81aae330ef3a22460208f150295c9ba1a2e57fb5619ab4943ecf074299532c68` |
-| `src/localworker/delivery.mjs` | `81aae330ef3a22460208f150295c9ba1a2e57fb5619ab4943ecf074299532c68` |
-| `src/localworker/watchdog.mjs` | `e1e2097128d3a171320037eba966cdf949569cb6fd2f1da0d580a6dcc412a99e` |
+| `src/localworker/delivery.mts` | `11c9ad8ffcfe73031f970b0e91214c70f827855fd93c77014cd8f1f9b269022b` |
+| `src/localworker/delivery.mjs` | `11c9ad8ffcfe73031f970b0e91214c70f827855fd93c77014cd8f1f9b269022b` |
+| `src/localworker/watchdog.mjs` | `929dae032b0cf0d4228837775bebb4ec05bd547caf183f1b8af1190014b6e1f4` |
 | `src/localworker/monitor.mjs` | `188a30bda9e7c367ff7773bb2e9144e03cf27160f2a844b473e30d4b8701f2c6` |
-| `src/localworker/monitor-page.mjs` | `762ca8da196a1af84e340e785ee60064a88a015bb2322becc495b2a590c64967` |
+| `src/localworker/monitor-page.mjs` | `f6e9ae33b1e3ba441d1c68b604eb835e39dca6d67a7000e0f2297e968b0920d8` |
 | `src/localworker/mcp-config.mjs` | `7fa6b853c9eb57b5fc3aa2c7ffeeb95818653874d6498955c98e0711906d1cdb` |
 | `src/localworker/mcp-call.mjs` | `2f1e2823a4b05a741997f3b345b0da40303e06ed71747635e14c6edc881fe01e` |
 | `src/localworker/notify.ps1` | `013280cd736de251f2e687f61fb3a83bbb6c9ee83a08eeec67cc22b9adef66cc` |
