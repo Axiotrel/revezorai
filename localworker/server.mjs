@@ -70,6 +70,8 @@ server.registerTool("local_analyze", {
     authorized_commands: z.array(z.object({
       id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/i),
       description: z.string().min(1).max(240),
+      required_text: z.array(z.string().min(1).max(512)).min(1).max(32).optional().describe("Literais públicos obrigatórios no conteúdo final do alvo único. Entregues à inferência e conferidos antes da gravação. Máximo total 4096 caracteres."),
+      acceptance_arg: z.number().int().min(0).max(39).optional().describe("Índice em args do único argumento público que explica o teste. É apresentado como dado ao modelo local. Nunca selecione credenciais."),
       program: z.string().min(1).refine(value => path.isAbsolute(value) && !/[\r\n]/.test(value), "program deve ser caminho absoluto de executável"),
       args: z.array(z.string()).max(40),
       mode: z.enum(["read-only", "write"]).default("write").describe("Efeitos autorizados deste comando; leitura exige garantia do supervisor sobre executável/script exato"),
@@ -100,7 +102,7 @@ server.registerTool("local_analyze", {
     }
     const intent = {repoPath:repo,task,mode,expect_changes:expect_changes ?? (mode==='write'),required_change_paths,thread_id,
       authorized_commands,required_read_paths,required_command_ids,command_sequence,commit_policy,provided_evidence,response_contract,maintenance_supervision,finish_after_validation};
-    const invalidEdit = validatedEditError(intent);
+    const invalidEdit = validatedEditError(intent, true);
     if (invalidEdit) throw new RequestRejected(invalidEdit);
     try{prepareResponseContractR8V(response_contract,intent);}catch(error){if(error instanceof ResponseContractErrorR8V)throw new RequestRejected(error.message);throw error;}
     try { await authorizeMaintenanceS4W(intent,config); }

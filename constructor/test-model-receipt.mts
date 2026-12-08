@@ -34,6 +34,9 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   let partial = false;
   let editingCalls = 0;
   let creationCase = '';
+  let documentCalls = 0;
+  let testingDocument = false;
+  const badge = 'actions/workflows/qualidade.yml/badge.svg';
   const digest = 'e'.repeat(64);
   let samples = 0;
   const server = createServer(async (req, res) => {
@@ -50,6 +53,16 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
     assert.equal(system.split('MARCADOR_LOCAL_RAIZ').length, 2);
     assert.equal(system.includes('MARCADOR_LOCAL_INTERNO'), !mechanical);
     if (mechanical) {
+      if (testingDocument) {
+        assert.ok(system.includes(badge));
+        assert.ok(!system.includes('MARCADOR_ARG_PRIVADO'));
+        assert.equal(payload.messages.filter(m=>m.role==='tool' && m.tool_name==='read_file').length,1);
+        assert.equal(await fs.readFile(path.join(repo,'README.md'),'utf8'),'CI pendente');
+        const action = ++documentCalls === 1
+          ? {name:'write_file',arguments:{path:'README.md',content:'CI'}}
+          : {name:'edit_file',arguments:{path:'README.md',before:'CI pendente',after:'CI '+badge}};
+        return res.end(JSON.stringify({model:'fixture:latest',message:{role:'assistant',content:'',tool_calls:[{function:action}]}}));
+      }
       editingCalls++;
       const read = payload.messages.find(m=>m.role==='tool' && m.tool_name==='read_file');
       assert.ok(read?.content.includes('a - b'));
@@ -165,5 +178,16 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   creationCase = 'race';
   await assert.rejects(create());
   assert.equal(await fs.readFile(path.join(repo,'novo.cjs'),'utf8'),'concurrent');
+  testingDocument = true;
+  await fs.writeFile(path.join(repo,'README.md'),'CI pendente');
+  const eventsDoc = [];
+  const checkBadge = {...command,required_text:[badge],args:['-e',
+    "require('node:assert/strict').ok(require('node:fs').readFileSync('README.md','utf8').includes('actions/workflows/qualidade.yml/badge.svg'))",
+    'MARCADOR_ARG_PRIVADO']};
+  const resultDoc = await runWorkerFixture(runLocalAnalysis,repo,'Atualize o indicador de CI.','write',async e=>eventsDoc.push(e),
+    [checkBadge],true,['README.md'],false,0,4,{...contract,required_read_paths:['README.md']});
+  assert.match(resultDoc,/exit_code=0/);
+  assert.deepEqual(eventsDoc.filter(e=>e.phase==='tool_result').map(e=>[e.tool,e.outcome]),
+    [['read_file','ok'],['write_file','rejected'],['edit_file','ok'],['run_authorized_command','ok']]);
   assert.equal(await sampleLoadedModel('https://invalid.example/', () => assert.fail()), null);
 });

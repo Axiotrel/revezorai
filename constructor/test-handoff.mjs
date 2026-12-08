@@ -147,6 +147,13 @@ test('recibo MCP e mensagem final Stop no mesmo job, chat e turno', async t => {
   const change = 'Aplicar a edição única e validar a soma com o teste independente.';
   const correction = {...write,task:change,recovery:{previous_job_id:newer.job_id,change},finish_after_validation:true,commit_policy:'supervisor',
     authorized_commands:[{id:'soma',mode:'read-only',program:process.execPath,args:['--test','soma.test.cjs'],description:'Verificar soma'}],required_command_ids:['soma']};
+  const inline = {...correction.authorized_commands[0], args:['-e','process.exit(0)']};
+  const {validatedEditError} = await load('delegation-policy.mjs');
+  const check = command => validatedEditError({...correction,authorized_commands:[command]}, true);
+  assert.match(check(inline),/Verificador inline/);
+  assert.equal(check({...inline,acceptance_arg:1}),null);
+  assert.match(check({...inline,acceptance_arg:2}),/acceptance_arg/);
+  assert.equal(check({...inline,required_text:['indicador.svg']}),null);
   await assert.rejects(store.createJob({...correction,recovery:{previous_job_id:older.job_id,change}}),/Escritas estagnadas/);
   const corrective = await call('local_analyze',correction);
   assert.equal(corrective.status,'RUNNING');

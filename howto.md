@@ -36,6 +36,8 @@ O atualizador usa a mesma recuperação com raiz destino explícita antes de ver
 
 No monitor, o evento `strategy_adaptation` indica duas ações sem progresso: o runtime orientou uma alternativa legítima e informou comandos obrigatórios pendentes. A guarda continua interrompendo quatro ações improdutivas; a orientação não concede acesso adicional nem transforma testes em implementação.
 
+No verificador textual, declare os trechos exatos que o arquivo deve conter em `authorized_commands[0].required_text`. Para um teste inline de comportamento, `acceptance_arg: 1` torna público somente o segundo argumento de `args` (por exemplo, o código de `node -e`). Selecione apenas conteúdo apropriado ao modelo. O Worker recebe os critérios antes de editar e o comando continua obrigatório após a gravação.
+
 Para uma edição cujo aceite caiba em um único teste, envie `finish_after_validation: true`, um único `required_change_paths`, o ID do verificador read-only em `required_command_ids` e `commit_policy: "supervisor"`. Declare os insumos em `required_read_paths`. O runtime faz essas leituras, entrega os resultados ao modelo para a edição e executa o teste após a mudança líquida. O recibo identifica alvo e comando. Use o modo convencional quando a entrega exigir explicação do modelo, vários alvos ou commit pelo Worker.
 
 Se `local_analyze` recusar escrita após estagnação reiterada, o diagnóstico identifica o último job. Para uma tentativa corretiva, declare um alvo em `required_change_paths`, uma validação em `required_command_ids` com comando autorizado correspondente e `recovery: {previous_job_id, change}`. Inclua em `task` o texto literal de `change` com a evidência e a mudança técnica. Se essa tentativa também estagnar, corrija o impedimento. Uma validação determinística read-only da correção pode liberar o fluxo quando estiver vinculada por `recovery` e executar com sucesso os comandos verificadores de `required_command_ids` em `command_sequence`. O Supervisor confere a pertinência do teste. O runner atualizado recusa escrita cognitiva proveniente de um servidor antigo antes da inferência. A ponte instalada carrega o servidor atualizado.
@@ -437,16 +439,16 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `4c75aca3fdd2850e9e3c73ed0e4e42f9636fabff777db72c83ffb3d556adf452` |
 | `src/localworker/package-lock.json` | `55e70aca5313cf73e19f790bc0b030357b31d9d9453e7613d0fc4c9c6a2f868d` |
-| `src/localworker/server.mts` | `3f2e8ff03482ee5dd5deb0f0ca62e9a582f45a9727ff0c4a3887c6581b950591` |
-| `src/localworker/server.mjs` | `5ca2127c457ec3f73f187e9d28d0b92a5d69ca1b9e2dd7d961a3f732d7281f98` |
+| `src/localworker/server.mts` | `2b633c1d7b7b6e97411fd8ecace689b29292f0520a33ccfa86e319c3f71121bc` |
+| `src/localworker/server.mjs` | `d88d70a9a9dc9d107cda069d0e8514d58823d9c819f193783e9536ced92a9aef` |
 | `src/localworker/handoff.mts` | `4442330421579a1b45c84d362c9845d8f0af0a9911805ef1caae005144882a67` |
 | `src/localworker/handoff.mjs` | `7fb0912284a28d9cd9b40145e830fc7057b358373560271c1b11562e646815e9` |
 | `src/localworker/response-contract.mts` | `27bc1ffbf52e32b5758e30922aa400f6e15480db8f50adfc937f770ad226c19e` |
 | `src/localworker/response-contract.mjs` | `17457d13030387d9413523fe40179197e08c6cd9e1133da4ccd4e3604791e1ab` |
 | `src/localworker/supervisor-review.mts` | `3293b645f10bc9270fe5b01ff69b315a72a20a8fce7024c462b3b230209b1d89` |
 | `src/localworker/supervisor-review.mjs` | `53210647454bd3b062f1425749ee19054cd9ede5cdcb2446410cf8fc55988576` |
-| `src/localworker/delegation-policy.mts` | `30b18154680045f66a679c6f6876682a5ca408d1da3edcdc8b7417336ca8d285` |
-| `src/localworker/delegation-policy.mjs` | `4d0f8131fc1834356fd8c0976cd5a2b28e346b8a9221a0e75073699d67f16dff` |
+| `src/localworker/delegation-policy.mts` | `8c6b87f4a57717d384efe093eabe5212df75b794a3e4e812ec3f310256fdcbe1` |
+| `src/localworker/delegation-policy.mjs` | `4d499d6ab6bd06cc8590fb93cfc4f092e169b4480d5b538249054ffd1bee90c3` |
 | `src/localworker/continuity.mts` | `8863572d25d32a632dc1fde2dd91836edb6c061c81c37ee0891d53ecfd11b258` |
 | `src/localworker/continuity.mjs` | `739301ccb005e09927875cfdd4ca0199099978895ecdbf6abfbf9d39968e682c` |
 | `src/localworker/continuity.ps1` | `9958a446711009af73c4841eaa73829e445d86cf44bf4be1e9961bbe08e27e17` |
@@ -457,8 +459,8 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/job-control.mjs` | `c4d440319b2cc7e73bae5159c08596f71655614de593a0aaac4144039afa00b7` |
 | `src/localworker/context-manager.mjs` | `9d2aed5ff820a6433e16d84f0e089647debd3dfa8758d722f421e84fda38b44a` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `818568c274971626c312cf8f825b4a0ca322ca62b68b835c0d9d2bdfda25d22e` |
-| `src/localworker/worker-core.mjs` | `43390f521fd8009db9fdf6c9e69702d54cfb58dfed25b320580200d18644ee64` |
+| `src/localworker/worker-core.mts` | `d7b581a97976b39ca30040bd2b858ec59d20709f3c4b3039d24016860393f6ac` |
+| `src/localworker/worker-core.mjs` | `b5b5c4ab245325f8c739be937201cfe6f43ae3980737e1bef924696640712f42` |
 | `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
 | `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
 | `src/localworker/worker-runner.mjs` | `a0c45f402c9eaf12847829fd6c26618cee645c121146df4cb2382e6c79923bed` |

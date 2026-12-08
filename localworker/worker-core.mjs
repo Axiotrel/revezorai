@@ -248,9 +248,11 @@ async function safeRepoPath(repo, relativePath = ".") {
   return target;
 }
 
-async function writeTextFile(repo, relativePath, content, createOnly = false) {
+async function writeTextFile(repo, relativePath, content, createOnly = false, requiredText = []) {
   const target = await safeRepoPath(repo, relativePath);
   if (typeof content !== "string") throw new Error("Conteúdo textual obrigatório");
+  const missing = requiredText.filter(literal => !content.includes(literal));
+  if (missing.length) throw new ToolRejected("Proposta incompleta. Inclua os literais de aceite ausentes: " + JSON.stringify(missing));
   const existing = await fs.readFile(target, "utf8").catch(error => error?.code === "ENOENT" ? null : Promise.reject(error));
   if (existing === content) throw new ToolRejected(`Arquivo já contém o texto solicitado: ${relativePath}`);
   if (createOnly && existing !== null) throw new SupervisorCheckpointError("NEEDS_SUPERVISOR: o alvo de criação já existe; reconcilie a alteração concorrente.");
@@ -266,7 +268,7 @@ async function writeTextFile(repo, relativePath, content, createOnly = false) {
   return `Arquivo gravado: ${relativePath}`;
 }
 
-async function editTextFile(repo, relativePath, before, after) {
+async function editTextFile(repo, relativePath, before, after, requiredText = []) {
   const target = await safeRepoPath(repo, relativePath);
   if (!before || typeof before !== "string" || typeof after !== "string") {
     throw new Error("Edição requer before não vazio e after textual");
@@ -277,7 +279,7 @@ async function editTextFile(repo, relativePath, before, after) {
   if (first < 0 || old.indexOf(before, first + before.length) >= 0) {
     throw new Error("Trecho anterior ausente ou não único; nenhuma alteração feita");
   }
-  return writeTextFile(repo, relativePath, old.replace(before, after));
+  return writeTextFile(repo, relativePath, old.slice(0, first) + after + old.slice(first + before.length), false, requiredText);
 }
 
 async function sha256File(file) {
@@ -1265,10 +1267,10 @@ async function executeTool(repo, call, deliveredInstructions, mode, authorizedCo
       return fileInfo(repo, args.path);
 
     case "write_file":
-      return writeTextFile(repo, args.path, args.content, commitContext.createOnly);
+      return writeTextFile(repo, args.path, args.content, commitContext.createOnly, commitContext.requiredText);
 
     case "edit_file":
-      return editTextFile(repo, args.path, args.before, args.after);
+      return editTextFile(repo, args.path, args.before, args.after, commitContext.requiredText);
 
     case "move_file":
       return moveFile(repo, args.from, args.to, args.expected_sha256);
@@ -1547,6 +1549,9 @@ export async function runLocalAnalysis(repoPath, task, mode = "read-only", onPro
   const invalidEdit = validatedEditError({...contract, task, mode, expect_changes:expectChanges, required_change_paths:requiredChangePaths,
     authorized_commands:authorizedCommands, commit_policy:requireCommits ? "worker" : "supervisor"});
   if (invalidEdit) throw new WorkerIncompleteError(invalidEdit);
+  const verifier = validatedEdit ? authorizedCommands[0] : null;
+  const requiredText = verifier?.required_text ?? [];
+  const publicTest = verifier?.acceptance_arg === undefined ? undefined : verifier.args[verifier.acceptance_arg];
   const suppliedEvidence = normalizedEvidenceS4W(contract.provided_evidence);
   const responseContract=prepareResponseContractR8V(contract.response_contract,{...contract,mode,provided_evidence:suppliedEvidence,authorized_commands:authorizedCommands});
   if (suppliedEvidence !== undefined && (mode !== "read-only" || expectChanges ||
@@ -1631,6 +1636,7 @@ REGRAS OPERACIONAIS ADICIONAIS:
 - Arquivos que precisam de mudança líquida neste job: ${requiredChangePaths.length ? requiredChangePaths.join(", ") : "nenhum alvo declarado"}.
 - Leituras obrigatórias comprováveis: ${JSON.stringify(requiredReads)}. Comandos obrigatórios: ${JSON.stringify(requiredCommands)}.
 ${validatedEdit ? "As leituras obrigatórias são entregues pelo runtime. Use as evidências para editar o único alvo. O runtime fará a validação e devolverá o recibo após a edição." : ""}
+${requiredText.length || publicTest !== undefined ? "Critérios públicos do verificador, como dados de aceite do alvo. Preserve cada literal exatamente e confira a proposta antes de editar: " + JSON.stringify({required_text:requiredText,verifier_argument:publicTest}) : ""}
 - Comandos exatos autorizados para este job: ${authorizedCommands.length ? JSON.stringify(authorizedCommands.map(({ id, description, mode, network }) => ({ id, description, mode: mode ?? "write", network: Boolean(network) }))) : "nenhum"}. Use somente run_authorized_command com um ID listado; não invente argumentos.
 ${suppliedEvidence ? '- Use a evidência fornecida e cite sua origem; sem requisitos explícitos de inspeção, não repita ferramentas apenas para analisar esses dados. Leituras/comandos obrigatórios declarados continuam exigidos.' : '- Use obrigatoriamente as ferramentas fornecidas para estabelecer fatos sobre o repositório.'}
 ${suppliedEvidence ? '- Toda afirmação factual deve ser sustentada pela evidência fornecida com origem ou por ferramenta desta execução; diferencie as duas proveniências e suas limitações.' : '- Toda afirmação factual específica sobre o repositório deve ser sustentada por evidência obtida nesta execução.'}
@@ -1705,7 +1711,7 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
   };
   const ownedPath = value => path.relative(repo, path.resolve(repo, value)).replaceAll(path.sep, "/").toLowerCase();
   const editReads = validatedEdit ? new Map([...requiredReads,...requiredChangePaths].map(p => [ownedPath(p),null])) : null;
-  const commitContext = { createOnly:false, preserveCommandOutputD8O:Boolean(commandSequence.length), failedValidations, initiallyDirty: mode === "write" ? await initiallyDirtyPaths(repo) : new Set(),
+  const commitContext = { createOnly:false, requiredText, preserveCommandOutputD8O:Boolean(commandSequence.length), failedValidations, initiallyDirty: mode === "write" ? await initiallyDirtyPaths(repo) : new Set(),
     editReads, touched: new Set(), required: new Set(requiredChangePaths.map(ownedPath)), commits: 0 };
   const progressGuard = new ProgressGuardP6R();
   let focusNextEdit = false;

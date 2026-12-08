@@ -18,9 +18,12 @@ const foldS4W = (value        ) => process.platform === 'win32' ? value.toLowerC
 
 export class MaintenancePolicyError extends Error {}
 // Modo opt-in: apenas o conteúdo de uma edição requer inferência.
-export function validatedEditError(request) {
-  if (!request.finish_after_validation) return null;
+export function validatedEditError(request, newDispatch = false) {
   const commands = request.authorized_commands ?? [];
+  if (!request.finish_after_validation) {
+    return commands.some(c => c.required_text !== undefined || c.acceptance_arg !== undefined)
+      ? "Critérios do verificador exigem finish_after_validation." : null;
+  }
   if (request.mode !== "write" || !request.expect_changes || request.required_change_paths?.length !== 1 ||
       request.commit_policy !== "supervisor" || request.required_command_ids?.length !== 1 ||
       commands.length !== 1 || commands[0].id !== request.required_command_ids[0] || commands[0].mode !== "read-only" ||
@@ -29,6 +32,24 @@ export function validatedEditError(request) {
   }
   if (request.maintenance_supervision && !request.task.includes("finish_after_validation")) {
     return "Inclua finish_after_validation na tarefa vinculada ao hash da manutenção supervisionada.";
+  }
+  const verifier = commands[0];
+  if (verifier.required_text !== undefined && (!Array.isArray(verifier.required_text) ||
+      !verifier.required_text.length || verifier.required_text.length > 32 ||
+      verifier.required_text.some(s => typeof s !== 'string' || !s.trim() || s.length > 512) ||
+      verifier.required_text.join('').length > 4096)) return "required_text inválido: forneça literais públicos e delimitados do alvo.";
+  if (verifier.acceptance_arg !== undefined) {
+    const value = verifier.args?.[verifier.acceptance_arg];
+    if (!Number.isInteger(verifier.acceptance_arg) || verifier.acceptance_arg < 0 ||
+        typeof value !== 'string' || !value.trim() || value.length > 4096) return "acceptance_arg deve identificar um único argumento público com até 4096 caracteres.";
+  }
+  const executable = path.basename(verifier.program).toLowerCase().replace(/\.exe$/, '');
+  const inlineFlags = /^(node|ruby|perl)$/.test(executable) ? ['-e','--eval'] :
+    /^(python[\d.]*|bash|sh|zsh)$/.test(executable) ? ['-c'] :
+    ['pwsh','powershell'].includes(executable) ? ['-c','-command','-encodedcommand'] : [];
+  if (newDispatch && verifier.args?.some(a => inlineFlags.includes(a.toLowerCase())) &&
+      !verifier.required_text && verifier.acceptance_arg === undefined) {
+    return "Verificador inline: declare os literais públicos em required_text ou o índice do argumento público que descreve o aceite em acceptance_arg. Os demais argumentos são privados.";
   }
   return null;
 }
