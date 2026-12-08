@@ -63,7 +63,7 @@ function literalMarkdown(message) {
     /\.md \[linhas \d+-\d+\/\d+\]/i.test(String(message.content ?? ""));
 }
 
-function preservedContext(messages, rejectedDrafts, retainedMessages = [], preservedRecords = new WeakMap()) {
+function preservedContext(messages, rejectedDrafts, retainedMessages = [], preservedRecords = new WeakMap(), preserveReadEvidence = false) {
   // Somente igualdade integral de retornos de leitura: nenhuma normalização.
   // Todas as ocorrências/ordem continuam no checkpoint; uma cópia fica literal ativa.
   const markdown = new Set(retainedMessages.filter(literalMarkdown).map(message => String(message.content ?? "")));
@@ -85,6 +85,7 @@ function preservedContext(messages, rejectedDrafts, retainedMessages = [], prese
     if (message.role === "assistant" && text.trim()) return keep(message, text);
     if (message.role === "user" && !text.startsWith("CHECKPOINT DE CONTEXTO")) return keep(message, text);
     if (["run_authorized_command", "git_commit_unit"].includes(message.tool_name)) return keep(message, text);
+    if (preserveReadEvidence && message.role === "tool" && message.tool_name === "read_file") return keep(message, text);
     if (literalMarkdown(message)) {
       if (markdown.has(text)) { duplicates++; return []; }
       markdown.add(text);
@@ -173,7 +174,7 @@ export class ContextManagerC7M {
         `Histórico anterior persistido neste job; checkpoints anteriores: ${previous}. ` +
         `O resumo abaixo é índice, não substitui as evidências. Use context_recall com checkpoint_id e entry_index para reidratar qualquer decisão, saída ou argumento antes de depender dele. ` +
         `Rascunho recusado não tem aceite; reidrate sua entrada antes de depender de dados dele. Estado atual de arquivos deve ser confirmado pelas ferramentas do repositório. Próximo passo: continue a tarefa original a partir das mensagens recentes, sem repetir trabalho já comprovado.\n${overview(removed, this.rejectedDrafts)}`;
-      const retained = preservedContext(removed, this.rejectedDrafts, [...messages.slice(0, 2), ...messages.slice(cut)], this.preservedRecords);
+      const retained = preservedContext(removed, this.rejectedDrafts, [...messages.slice(0, 2), ...messages.slice(cut)], this.preservedRecords, this.preserveReadEvidence);
       const duplicateNotice = retained.duplicates ? `\nD2C: ${retained.duplicates} cópia(s) integralmente idêntica(s) de retorno Markdown omitida(s) do texto preservado; conteúdo literal ativo mantido. Cada ocorrência permanece íntegra no checkpoint e no índice.` : "";
       const candidate = [...messages.slice(0, 2), { role: "user", content: summary + duplicateNotice + (retained.content ? `\n\nESTADO E INSTRUÇÕES PRESERVADOS:\n${retained.content}` : "") }, ...messages.slice(cut)];
       const candidateSize = estimateContextTokensC7M(candidate, tools);

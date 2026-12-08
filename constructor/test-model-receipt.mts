@@ -50,7 +50,7 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
       editingCalls++;
       const read = payload.messages.find(m=>m.role==='tool' && m.tool_name==='read_file');
       assert.ok(read?.content.includes('a - b'));
-      assert.ok(!payload.tools.some(tool=>tool.function.name==='run_authorized_command'));
+      assert.deepEqual(payload.tools.map(tool=>tool.function.name).sort(),['edit_file','write_file']);
       return res.end(JSON.stringify({model:'fixture:latest',message:{role:'assistant',content:'',
         tool_calls:[{function:{name:'edit_file',arguments:{path:'soma.cjs',before:'a - b',after:'a + b'}}}]}}));
     }
@@ -70,7 +70,8 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   t.after(() => server.close());
   process.env.OLLAMA_URL = 'http://127.0.0.1:' + server.address().port;
   process.env.LOCAL_MODEL = 'fixture';
-  process.env.LOCAL_WORKER_TIMEOUT_MS = '20000';
+  // Cada ação também coleta fingerprints Git no Windows; a suíte roda em paralelo.
+  process.env.LOCAL_WORKER_TIMEOUT_MS = '90000';
   delete process.env.LOCAL_WORKER_JOB_ID;
   const moduleBytes = prefix => fs.readFile(new URL(prefix + 'localworker/worker-core.mjs', import.meta.url), 'utf8');
   const normalize = text => text.replace(/\r\n/g, '\n');

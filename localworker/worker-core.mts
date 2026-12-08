@@ -713,8 +713,18 @@ async function readTextFile(
   startLine,
   endLine,
   deliveredInstructions,
+  editReads = null,
 ) {
   const target = await safeRepoPath(repo, relativePath);
+  const key = path.relative(repo, target).replaceAll(path.sep, "/").toLowerCase();
+  const previous = editReads?.get(key);
+  if (editReads && !editReads.has(key)) throw new ToolRejected("Leitura fora dos arquivos desta edição.");
+  const first = Number(startLine ?? 1);
+  const last = Number(endLine ?? first + 299);
+  if (previous && Number.isSafeInteger(first) && Number.isSafeInteger(last) && first >= 1 && last >= first &&
+      previous.ranges.some(([a,b]) => first >= a && Math.min(last,previous.total) <= b)) {
+    throw new ToolRejected("Trecho já entregue. Use a evidência presente na decisão de edição.");
+  }
 
   const stat = await fs.stat(target);
 
@@ -736,20 +746,45 @@ async function readTextFile(
 
   const lines = text.split(/\r?\n/);
 
-  const start = Number(startLine ?? 1);
+  let start = first;
 
   const requestedEnd = Number(endLine ?? start + 299);
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(requestedEnd) || start < 1 || requestedEnd < start || start > lines.length) {
     throw new ToolRejected(`Intervalo de leitura inválido; arquivo tem ${lines.length} linhas. Use inteiros positivos dentro do arquivo.`);
   }
 
-  const end = Math.min(
+  let end = Math.min(
     lines.length,
     start + MAX_FILE_LINES - 1,
     Math.max(start, requestedEnd),
   );
 
   const body = [];
+
+  if (editReads) {
+    const ranges = previous?.ranges ?? [];
+    for (const [a,b] of ranges) {
+      if (start >= a && start <= b) start = b + 1;
+      else if (a > start) { end = Math.min(end,a - 1); break; }
+    }
+    if (start > end) throw new ToolRejected("Trecho já entregue.");
+    const prefix = await attachInstructions(repo,target,deliveredInstructions,"");
+    let size = prefix.length + key.length + 100;
+    for (let line = start; line <= end; line++) {
+      size += lines[line - 1].length + 12;
+      if (size > MAX_TOOL_CHARS) { end = line - 1; break; }
+      body.push(`${String(line).padStart(6," ")} | ${lines[line - 1]}`);
+    }
+    if (end < start) throw new WorkerIncompleteError("WORKER_INCOMPLETE: CONTEXT_CAPACITY: linha ou instruções excedem a entrega íntegra; segmente a unidade.");
+    const merged = [];
+    for (const range of [...ranges,[start,end]].sort((a,b)=>a[0]-b[0])) {
+      const prior = merged.at(-1);
+      if (prior && prior[1]+1 >= range[0]) prior[1] = Math.max(prior[1],range[1]);
+      else merged.push([...range]);
+    }
+    editReads.set(key,{total:lines.length,ranges:merged,complete:merged.length===1 && merged[0][0]===1 && merged[0][1]===lines.length});
+    return prefix + `${relativeDisplay(repo,target)} [linhas ${start}-${end}/${lines.length}]\n${body.join("\n")}`;
+  }
 
   for (let i = start; i <= end; i++) {
     body.push(`${String(i).padStart(6, " ")} | ${lines[i - 1]}`);
@@ -1201,6 +1236,7 @@ async function executeTool(repo, call, deliveredInstructions, mode, authorizedCo
         args.startLine,
         args.endLine,
         deliveredInstructions,
+        commitContext.editReads,
       );
 
     case "search_text":
@@ -1642,6 +1678,7 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
   const currentJobId = process.env.LOCAL_WORKER_JOB_ID;
   const contextDirectory = subagentDepth === 0 && currentJobId ? jobDir(currentJobId) : null;
   const contextManager = new ContextManagerC7M(contextDirectory, CONTEXT_TOKENS_C7M, MIN_CONTEXT_TOKENS_C7M);
+  contextManager.preserveReadEvidence = validatedEdit;
 
   const startedAt = Date.now();
   const gpuPolicy = { layers: commandSequence.length ? null : await loadGpuPolicyR8N() };
@@ -1665,8 +1702,9 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
     await onProgress({phase:'response_contract_rejected',attempt:responseRejectionsR8V.length,reason,...(attemptedTools.length?{attempted_tools:attemptedTools}:{})});
   };
   const ownedPath = value => path.relative(repo, path.resolve(repo, value)).replaceAll(path.sep, "/").toLowerCase();
+  const editReads = validatedEdit ? new Map([...requiredReads,...requiredChangePaths].map(p => [ownedPath(p),null])) : null;
   const commitContext = { preserveCommandOutputD8O:Boolean(commandSequence.length), failedValidations, initiallyDirty: mode === "write" ? await initiallyDirtyPaths(repo) : new Set(),
-    touched: new Set(), required: new Set(requiredChangePaths.map(ownedPath)), commits: 0 };
+    editReads, touched: new Set(), required: new Set(requiredChangePaths.map(ownedPath)), commits: 0 };
   const progressGuard = new ProgressGuardP6R();
   let focusNextEdit = false;
   let validatedFingerprint = null;
@@ -1727,7 +1765,7 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
     let scriptedCalls = null;
     if (validatedEdit) {
       availableTools = availableTools.filter(tool => ["write_file","edit_file"].includes(tool.function.name) ||
-        READ_ONLY_TOOLS.has(tool.function.name) && tool.function.name !== "delegate_readonly_subagent");
+        tool.function.name === "read_file" && [...editReads.values()].some(read => !read?.complete));
       const pendingReads = requiredReads.filter(relative => !completedReads.has(ownedPath(relative)));
       if (pendingReads.length) scriptedCalls = pendingReads.map(relative=>({function:{name:"read_file",arguments:{path:relative}}}));
       else if (successfulMutations && !(await unchangedRequiredPaths()).length) {
@@ -1744,7 +1782,7 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
       await contextManager.prepare(messages, availableTools, { ram: ramSample, gpu: gpuSample,
         sampleRam: () => os.freemem(), sampleGpu: gpuMemoryBudgetR8N }, onProgress);
     }
-    if (contextManager.checkpoints.length && !availableTools.some(tool => tool.function.name === "context_recall") &&
+    if (!validatedEdit && contextManager.checkpoints.length && !availableTools.some(tool => tool.function.name === "context_recall") &&
         !(forcedInspection && toolExecutions === 0) && !responseContract?.format) {
       availableTools.push(TOOL_DEFINITIONS.find(tool => tool.function.name === "context_recall"));
     }
@@ -1769,7 +1807,7 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
         const reduced = recovery < 2 && await contextManager.prepare(messages, availableTools,
           { forceCompaction: true }, onProgress);
         if (!reduced) throw new WorkerIncompleteError(`WORKER_INCOMPLETE: CONTEXT_CAPACITY: ${error.message}. Não há redução adicional segura; preserve checkpoints e segmente a continuação, sem repetir a exploração.`);
-        if (!responseContract?.format&&!availableTools.some(tool => tool.function.name === "context_recall")) availableTools.push(TOOL_DEFINITIONS.find(tool => tool.function.name === "context_recall"));
+        if (!validatedEdit && !responseContract?.format&&!availableTools.some(tool => tool.function.name === "context_recall")) availableTools.push(TOOL_DEFINITIONS.find(tool => tool.function.name === "context_recall"));
         await onProgress({ phase: "context_recovery", reason: "recusa de contexto; histórico reduzido antes da nova chamada", attempt: recovery + 1 });
       }
     }
