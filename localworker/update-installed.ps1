@@ -1,5 +1,7 @@
 param([string]$Target, [string]$NodePath, [string]$CodexCommand, [string]$CodexConfig, [string]$MaintenanceRepo, [string]$MaintenanceId, [string]$WorkerModel, [ValidateRange(4096,262144)][int]$ContextTokens, [switch]$EnableHybridMaintenance, [string]$GovernanceSource)
 $ErrorActionPreference = 'Stop'
+Import-Module ([IO.Path]::Combine($PSHOME,'Modules/Microsoft.PowerShell.Utility/Microsoft.PowerShell.Utility.psd1')) -ErrorAction Stop
+$null = Get-Command Microsoft.PowerShell.Utility\Get-FileHash -ErrorAction Stop
 if ($MaintenanceId -and $MaintenanceId -notmatch '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$') { throw 'Identidade de manutenção inválida.' }
 $source = $PSScriptRoot
 $target = if ($Target) { $Target } else { Join-Path $env:USERPROFILE '.codex-local-worker' }

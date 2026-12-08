@@ -463,7 +463,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/mcp-call.mjs` | `2f1e2823a4b05a741997f3b345b0da40303e06ed71747635e14c6edc881fe01e` |
 | `src/localworker/notify.ps1` | `013280cd736de251f2e687f61fb3a83bbb6c9ee83a08eeec67cc22b9adef66cc` |
 | `src/localworker/install.ps1` | `7e294da136fe65623c69eacccd67b359a5962cc722e477b1e86a545905293540` |
-| `src/localworker/update-installed.ps1` | `22feb891f3bdb3cd83b30ecf32e2f22cb0f537524e275cb6d7c16e8eeeffe90f` |
+| `src/localworker/update-installed.ps1` | `002471c9f78c784e3d7c91ed5138dbd238d6d5abdfcd7a2f56d3ce7a1c0e0761` |
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |
 | `src/install.ps1` | `a0412f2982f28b111037a02c47e2bdb72ff675c24d73df51059cf3f45c540fbd` |
