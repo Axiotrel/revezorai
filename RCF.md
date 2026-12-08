@@ -10,6 +10,14 @@ O projeto **RevezorAÍ** (`revezorai`) tem por finalidade instalar e manter a in
 
 O monitor, as notificações e a apresentação do servidor MCP DEVEM usar a marca. Novas referências técnicas ao produto DEVEM usar `revezorai`. Para compatibilidade, os clientes continuam usando o registro MCP `localworker`, o nome de servidor e de pacote `local-codex-worker`, as ferramentas `local_*`, os caminhos e as configurações existentes. Os nomes dos componentes Supervisor e localWorker continuam válidos em seus respectivos escopos.
 
+### Manifesto do produto
+
+O `package.json` da raiz DEVE identificar a integração e descrever sua finalidade, licença vigente, distribuição instalável em `src/`, documentação de uso e endereços públicos de código, suporte e apresentação. Toda alteração desses dados, dos requisitos de execução ou das entradas de instalação DEVE atualizar o manifesto no mesmo conjunto de mudanças. O instalador oficial é `src/install.ps1`. A versão e o identificador do componente MCP têm ciclo próprio.
+
+Cada release do produto, inclusive pré-release, DEVE conter na revisão marcada o `package.json` com a versão exata da tag, admitido o prefixo `v`. Até o primeiro release, a versão de desenvolvimento é `0.0.0`. Antes de publicar, DEVE-se validar a versão pelo hook de release e confrontar os arquivos efetivamente empacotados com a distribuição. Após a publicação, `npm run check:package:upstream` DEVE confirmar a versão publicada e os endereços canônicos.
+
+Transferência, renomeação ou redirecionamento no GitHub exige reconciliação do manifesto mesmo que a URL configurada no Git local permaneça idêntica. O push automático DEVE verificar as URLs de leitura e de escrita contra a identidade persistente do repositório no GitHub e suspender a publicação se a identidade ou a resolução divergir. A propriedade `agentsUpstream` DEVE continuar apontando para a autoridade normativa da dependência.
+
 ### Diretriz para o futuro logotipo
 
 O desenho tipográfico DEVE manter legível **RevezorAÍ** e admitir as duas leituras do final: a sigla visual **AI** e o português *aí*, pronunciado *a-Í*. Sobre o I maiúsculo, o logotipo DEVE usar um único sinal curto, de inclinação sutil e pontas arredondadas, que possa lembrar tanto um pingo quanto um acento agudo. A ambiguidade pretendida se limita ao sinal. O desenho DEVE preservar a leitura do nome em tamanho reduzido e em uma cor. Em texto selecionável, descrição acessível e metadados de apresentação, a grafia DEVE ser **RevezorAÍ**. [Diretriz de origem](.ia.rules/state/requests/FT-MARCA-REVEZORAI/prompt.md)

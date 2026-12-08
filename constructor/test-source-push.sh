@@ -2,7 +2,7 @@
 # Exercita o hook real com um Git simulado; nenhum ref ou remoto é alterado.
 set -eu
 hook=$(dirname "$0")/../.githooks/post-commit
-source_url=https://github.com/JeanCarloEM/gpt-localworker.git
+source_url=https://github.com/Axiotrel/revezorai.git
 consumer_url=https://github.com/example/consumer.git
 git() {
   case "$*" in
@@ -16,6 +16,9 @@ git() {
   esac
 }
 target_setting=''
+node() {
+  test "$#" = 4 && test "$1" = scripts/check-package.mjs && test "$2" = --destinations && test "$3" = "$source_url" && test "$4" = "$source_url"
+}
 powershell.exe() {
   test "$*" = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/install-in-use.ps1 -WorkerHome $target_setting"
   [ "$installer_exit" = 0 ] || return "$installer_exit"
@@ -35,6 +38,7 @@ PUSH"
 installer_exit=1
 reject
 installer_exit=0
+target_setting=''
 push_url=$consumer_url
 reject
 push_url="$source_url

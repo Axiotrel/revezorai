@@ -2,22 +2,13 @@
 set -eu
 branch=$(git symbolic-ref --quiet --short HEAD) || exit 0
 remote=$(git config --get "branch.$branch.remote" || echo origin)
-canonical=https://github.com/JeanCarloEM/gpt-localworker.git
-for url in fetch push; do
-  if [ "$url" = fetch ]; then
-    endpoints=$(git remote get-url --all "$remote") || exit 1
-  else
-    endpoints=$(git remote get-url --push --all "$remote") || exit 1
-  fi
-  case "$endpoints" in
-    "$canonical"|${canonical%.git}|git@github.com:JeanCarloEM/gpt-localworker.git|ssh://git@github.com/JeanCarloEM/gpt-localworker.git) ;;
-    *) echo "Push suspenso. Configure um único destino da integração em $remote ($url)." >&2; exit 1 ;;
-  esac
-done
 # Apenas o checkout explicitamente vinculado a uma instalacao de uso.
 if target=$(git config --local --get localworker.installRoot); then
   powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/install-in-use.ps1 -WorkerHome "$target" || exit 1
 fi
+fetch_url=$(git remote get-url --all "$remote") || exit 1
+push_url=$(git remote get-url --push --all "$remote") || exit 1
+node scripts/check-package.mjs --destinations "$fetch_url" "$push_url" >/dev/null || exit 1
 git push -u "$remote" "HEAD:refs/heads/$branch" || {
   echo "Push automático falhou. Commit local preservado. Confira a referência remota antes de retomar." >&2
   exit 1

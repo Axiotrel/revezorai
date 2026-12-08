@@ -1,25 +1,36 @@
 {
-  "name": "agents-governance",
-  "version": "0.1.14-rc5",
+  "name": "revezorai",
+  "version": "0.0.0",
   "private": false,
   "files": [
-    ".ia.rules/",
-    "AGENTS.md",
-    "INIT-REPO.md",
-    "release.json"
+    "src/",
+    "howto.md",
+    "README.md"
   ],
   "license": "MPL-2.0",
-  "description": "Governanca operacional portavel para agentes IA.",
-  "main": "AGENTS.md",
+  "description": "RevezorAÍ integra o Supervisor do Codex Desktop ao LocalWorker para delegar tarefas, acompanhar a execução e retomar o trabalho com evidências.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Axiotrel/revezorai.git"
+  },
+  "homepage": "https://github.com/Axiotrel/revezorai#readme",
+  "bugs": {
+    "url": "https://github.com/Axiotrel/revezorai/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "agentsUpstream": {
     "schema": 1,
-    "upstreamRepository": "Axiotrel/revezorai",
+    "upstreamRepository": "Axiotrel/agents.md",
     "predecessorRepositories": [
       "jcempro/agents.md",
       "JeanCarloEM/agents.md"
     ]
   },
   "scripts": {
+    "check:package": "node scripts/check-package.mjs",
+    "check:package:upstream": "node scripts/check-package.mjs --upstream",
     "build": "npm run agent:build",
     "clean": "npm run agent:clean",
     "check": "npm run agent:verify",
@@ -31,7 +42,7 @@
     "dev-live": "npm run shared:dev-live --",
     "release:trigger": "npm run agent:release:trigger",
     "release:publish": "npm run agent:release:publish --",
-    "test": "npm run agent:verify && npm run test:integration",
+    "test": "npm run check:package && npm run agent:verify && npm run test:integration",
     "test:integration": "node scripts/sync-src.mjs --check && node --test supervisor/test-identity.mts constructor/test-governance.mjs constructor/test-handoff.mjs constructor/test-serial-queue.mjs constructor/test-audit-observed-usage.mts constructor/test-supervisor-usage.mts constructor/test-failure-trace.mts constructor/test-search-coverage.mts constructor/test-model-receipt.mts && node localworker/test-progress-guard.mjs && node localworker/test-context-manager.mjs && node supervisor/test-core.mts && node supervisor/test-receipts.mts",
     "shared:update:agents": "node -e \"const c=require('child_process'),f=require('fs'),p=require('path'),a=process.argv.slice(1).map(v=>['check','dry-run','force','help'].includes(v)?'--'+v:v),m='.ia.rules/core/runtime/scripts/repo-tools.js',b='scripts/.agents/autoupdate.js',l='.agents/core/runtime/scripts/autoupdate.js',s=f.existsSync(m)?[m,'agent:autoupdate',...a]:f.existsSync(b)?[b,...a]:f.existsSync(l)?[l,...a]:null;if(!s)throw new Error('ATUALIZADOR_AGENTS_AUSENTE');const r=c.spawnSync(process.execPath,[p.resolve(s[0]),...s.slice(1)],{stdio:'inherit',windowsHide:true});if(r.error)throw r.error;process.exitCode=Number.isInteger(r.status)?r.status:1\" --",
     "shared:lifecycle:release": "node .ia.rules/core/runtime/scripts/to-ia.js --command release --run node .ia.rules/scenarios/release/scripts/release-publish-resume.js",
