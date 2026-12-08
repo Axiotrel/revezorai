@@ -148,6 +148,8 @@ Todo o lote de resultados ainda não visto pelo modelo DEVE permanecer literal e
 
 Para uma edição com aceite mecânico delimitado, o Supervisor PODE selecionar `finish_after_validation`. O runtime entrega as leituras obrigatórias, limita a escrita ao único alvo e, comprovada sua alteração líquida, executa o único verificador read-only autorizado. Retorna recibo sem inferência adicional após sucesso e preserva o efeito e o diagnóstico se falhar. O commit e o aceite semântico pertencem ao Supervisor. O modo exige compatibilidade com o contrato de saída e as guardas de manutenção. A edição continua sendo inferência local e a `command_sequence` continua inteiramente determinística.
 
+Se o alvo deve ser criado e as leituras da unidade foram integralmente entregues, o runtime DEVE solicitar ao modelo somente o conteúdo do novo arquivo ou o impedimento específico. A proposta usa saída estruturada sem ferramentas. O runtime DEVE validar a proposta, preservar as instruções aplicáveis ao diretório e publicar a criação exclusivamente no caminho autorizado, preservando qualquer arquivo surgido durante a inferência. Uma proposta recusada não autoriza gravação nem teste.
+
 Após duas escritas cognitivas consecutivas encerradas por estagnação no mesmo chat e raiz, o provedor DEVE recusar novo despacho de escrita cognitiva antes de criar o job. A tentativa corretiva exige vínculo com o último job estagnado, evidência da mudança de estratégia, um único alvo declarado e validação obrigatória por comando autorizado. O mesmo mecanismo não pode repetir indefinidamente uma tentativa corretiva que também estagnou. Diagnóstico de leitura e sequência determinística autorizada continuam disponíveis. Preservar o isolamento entre chats, os recibos e a execução já iniciada.
 
 - Comando pré-aprovado pode declarar `mode=read-only` e operar em job somente leitura quando o supervisor tiver verificado seus efeitos. O runtime conserva argv exatos sem shell e não infere segurança pelo nome do programa. O padrão do comando é `write`; comandos sem garantia explícita de leitura continuam recusados em job read-only.
@@ -291,8 +293,8 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/job-control.mjs` | `c4d440319b2cc7e73bae5159c08596f71655614de593a0aaac4144039afa00b7` |
 | `src/localworker/context-manager.mjs` | `9d2aed5ff820a6433e16d84f0e089647debd3dfa8758d722f421e84fda38b44a` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `574fafbd2a36e0eb1d885ba00fca72c0ee56fdf4790d7a95ccc53fc3cf5c689c` |
-| `src/localworker/worker-core.mjs` | `d10c8fc6b0bdd80392b01b554eef86543285b3b42588af6aaf68df19ff3ced4f` |
+| `src/localworker/worker-core.mts` | `818568c274971626c312cf8f825b4a0ca322ca62b68b835c0d9d2bdfda25d22e` |
+| `src/localworker/worker-core.mjs` | `43390f521fd8009db9fdf6c9e69702d54cfb58dfed25b320580200d18644ee64` |
 | `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
 | `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
 | `src/localworker/worker-runner.mjs` | `a0c45f402c9eaf12847829fd6c26618cee645c121146df4cb2382e6c79923bed` |

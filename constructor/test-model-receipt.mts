@@ -33,6 +33,7 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   let mechanical = false;
   let partial = false;
   let editingCalls = 0;
+  let creationCase = '';
   const digest = 'e'.repeat(64);
   let samples = 0;
   const server = createServer(async (req, res) => {
@@ -52,6 +53,17 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
       editingCalls++;
       const read = payload.messages.find(m=>m.role==='tool' && m.tool_name==='read_file');
       assert.ok(read?.content.includes('a - b'));
+      if (creationCase) {
+        assert.deepEqual(payload.tools, []);
+        assert.deepEqual(payload.format.properties.action.enum, ['create','blocked']);
+        assert.match(payload.messages.at(-1).content, /novo\.cjs/);
+        if (creationCase === 'race') await fs.writeFile(path.join(repo,'novo.cjs'),'concurrent', {flag:'wx'});
+        const proposal = creationCase === 'blocked' ? {action:'blocked',text:'Falta a assinatura.'}
+          : {action:'create',text:'module.exports = 42;\n'};
+        const message = {role:'assistant',content:JSON.stringify(proposal)};
+        if (creationCase === 'rogue') Object.assign(message,{tool_calls:[{function:{name:'glob',arguments:{}}}]});
+        return res.end(JSON.stringify({model:'fixture:latest',message}));
+      }
       if (partial && !payload.messages.some(m=>m.role==='tool' && m.content.includes('MARCADOR_FINAL'))) {
         assert.ok(payload.tools.some(tool=>tool.function.name==='read_file'));
         return res.end(JSON.stringify({model:'fixture:latest',message:{role:'assistant',content:'',tool_calls:[
@@ -134,5 +146,24 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   await fs.writeFile(path.join(repo,'soma.cjs'),initial+'// contexto\n'.repeat(308)+'// MARCADOR_FINAL\n');
   assert.match(await run(command),/exit_code=0/);
   assert.equal(editingCalls,4,'um trecho novo e uma decisão de edição');
+  await fs.writeFile(path.join(repo,'soma.cjs'),initial);
+  const creationEvents = [];
+  const create = () => runWorkerFixture(runLocalAnalysis,repo,'Crie novo.cjs exportando 42.','write',async e=>creationEvents.push(e),
+    [{...command,args:['-e',"require('node:assert/strict').equal(require('./novo.cjs'),42)"]}],true,['novo.cjs'],false,0,3,contract);
+  creationCase = 'rogue';
+  await assert.rejects(create(),/proposta de criação inválida/);
+  creationCase = 'blocked';
+  await assert.rejects(create(),/NEEDS_SUPERVISOR: Falta a assinatura/);
+  await assert.rejects(fs.stat(path.join(repo,'novo.cjs')),{code:'ENOENT'});
+  creationCase = 'create';
+  creationEvents.length = 0;
+  assert.match(await create(),/Comando validar; exit_code=0/);
+  assert.deepEqual(creationEvents.filter(e=>e.phase==='tool_result').map(e=>[e.tool,e.outcome]),
+    [['read_file','ok'],['write_file','ok'],['run_authorized_command','ok']]);
+  assert.equal(creationEvents.filter(e=>e.phase==='ollama_request').length,1);
+  await fs.unlink(path.join(repo,'novo.cjs'));
+  creationCase = 'race';
+  await assert.rejects(create());
+  assert.equal(await fs.readFile(path.join(repo,'novo.cjs'),'utf8'),'concurrent');
   assert.equal(await sampleLoadedModel('https://invalid.example/', () => assert.fail()), null);
 });

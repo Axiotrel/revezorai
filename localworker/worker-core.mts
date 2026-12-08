@@ -248,16 +248,18 @@ async function safeRepoPath(repo, relativePath = ".") {
   return target;
 }
 
-async function writeTextFile(repo, relativePath, content) {
+async function writeTextFile(repo, relativePath, content, createOnly = false) {
   const target = await safeRepoPath(repo, relativePath);
   if (typeof content !== "string") throw new Error("Conteúdo textual obrigatório");
   const existing = await fs.readFile(target, "utf8").catch(error => error?.code === "ENOENT" ? null : Promise.reject(error));
   if (existing === content) throw new ToolRejected(`Arquivo já contém o texto solicitado: ${relativePath}`);
+  if (createOnly && existing !== null) throw new SupervisorCheckpointError("NEEDS_SUPERVISOR: o alvo de criação já existe; reconcilie a alteração concorrente.");
   await fs.mkdir(path.dirname(target), { recursive: true });
   const temp = `${target}.${process.pid}.tmp`;
   try {
     await fs.writeFile(temp, content, { flag: "wx" });
-    await fs.rename(temp, target);
+    if (createOnly) await fs.link(temp, target);
+    else await fs.rename(temp, target);
   } finally {
     await fs.rm(temp, { force: true });
   }
@@ -1263,7 +1265,7 @@ async function executeTool(repo, call, deliveredInstructions, mode, authorizedCo
       return fileInfo(repo, args.path);
 
     case "write_file":
-      return writeTextFile(repo, args.path, args.content);
+      return writeTextFile(repo, args.path, args.content, commitContext.createOnly);
 
     case "edit_file":
       return editTextFile(repo, args.path, args.before, args.after);
@@ -1703,7 +1705,7 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
   };
   const ownedPath = value => path.relative(repo, path.resolve(repo, value)).replaceAll(path.sep, "/").toLowerCase();
   const editReads = validatedEdit ? new Map([...requiredReads,...requiredChangePaths].map(p => [ownedPath(p),null])) : null;
-  const commitContext = { preserveCommandOutputD8O:Boolean(commandSequence.length), failedValidations, initiallyDirty: mode === "write" ? await initiallyDirtyPaths(repo) : new Set(),
+  const commitContext = { createOnly:false, preserveCommandOutputD8O:Boolean(commandSequence.length), failedValidations, initiallyDirty: mode === "write" ? await initiallyDirtyPaths(repo) : new Set(),
     editReads, touched: new Set(), required: new Set(requiredChangePaths.map(ownedPath)), commits: 0 };
   const progressGuard = new ProgressGuardP6R();
   let focusNextEdit = false;
@@ -1711,6 +1713,14 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
   let evidenceBytes = 0;
   const requiredHashes = new Map();
   for (const requiredPath of requiredChangePaths) requiredHashes.set(requiredPath, await fileFingerprint(repo, requiredPath));
+  const creationTarget = validatedEdit && requiredHashes.get(requiredChangePaths[0]) === null ? requiredChangePaths[0] : null;
+  if (creationTarget) {
+    commitContext.createOnly = true;
+    editReads.delete(ownedPath(creationTarget));
+    const directory = path.dirname(await safeRepoPath(repo, creationTarget));
+    const instructions = await attachInstructions(repo, directory, deliveredInstructions, "");
+    if (instructions) messages.push({role:"user",content:instructions});
+  }
   const startingGitFingerprint = expectChanges ? await gitChangeFingerprint(repo) : null;
   const actionStateFingerprint = async () => {
     const git = await gitChangeFingerprint(repo);
@@ -1766,6 +1776,7 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
     if (validatedEdit) {
       availableTools = availableTools.filter(tool => ["write_file","edit_file"].includes(tool.function.name) ||
         tool.function.name === "read_file" && [...editReads.values()].some(read => !read?.complete));
+      if (creationTarget) availableTools = availableTools.filter(tool => tool.function.name !== "edit_file");
       const pendingReads = requiredReads.filter(relative => !completedReads.has(ownedPath(relative)));
       if (pendingReads.length) scriptedCalls = pendingReads.map(relative=>({function:{name:"read_file",arguments:{path:relative}}}));
       else if (successfulMutations && !(await unchangedRequiredPaths()).length) {
@@ -1798,9 +1809,14 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
         ? { role: "assistant", content: "", tool_calls: [{function:{name:"run_authorized_command",arguments:{id:nextCommand}}}] }
         : { role: "assistant", content: `RESULTADO DETERMINÍSTICO\n${commandReceipts.join("\n\n")}` } };
     }
+    const proposeCreation = creationTarget && !response && [...editReads.values()].every(read => read?.complete);
+    const creationFormat = {type:"object",additionalProperties:false,required:["action","text"],properties:{
+      action:{type:"string",enum:["create","blocked"]},text:{type:"string",minLength:1}
+    }};
     for (let recovery = 0; !response; recovery++) {
       try {
-        response = await ollamaChat(messages, availableTools, remaining, onProgress, gpuPolicy, contextManager.contextTokens,responseContract?.format??null);
+        const input = proposeCreation ? [...messages,{role:"user",content:`O alvo ${JSON.stringify(creationTarget)} é novo. As leituras desta unidade estão entregues. Produza JSON com action=create e text contendo o arquivo completo, ou action=blocked e text com o impedimento exato. A gravação e o teste cabem ao runtime.`}] : messages;
+        response = await ollamaChat(input, proposeCreation ? [] : availableTools, remaining, onProgress, gpuPolicy, contextManager.contextTokens,proposeCreation ? creationFormat : responseContract?.format??null);
         break;
       } catch (error) {
         if (!(error instanceof ContextOverflowC7M)) throw error;
@@ -1814,7 +1830,17 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
     if (!commandSequence.length && !scriptedCalls) await contextManager.observed(response?.prompt_eval_count,
       { ram: os.freemem(), gpu: await gpuMemoryBudgetR8N() }, onProgress);
 
-    const message = response?.message;
+    let message = response?.message;
+    if (proposeCreation) {
+      let proposal;
+      try { proposal = JSON.parse(message?.content); } catch {}
+      if (message?.tool_calls?.length || !proposal || Object.keys(proposal).length !== 2 ||
+          !["create","blocked"].includes(proposal.action) || typeof proposal.text !== "string" || !proposal.text.trim()) {
+        throw new WorkerIncompleteError("WORKER_INCOMPLETE: proposta de criação inválida; nenhum efeito autorizado.");
+      }
+      if (proposal.action === "blocked") throw new SupervisorCheckpointError(`NEEDS_SUPERVISOR: ${proposal.text}`);
+      message = {role:"assistant",content:"",tool_calls:[{function:{name:"write_file",arguments:{path:creationTarget,content:proposal.text}}}]};
+    }
 
     if (!message) {
       throw new Error(
