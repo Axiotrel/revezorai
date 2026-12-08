@@ -15,3 +15,9 @@
 > Aplique normativamente e implemente.
 
 Base aprovada da integração: `0a7714c`. O exemplo humano evidencia a omissão do monitor e de pendências específicas na mensagem final. O RCF governa o recibo do provedor e a validação do turno; a norma distribuída do Supervisor foi encaminhada ao [mantenedor](https://github.com/jcempro/agents.md/issues/16). A instalação deve preservar a confiança do SessionStart e submeter o novo hook ao controle nativo do cliente.
+
+## Verificação
+
+O teste `constructor/test-handoff.mjs` usa os endpoints MCP de criação e estado, um processo de Worker inerte, persistência por job e o servidor HTTP do monitor em porta de teste. Confere o primeiro despacho, a retomada com saldo anterior, a recuperação sem criar outro job, a resposta ocupada, o isolamento do turno e os dois links. Verifica a recusa da mensagem incompleta, de link divergente, de página inacessível e de despacho sem recibo. O Supervisor responde pela correção dos fatos informados e pela cobertura da fila.
+
+Na instalação em uso, `hooks/list` informou `SessionStart` habilitado e confiável e `Stop` habilitado com `trustStatus=untrusted`. A validação de uma mensagem pelo evento real depende da revisão pessoal do novo hook e do próximo repasse. A norma oficial comum segue em jcempro/agents.md#16.

@@ -12,6 +12,12 @@ O modo `GlobalRulesOnly` DEVE disponibilizar a dependência normativa e migrar o
 
 O localWorker executa tarefas delegáveis em inferência Ollama local, com jobs persistentes, resultado verificável e retomada do mesmo chat no Codex Desktop. A seleção de modelo e esforço do supervisor permanece independente. `AGENTS.md` e `agents.local.md` governam a atuação; este RCF define o produto e seus contratos.
 
+## Repasse com suspensão do Supervisor
+
+Todo despacho seguido de suspensão para retomada posterior exige que a **própria mensagem final** contenha o ID do novo job, o link funcional do monitor local e dois blocos distintos. **Retomada anterior** identifica ação, resultado efetivamente verificado, estado e pendências remanescentes; o primeiro despacho declara expressamente a ausência de retomada. **Novo repasse** identifica o objetivo global, o objetivo imediato, a ação delegada, o estado do despacho e todas as pendências da unidade e do objetivo global até o aceite definitivo. O Supervisor responde pela fidelidade ao pedido, à evidência e à fila completa. Cada item deve ser explícito e sucinto.
+
+O provedor DEVE vincular o contexto ao pedido persistido e derivar o link do monitor efetivo para o job. Somente um recibo de criação `RUNNING` permite preparar a mensagem. A confirmação de despacho não comprova resultado, revisão ou conclusão. O cliente DEVE validar a mensagem final no turno e na raiz correspondentes, inclusive após recuperar o monitor. Falta de contexto, link indisponível ou omissão impede o aceite. A recuperação usa o mesmo job e preserva N7C, U6C e Q8S. [Solicitação e critérios](.ia.rules/state/requests/FT-REPASSE/prompt.md)
+
 ## Autoridade e dependência normativa
 
 O projeto [jcempro/agents.md](https://github.com/jcempro/agents.md) detém autoridade exclusiva sobre as normas comuns, a especialização por papel, o seletor e as operações portáveis que absorveu. A integração DEVE consumir a distribuição oficial. Seus executores MCP, transporte, verificação de posse, autorização de efeitos, persistência, instalação e testes permanecem sob responsabilidade deste projeto. As extensões locais permanecem restritas ao respectivo alvo.
@@ -244,8 +250,10 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `27a6750c9ce0bb5d65ff7034a7010c29a07df210b9c769532a18c52ecc39c953` |
 | `src/localworker/package-lock.json` | `55e70aca5313cf73e19f790bc0b030357b31d9d9453e7613d0fc4c9c6a2f868d` |
-| `src/localworker/server.mts` | `17bf561726266af197297343eed29f1f350d4d2c3ed69ad2eb797b8d3d8ab623` |
-| `src/localworker/server.mjs` | `17bf561726266af197297343eed29f1f350d4d2c3ed69ad2eb797b8d3d8ab623` |
+| `src/localworker/server.mts` | `4e8f575a1b42b3428b4caa21c60e57539f02847cd89898186eb58b4672f4c544` |
+| `src/localworker/server.mjs` | `9ab1be40d325878dd09e304e291683fd1a506a694c094b741e968d7d6a3db370` |
+| `src/localworker/handoff.mts` | `6b2399a95be44c862304456ac06ca5ee17710b92ac2e64723d533c16fc138c1e` |
+| `src/localworker/handoff.mjs` | `b5c1b8bad640d39938b281b7d20c25821829ff1a5ae7d3afdabd780277d39316` |
 | `src/localworker/response-contract.mts` | `27bc1ffbf52e32b5758e30922aa400f6e15480db8f50adfc937f770ad226c19e` |
 | `src/localworker/response-contract.mjs` | `17457d13030387d9413523fe40179197e08c6cd9e1133da4ccd4e3604791e1ab` |
 | `src/localworker/supervisor-review.mts` | `3293b645f10bc9270fe5b01ff69b315a72a20a8fce7024c462b3b230209b1d89` |
@@ -256,7 +264,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/continuity.mjs` | `739301ccb005e09927875cfdd4ca0199099978895ecdbf6abfbf9d39968e682c` |
 | `src/localworker/continuity.ps1` | `85f51151ba955a5abcc84ebb8a729fbe32d85a7c562705c4e7fa27826f0bc47c` |
 | `src/localworker/thread-check.mjs` | `83683a14a1f451f20d2761eac851522241e870366b1b25be2582ccfeacddbb79` |
-| `src/localworker/job-store.mjs` | `e61fc8c102cc8fa5850fdc112043f0ef220d87a96d772489ac85bca270a26c15` |
+| `src/localworker/job-store.mjs` | `e5bdd9129ac074530fe33d1fc6bbeb11f1f51d5953633b9b80519e0f5b00028a` |
 | `src/localworker/job-control.mjs` | `627b26ae4028e3e3435b89653d48a8f954f07eae1a9e5b6bc23d4ddcc1eeeca1` |
 | `src/localworker/context-manager.mjs` | `addcc0cf78334908092424403b930782430a2e411fafd79ae64ff3cd43433f6d` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
@@ -273,11 +281,11 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/mcp-config.mjs` | `7fa6b853c9eb57b5fc3aa2c7ffeeb95818653874d6498955c98e0711906d1cdb` |
 | `src/localworker/mcp-call.mjs` | `2f1e2823a4b05a741997f3b345b0da40303e06ed71747635e14c6edc881fe01e` |
 | `src/localworker/notify.ps1` | `013280cd736de251f2e687f61fb3a83bbb6c9ee83a08eeec67cc22b9adef66cc` |
-| `src/localworker/install.ps1` | `97fb3c1d0910802e5b3d33158a4d2dfeba23cb8238ecbbdc29c02711b78ffc6a` |
-| `src/localworker/update-installed.ps1` | `c442c3f420636dd23f3163b4007f5bd1a161a2880833a7e9d376c9b98671644b` |
+| `src/localworker/install.ps1` | `88d9341a5d7c0e1424a3029f80a0d2ab73b97597d6fc8c6635d2a8d71a219705` |
+| `src/localworker/update-installed.ps1` | `b0bda5d05cf3890498c5696c6cbaa27bb0cca7e2a9bfcd26cfa54a592e29e814` |
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |
-| `src/install.ps1` | `179969c1ab4cf865d358d35dabd4da655d90ef9e24e46b9dfadde726eaad64c6` |
+| `src/install.ps1` | `d4fa54d5d09eccfe9883cf84e30b5f7553d41d76897917ede46c842e4694db4b` |
 | `src/agents.supervisor.md` | `6701d16640be608a8146fb4ae053a3f3ec40b515fe979c4e9979bf63d6921684` |
 <!-- LOCALWORKER_GENERATED_END -->
 

@@ -156,6 +156,12 @@ export async function createJob(request) {
     }
     const job_id = randomUUID();
     const dir = jobDir(job_id);
+    // Um ponteiro por chat; o pedido do job mantém a evidência sob sua retenção normal.
+    // Grave antes de criar o job: falha do índice nunca deixa um runner sem recibo.
+    if (JOB_ID_J4R.test(request.thread_id)) {
+      await atomicJson(path.join(ROOT, "handoffs", request.thread_id + ".json"),
+        { job_id, turn_id: request.continuity?.originTurnId ?? null });
+    }
     await fs.mkdir(dir);
     await atomicJson(path.join(dir, "request.json"), request);
     await setState(job_id, { job_id, status: "QUEUED", created_at: new Date().toISOString(), pid: null, heartbeat_at: null });

@@ -16,6 +16,7 @@ param(
   [switch]$WaitForIdle,
   [switch]$SkipWatchdog,
   [switch]$SkipGlobalRules,
+  [switch]$InstallHandoffHook,
   [switch]$GlobalRulesOnly,
   [switch]$EnableHybridMaintenance
 )
@@ -120,6 +121,7 @@ function Install-GlobalRulesA3C {
   return [pscustomobject]@{status='GLOBAL_RULES_INSTALLED';path=$GLOBAL_RULES_A3C;loader=(Join-Path $loaderDir 'governance.mjs');governance_dir=$governanceDir}
 }
 if ($GlobalRulesOnly) {
+  if ($InstallHandoffHook) { throw 'InstallHandoffHook exige a instalacao do Worker.' }
   if ($EnableHybridMaintenance) { throw 'EnableHybridMaintenance exige instalação completa, não GlobalRulesOnly.' }
   if ($SkipGlobalRules) { throw 'GlobalRulesOnly e SkipGlobalRules sao mutuamente exclusivos.' }
   Install-GlobalRulesA3C | ConvertTo-Json
@@ -311,6 +313,14 @@ if (Test-Path -LiteralPath $WORKER_HOME_A3C) {
   & (Join-Path $WORKER_SOURCE_A3C 'install.ps1') -Target $WORKER_HOME_A3C -CodexConfig $CODEX_CONFIG_A3C -NodePath $NODE_EXE_A3C -NpmCommand $NPM_EXE_A3C -CodexCommand $CODEX_EXE_A3C -WorkerModel $WorkerModel -ContextTokens $ModelContextTokens -MaintenanceRepo $MAINTENANCE_REPO_A3C -MaintenanceId $MAINTENANCE_ID_A3C -EnableHybridMaintenance:$EnableHybridMaintenance
 }
 if ($LASTEXITCODE -ne 0) { throw 'Instalação ou atualização do Worker falhou.' }
+
+if ($InstallHandoffHook) {
+  # O cliente registra a confiança. A instalação apenas acrescenta a definição.
+  $hookNode = (New-Object -ComObject Scripting.FileSystemObject).GetFile($NODE_EXE_A3C).ShortPath
+  if ($hookNode -notmatch '^[A-Za-z]:[\\/a-zA-Z0-9_~.\-]+$') { throw 'Não foi possível obter caminho absoluto seguro de Node para o hook.' }
+  & $NODE_EXE_A3C (Join-Path $WORKER_HOME_A3C 'handoff.mjs') --register (Join-Path $CODEX_HOME_A3C 'hooks.json') $hookNode
+  if ($LASTEXITCODE -ne 0) { throw 'Registro do hook Stop falhou. Confira o diagnóstico antes de suspender o Supervisor.' }
+}
 
 if (-not $SkipGlobalRules) {
   $null = Install-GlobalRulesA3C

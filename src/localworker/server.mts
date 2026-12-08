@@ -9,11 +9,12 @@ import { promisify } from "node:util";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
-import { createJob, getState, jobDir, readJson, setState } from "./job-store.mjs";
+import { createJob, getState, jobDir, readJson, setState, atomicJson } from "./job-store.mjs";
+import { handoffNotice, handoffSchema, optionalJson } from "./handoff.mjs";
 import { assertTargetThread } from "./thread-check.mjs";
 import { ensureMonitor, monitorUrl, monitorIndexUrl, monitorSnapshot, inventorySnapshot } from "./monitor.mjs";
 import { reconcileJob } from "./watchdog.mjs";
-import { cancelJob, deleteJob } from "./job-control.mjs";
+import { cancelJob, deleteJob, withJobControl } from "./job-control.mjs";
 import { authorizeMaintenanceS4W, MaintenancePolicyError } from "./delegation-policy.mjs";
 import { captureContinuityU6C } from "./continuity.mjs";
 import { issueReviewReceiptQ8S, recordReviewQ8S } from './supervisor-review.mjs';
@@ -40,6 +41,7 @@ server.registerTool("local_analyze", {
   inputSchema: z.object({
     repoPath: z.string().min(1).describe("Workspace absoluto"),
     task: z.string().min(1),
+    handoff: handoffSchema.optional().describe("Obrigatório para suspender o Supervisor. previous=null apenas no primeiro despacho. Informe ação/resultado/estado/saldo anteriores, objetivo global/imediato, ação delegada e todas as pendências da unidade e globais. Use handoff.final_message na mensagem final."),
     mode: z.enum(["read-only", "write"]).default("read-only"),
     expect_changes: z.boolean().optional().describe("Em implementação/edição obrigatória, exige mutação bem-sucedida e mudança líquida antes de COMPLETED; padrão true em mode=write"),
     required_change_paths: z.array(z.string().min(1)).max(32).default([]).describe("Arquivos relativos que devem apresentar alteração líquida neste job; use quando a unidade tem alvos conhecidos"),
@@ -69,7 +71,7 @@ server.registerTool("local_analyze", {
       timeout_ms: z.number().int().min(1000).max(300000).optional(),
     })).max(32).default([]).describe("Comandos exatos pré-aprovados; em read-only somente comandos explicitamente de leitura, sem shell livre"),
   }),
-}, async ({ repoPath, task, mode, expect_changes, required_change_paths, thread_id, authorized_commands, required_read_paths, required_command_ids, command_sequence, commit_policy, provided_evidence, response_contract, maintenance_supervision }) => {
+}, async ({ repoPath, task, mode, expect_changes, required_change_paths, thread_id, authorized_commands, required_read_paths, required_command_ids, command_sequence, commit_policy, provided_evidence, response_contract, maintenance_supervision, handoff }) => {
   try {
     if (expect_changes && mode !== "write") throw new RequestRejected("expect_changes exige mode=write");
     if (provided_evidence && mode !== "read-only") throw new RequestRejected("provided_evidence exige read-only; não comprova execução ou alteração");
@@ -103,38 +105,66 @@ server.registerTool("local_analyze", {
     const codexHome = process.env.LOCAL_CODEX_HOME ?? process.env.CODEX_HOME ?? path.join(os.homedir(),".codex");
     const continuity = codexHome ? await captureContinuityU6C(intent,codexHome) :
       {schema:1,bootId:null,desktopInstance:null,reason:"CODEX_HOME_UNVERIFIABLE"};
-    const created = await createJob({ ...intent, git_root: await gitRoot(repo), continuity });
+    if (handoff && !continuity.originTurnId) throw new RequestRejected("Repasse com suspensão exige vínculo com o turno atual.");
+    const created = await createJob({ ...intent, handoff, git_root: await gitRoot(repo), continuity });
     if (created.busy) return reply({ status: "WORKER_BUSY", job_id: created.job_id, monitor_url: monitorUrl(monitor, created.job_id), monitor_index_url: monitorIndexUrl(monitor) });
     const runnerDiagnostic = await fs.open(path.join(jobDir(created.job_id), "runner-stderr.log"), "a");
     const child = spawn(process.execPath, [path.join(root, "worker-runner.mjs"), created.job_id], {
       detached: true, stdio: ["ignore", "ignore", runnerDiagnostic.fd], windowsHide: true, cwd: root,
       env: { ...process.env, LOCAL_WORKER_ROOT: root },
     });
-    child.on("spawn", () => { void runnerDiagnostic.close(); });
-    child.on("error", async error => {
-      await runnerDiagnostic.close().catch(() => {});
-      try {
-        const state = await getState(created.job_id);
-        await fs.writeFile(path.join(jobDir(created.job_id), "error.txt"), `WORKER_INFRA_ERROR: spawn: ${error}\n`);
-        await setState(created.job_id, { ...state, status: "FAILED", error_kind: "WORKER_INFRA_ERROR", error: String(error) });
-      } catch {}
-    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        child.once("error", reject);
+        child.once("spawn", resolve);
+      });
+    } catch (error) {
+      const state = await getState(created.job_id);
+      await fs.writeFile(path.join(jobDir(created.job_id), "error.txt"), `WORKER_INFRA_ERROR: spawn: ${error}\n`);
+      await setState(created.job_id, { ...state, status: "FAILED", error_kind: "WORKER_INFRA_ERROR", error: String(error) });
+      return reply({ job_id: created.job_id, status: "FAILED", error_kind: "WORKER_INFRA_ERROR", handoff: {status:"NOT_DISPATCHED"} });
+    } finally { await runnerDiagnostic.close(); }
     child.unref();
-    return reply({ job_id: created.job_id, status: "RUNNING", ...(response_contract?{response_contract_version:1}:{}), monitor_url: monitorUrl(monitor, created.job_id), monitor_index_url: monitorIndexUrl(monitor) });
+    // O índice do chat é reservado antes da criação; só esta evidência confirma o despacho.
+    try { await atomicJson(path.join(jobDir(created.job_id),"dispatch.json"), {job_id:created.job_id,status:"RUNNING"}); }
+    catch { return reply({job_id:created.job_id,status:"RUNNING",monitor_url:monitorUrl(monitor,created.job_id),monitor_index_url:monitorIndexUrl(monitor),
+      handoff:{status:"UNAVAILABLE",instruction:"Processo iniciado. Falha ao persistir o recibo de despacho. Preserve o job e não suspenda com repasse."}}); }
+    return reply({ job_id: created.job_id, status: "RUNNING", ...(response_contract?{response_contract_version:1}:{}), monitor_url: monitorUrl(monitor, created.job_id), monitor_index_url: monitorIndexUrl(monitor),
+      handoff: handoffNotice(handoff, created.job_id, monitor) });
   } catch (error) { return errorReply(error); }
 });
 
 server.registerTool("local_status", {
-  description: "Lê estado persistido de um job sem acionar modelo.",
-  inputSchema: z.object({ job_id: z.string() }),
-}, async ({ job_id }) => {
+  description: "Lê estado persistido sem inferência. Para completar um aviso de suspensão ausente, o Supervisor originário pode anexar handoff e thread_id no mesmo turno, sem reiniciar o job.",
+  inputSchema: z.object({ job_id: z.string(), thread_id: z.string().uuid().optional(), handoff: handoffSchema.optional() }),
+}, async ({ job_id, thread_id, handoff }) => {
   try {
     await reconcileJob(job_id);
     const snapshot = await monitorSnapshot(job_id);
+    const dir = jobDir(job_id);
+    const request = await optionalJson(path.join(dir, "request.json"));
+    const checkpoint = path.join(dir, "handoff.json");
+    let context = request?.handoff ?? await optionalJson(checkpoint);
+    if (handoff) {
+      if (process.env.LOCAL_WORKER_JOB_ID || !thread_id || thread_id !== request?.thread_id) throw new RequestRejected("Repasse exige o Supervisor do pedido original.");
+      assertTargetThread(thread_id, request.repoPath);
+      const home = process.env.LOCAL_CODEX_HOME ?? process.env.CODEX_HOME ?? path.join(os.homedir(), ".codex");
+      const lease = await captureContinuityU6C(request, home);
+      if (!lease.originTurnId || lease.originTurnId !== request.continuity?.originTurnId) throw new RequestRejected("Turno do repasse divergente.");
+      await withJobControl(job_id, async () => {
+        context = request.handoff ?? await optionalJson(checkpoint);
+        if (context && JSON.stringify(context) !== JSON.stringify(handoff)) throw new RequestRejected("Contexto já registrado para este despacho.");
+        if (!context) await atomicJson(checkpoint, handoff);
+        context = handoff;
+      });
+    }
     let monitorFieldsS6D;
     try {
       const monitor = await ensureMonitor();
-      monitorFieldsS6D = {monitor_status:'AVAILABLE',monitor_url:monitorUrl(monitor,job_id),monitor_index_url:monitorIndexUrl(monitor)};
+      monitorFieldsS6D = {monitor_status:'AVAILABLE',monitor_url:monitorUrl(monitor,job_id),monitor_index_url:monitorIndexUrl(monitor),
+        ...(context && snapshot.state.status !== 'CANCELLED' &&
+          (await optionalJson(path.join(dir,'dispatch.json')))?.job_id === job_id
+          ? {handoff:handoffNotice(context, job_id, monitor, snapshot.state.status)} : {})};
     } catch (error) {
       // A UI é recuperável; sua indisponibilidade não invalida o snapshot do job.
       // Não retornar erro bruto: pode conter paths ou capabilities locais.
