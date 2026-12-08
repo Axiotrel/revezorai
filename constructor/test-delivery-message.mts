@@ -43,9 +43,8 @@ for(const status of ['COMPLETED','FAILED']){
   assert.ok(message.includes(status==='COMPLETED'?'concluiu.':'terminou com FAILED.'));
   assert.ok(message.includes(AFTER_T3P));
   assert.ok(!message.includes(BEFORE_T3P));
-  for(const text of ['contrato, permissões, ambiente e efeitos','defeito do consumidor','defeito da integração','limitação ambiental','falso alarme','na raiz corrente','Issues equivalentes e decisões recusadas'])assert.ok(message.includes(text),text);
   for(const text of ['Consulte local_result uma única vez','local_review','ESTADO GIT DETERMINÍSTICO','WORKER_INFRA_ERROR','SW-HYBRID','Não reinicie este job'])assert.ok(message.includes(text),text);
-  for(const text of ['expect_changes=true','ferramentas determinísticas gratuitas diretamente','trabalho cognitivo autorizado','Em consumidor, registre o impedimento localmente','exigem atuação direta no repositório-fonte','inclusive para Issues do próprio agente','C≤7'])assert.ok(message.includes(text),text);
+  for(const text of ['expect_changes=true','módulo oficial do Supervisor','na raiz competente','correção material verificável','resultados parciais'])assert.ok(message.includes(text),text);
 }
 console.log(JSON.stringify({status:'T3P_CALLBACK_MESSAGE_OK',baseline_ref:baselineRef,
   only_declared_message_text_changed:true,source_artifact_equivalent:true,statuses:['COMPLETED','FAILED'],dispatches:0}));

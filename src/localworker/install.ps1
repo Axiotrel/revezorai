@@ -8,7 +8,7 @@ param(
   [string]$MaintenanceId,
   [string]$WorkerModel = 'qwen3-coder-next-32k',
   [ValidateRange(4096,262144)][int]$ContextTokens = 32768,
-  [switch]$EnableHybridMaintenance
+  [switch]$EnableHybridMaintenance, [string]$GovernanceSource
 )
 $ErrorActionPreference = 'Stop'
 if ($MaintenanceId -and $MaintenanceId -notmatch '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$') { throw 'Identidade de manutenção inválida.' }
@@ -44,7 +44,7 @@ if ($LASTEXITCODE -ne 0 -or -not (($queueHelp -join "`n") -match '--thread\s+<')
 foreach ($name in $files) {
   if (-not (Test-Path -LiteralPath (Join-Path $source $name) -PathType Leaf)) { throw "Fonte ausente: $name" }
 }
-$governanceDir = & (Join-Path $source 'install-governance.ps1') -CodexHome (Split-Path -Parent ([IO.Path]::GetFullPath($CodexConfig)))
+$governanceDir = & (Join-Path $source 'install-governance.ps1') -CodexHome (Split-Path -Parent ([IO.Path]::GetFullPath($CodexConfig))) -ResourceSource $GovernanceSource
 $Target = [IO.Path]::GetFullPath($Target)
 $CodexConfig = [IO.Path]::GetFullPath($CodexConfig)
 if (Test-Path -LiteralPath $Target) { throw "Destino já existe; preserve ou use update-installed.ps1: $Target" }

@@ -18,7 +18,7 @@ param(
   [switch]$SkipGlobalRules,
   [switch]$InstallHandoffHook,
   [switch]$GlobalRulesOnly,
-  [switch]$EnableHybridMaintenance
+  [switch]$EnableHybridMaintenance, [string]$GovernanceSource
 )
 $ErrorActionPreference = 'Stop'
 $MODEL_EXPLICIT_A3C = $PSBoundParameters.ContainsKey('WorkerModel') -or -not [string]::IsNullOrWhiteSpace($env:LOCAL_MODEL)
@@ -74,7 +74,7 @@ function Get-LoaderDigestA3C([string]$File) {
 function Install-GlobalRulesA3C {
   New-Item -ItemType Directory -Path $CODEX_HOME_A3C -Force | Out-Null
   $rules = [IO.File]::ReadAllText((Join-Path $SOURCE_ROOT_A3C 'agents.supervisor.md')).TrimEnd()
-  $governanceDir = & (Join-Path $WORKER_SOURCE_A3C 'install-governance.ps1') -CodexHome $CODEX_HOME_A3C
+  $governanceDir = & (Join-Path $WORKER_SOURCE_A3C 'install-governance.ps1') -CodexHome $CODEX_HOME_A3C -ResourceSource $GovernanceSource
   $loaderSource = Join-Path $WORKER_SOURCE_A3C 'governance.mjs'
   $loaderHash = Get-LoaderDigestA3C $loaderSource
   $loaderDir = Join-Path $governanceDir ("client-" + $loaderHash)
@@ -128,17 +128,44 @@ if ($GlobalRulesOnly) {
   return
 }
 if ($WaitForIdle) { Wait-WorkerIdleA3C $WORKER_HOME_A3C }
-$MAINTENANCE_REPO_A3C = $SOURCE_ROOT_A3C
-$MAINTENANCE_MARKER_A3C = Join-Path (Split-Path -Parent $SOURCE_ROOT_A3C) '.localworker-maintenance-id'
-if (-not (Test-Path -LiteralPath $MAINTENANCE_MARKER_A3C -PathType Leaf)) {
-  $markerStream = [IO.File]::Open($MAINTENANCE_MARKER_A3C, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
-  try {
-    $markerBytes = [Text.UTF8Encoding]::new($false).GetBytes(([Guid]::NewGuid().ToString('D')) + "`n")
-    $markerStream.Write($markerBytes, 0, $markerBytes.Length)
-  } finally { $markerStream.Dispose() }
+$packageParent = Split-Path -Parent $SOURCE_ROOT_A3C
+$sourceCheckout = (Split-Path -Leaf $SOURCE_ROOT_A3C) -eq 'src' -and
+  (Test-Path -LiteralPath (Join-Path $packageParent 'scripts/sync-src.mjs') -PathType Leaf) -and
+  (Test-Path -LiteralPath (Join-Path $packageParent 'localworker/delegation-policy.mts') -PathType Leaf)
+if ($sourceCheckout -and -not (Test-Path -LiteralPath (Join-Path $packageParent '.localworker-maintenance-id') -PathType Leaf)) {
+  throw 'Marcador da fonte ausente. Restaure a identidade versionada antes de instalar.'
 }
-$MAINTENANCE_ID_A3C = [IO.File]::ReadAllText($MAINTENANCE_MARKER_A3C).Trim()
-if ($MAINTENANCE_ID_A3C -and $MAINTENANCE_ID_A3C -notmatch '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$') { throw 'Identidade do repositório de manutenção inválida.' }
+$registered = $null
+$installedConfig = Join-Path $WORKER_HOME_A3C 'config.json'
+if (Test-Path -LiteralPath $installedConfig -PathType Leaf) {
+  $registered = Get-Content -Raw -LiteralPath $installedConfig | ConvertFrom-Json
+}
+if ($sourceCheckout) {
+  $MAINTENANCE_REPO_A3C = $packageParent
+} elseif ($registered.maintenance_repo) {
+  $MAINTENANCE_REPO_A3C = $registered.maintenance_repo
+} else {
+  $MAINTENANCE_REPO_A3C = $SOURCE_ROOT_A3C
+}
+if (-not $sourceCheckout -and $registered.maintenance_repo -and $registered.maintenance_id) {
+  $MAINTENANCE_ID_A3C = $registered.maintenance_id
+} else {
+  if (-not $sourceCheckout -and $registered.maintenance_id -and -not $registered.maintenance_repo) {
+    throw 'Registro de manutencao incompleto. Atualize pela fonte identificada.'
+  }
+  $marker = Join-Path $MAINTENANCE_REPO_A3C '.localworker-maintenance-id'
+  if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) {
+    if ($registered.maintenance_repo) { throw 'Origem legada sem marcador. Atualize pela fonte identificada.' }
+    $stream = [IO.File]::Open($marker, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    try {
+      $bytes = [Text.UTF8Encoding]::new($false).GetBytes(([Guid]::NewGuid().ToString('D')) + "`n")
+      $stream.Write($bytes, 0, $bytes.Length)
+    } finally { $stream.Dispose() }
+  }
+  $MAINTENANCE_ID_A3C = [IO.File]::ReadAllText($marker).Trim()
+}
+if ($MAINTENANCE_ID_A3C -notmatch '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$') { throw 'Identidade do repositorio de manutencao invalida.' }
+if ($registered.maintenance_id -and $registered.maintenance_id -ne $MAINTENANCE_ID_A3C) { throw 'Identidade de manutencao diferente da instalacao. Verifique a origem antes de atualizar.' }
 $APP_INSTALLER_FAMILY_A3C = 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe'
 $WINGET_BOOTSTRAP_URL_A3C = 'https://aka.ms/getwinget'
 $APP_INSTALLER_STORE_URI_A3C = 'ms-windows-store://pdp/?ProductId=9NBLGGH4NNS1'
@@ -223,10 +250,6 @@ if (-not $SkipPrerequisites) {
 }
 
 $GIT_EXE_A3C = Find-Executable-A3C $GitExe @('git.exe')
-if ($GIT_EXE_A3C) {
-  $GIT_ROOT_A3C = & $GIT_EXE_A3C -C $SOURCE_ROOT_A3C rev-parse --show-toplevel 2>$null
-  if ($LASTEXITCODE -eq 0 -and $GIT_ROOT_A3C) { $MAINTENANCE_REPO_A3C = [string]$GIT_ROOT_A3C }
-}
 $NODE_EXE_A3C = Find-Executable-A3C $NodeExe @('node.exe')
 $NPM_EXE_A3C = Find-Executable-A3C $NpmExe @('npm.cmd')
 $OLLAMA_EXE_A3C = Find-Executable-A3C $OllamaExe @('ollama.exe')
@@ -304,13 +327,13 @@ if (-not $SkipModel) {
 $WORKER_HOME_A3C = [IO.Path]::GetFullPath($WORKER_HOME_A3C)
 $CODEX_HOME_A3C = [IO.Path]::GetFullPath($CODEX_HOME_A3C)
 if (Test-Path -LiteralPath $WORKER_HOME_A3C) {
-  $updateArgs = @{ Target = $WORKER_HOME_A3C; NodePath = $NODE_EXE_A3C; CodexCommand = $CODEX_EXE_A3C; CodexConfig = $CODEX_CONFIG_A3C; MaintenanceRepo = $MAINTENANCE_REPO_A3C; MaintenanceId = $MAINTENANCE_ID_A3C }
+  $updateArgs = @{ GovernanceSource = $GovernanceSource; Target = $WORKER_HOME_A3C; NodePath = $NODE_EXE_A3C; CodexCommand = $CODEX_EXE_A3C; CodexConfig = $CODEX_CONFIG_A3C; MaintenanceRepo = $MAINTENANCE_REPO_A3C; MaintenanceId = $MAINTENANCE_ID_A3C }
   if ($MODEL_EXPLICIT_A3C) { $updateArgs.WorkerModel = $WorkerModel }
   if ($PSBoundParameters.ContainsKey('ModelContextTokens')) { $updateArgs.ContextTokens = $ModelContextTokens }
   if ($EnableHybridMaintenance) { $updateArgs.EnableHybridMaintenance = $true }
   & (Join-Path $WORKER_SOURCE_A3C 'update-installed.ps1') @updateArgs
 } else {
-  & (Join-Path $WORKER_SOURCE_A3C 'install.ps1') -Target $WORKER_HOME_A3C -CodexConfig $CODEX_CONFIG_A3C -NodePath $NODE_EXE_A3C -NpmCommand $NPM_EXE_A3C -CodexCommand $CODEX_EXE_A3C -WorkerModel $WorkerModel -ContextTokens $ModelContextTokens -MaintenanceRepo $MAINTENANCE_REPO_A3C -MaintenanceId $MAINTENANCE_ID_A3C -EnableHybridMaintenance:$EnableHybridMaintenance
+  & (Join-Path $WORKER_SOURCE_A3C 'install.ps1') -Target $WORKER_HOME_A3C -CodexConfig $CODEX_CONFIG_A3C -NodePath $NODE_EXE_A3C -NpmCommand $NPM_EXE_A3C -CodexCommand $CODEX_EXE_A3C -WorkerModel $WorkerModel -ContextTokens $ModelContextTokens -MaintenanceRepo $MAINTENANCE_REPO_A3C -MaintenanceId $MAINTENANCE_ID_A3C -EnableHybridMaintenance:$EnableHybridMaintenance -GovernanceSource $GovernanceSource
 }
 if ($LASTEXITCODE -ne 0) { throw 'Instalação ou atualização do Worker falhou.' }
 

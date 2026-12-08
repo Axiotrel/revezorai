@@ -1,4 +1,4 @@
-param([string]$Target, [string]$NodePath, [string]$CodexCommand, [string]$CodexConfig, [string]$MaintenanceRepo, [string]$MaintenanceId, [string]$WorkerModel, [ValidateRange(4096,262144)][int]$ContextTokens, [switch]$EnableHybridMaintenance)
+param([string]$Target, [string]$NodePath, [string]$CodexCommand, [string]$CodexConfig, [string]$MaintenanceRepo, [string]$MaintenanceId, [string]$WorkerModel, [ValidateRange(4096,262144)][int]$ContextTokens, [switch]$EnableHybridMaintenance, [string]$GovernanceSource)
 $ErrorActionPreference = 'Stop'
 if ($MaintenanceId -and $MaintenanceId -notmatch '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$') { throw 'Identidade de manutenção inválida.' }
 $source = $PSScriptRoot
@@ -47,7 +47,12 @@ if ($config.worker_rules -and [IO.Path]::GetFullPath($config.worker_rules) -ine 
   throw 'Origem worker_rules personalizada: preserve o arquivo e migre a configuracao para a distribuicao oficial antes de atualizar.'
 }
 $config.PSObject.Properties.Remove('worker_rules')
-$maintenance = if ($MaintenanceRepo) { (Resolve-Path -LiteralPath $MaintenanceRepo).Path } elseif ($env:LOCAL_WORKER_MAINTENANCE_REPO) { (Resolve-Path -LiteralPath $env:LOCAL_WORKER_MAINTENANCE_REPO).Path } else { (Resolve-Path -LiteralPath (Join-Path $source '..')).Path }
+$maintenance = if ($MaintenanceRepo -and $MaintenanceRepo -eq $config.maintenance_repo -and $MaintenanceId -and $MaintenanceId -eq $config.maintenance_id) {
+  $config.maintenance_repo
+} elseif ($MaintenanceRepo) { (Resolve-Path -LiteralPath $MaintenanceRepo).Path }
+elseif ($env:LOCAL_WORKER_MAINTENANCE_REPO) { (Resolve-Path -LiteralPath $env:LOCAL_WORKER_MAINTENANCE_REPO).Path }
+elseif ($config.maintenance_repo) { $config.maintenance_repo }
+else { (Resolve-Path -LiteralPath (Join-Path $source '..')).Path }
 $config | Add-Member -NotePropertyName maintenance_repo -NotePropertyValue $maintenance -Force
 if ($MaintenanceId) { $config | Add-Member -NotePropertyName maintenance_id -NotePropertyValue $MaintenanceId -Force }
 if ($EnableHybridMaintenance) {
@@ -56,7 +61,7 @@ if ($EnableHybridMaintenance) {
 }
 $config | Add-Member -NotePropertyName codex_command -NotePropertyValue $CodexCommand -Force
 $codexConfigPath = if ($CodexConfig) { [IO.Path]::GetFullPath($CodexConfig) } elseif ($config.codex_config) { [IO.Path]::GetFullPath($config.codex_config) } else { Join-Path $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }) 'config.toml' }
-$governanceDir = & (Join-Path $source 'install-governance.ps1') -CodexHome (Split-Path -Parent ([IO.Path]::GetFullPath($codexConfigPath)))
+$governanceDir = & (Join-Path $source 'install-governance.ps1') -CodexHome (Split-Path -Parent ([IO.Path]::GetFullPath($codexConfigPath))) -ResourceSource $GovernanceSource
 $config | Add-Member -NotePropertyName governance_dir -NotePropertyValue $governanceDir -Force
 $config | Add-Member -NotePropertyName codex_config -NotePropertyValue $codexConfigPath -Force
 if (-not $config.PSObject.Properties['ollama_attempts']) { $config | Add-Member -NotePropertyName ollama_attempts -NotePropertyValue 4 }

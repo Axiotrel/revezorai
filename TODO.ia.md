@@ -25,3 +25,5 @@ A partir da v0.1.16, a fila ativa é este arquivo da raiz. O índice em `.ia.rul
   Roteamento incorporado ao RCF, à fonte distribuível e ao texto de retomada. A validação local cobriu os caminhos de sucesso e falha. A busca parcial está registrada na Issue #3 de JeanCarloEM/gpt-localworker. A publicação é exclusiva do repositório-fonte. A validação da instalação de uso permanece pendente.
 
   **01/12/2026.** Issues #2 e #3 encerradas após validação. A #1 permanece aberta. O teste com servidor simulado verificou uma edição e seu resultado por comando. A causa das releituras no modelo instalado, a autonomia em UX e o custo pago comparável ainda carecem de evidência. Os diagnósticos, testes e comentários de cada Issue estão na avaliação dos sete critérios.
+
+  **08/12/2026.** A edição e o teste passaram no controle com o modelo instalado. Até a conferência das 15h44 (São Paulo), o último despacho do consumidor antecedia a correção. A Issue #1 continua aberta. A separação de responsabilidades, os testes do pacote avulso e o saldo da instalação de uso estão no [registro de verificação](.ia.rules/state/requests/FT-COMPARTIMENTACAO/evidencia.md).

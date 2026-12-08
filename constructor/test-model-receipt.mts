@@ -16,6 +16,10 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   });
   execFileSync('git', ['init', '--quiet', repo], { windowsHide: true });
   await fs.writeFile(path.join(repo, 'soma.cjs'), 'module.exports = (a, b) => a - b;\n');
+  await fs.mkdir(path.join(repo, '.ia.rules'));
+  const nested = path.join(repo, '.ia.rules', 'agents.local.md');
+  await fs.writeFile(path.join(repo, 'agents.local.md'), 'MARCADOR_LOCAL_RAIZ');
+  await fs.writeFile(nested, 'MARCADOR_LOCAL_INTERNO');
   const actions = [
     { name:'run_command', arguments:{program:'node',args:['--check']} },
     { name:'read_file', arguments:{path:'soma.cjs'} },
@@ -37,6 +41,9 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString());
+    const system = payload.messages[0].content;
+    assert.equal(system.split('MARCADOR_LOCAL_RAIZ').length, 2);
+    assert.equal(system.includes('MARCADOR_LOCAL_INTERNO'), !mechanical);
     if (mechanical) {
       editingCalls++;
       const read = payload.messages.find(m=>m.role==='tool' && m.tool_name==='read_file');
@@ -92,6 +99,7 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   assert.equal((await lookup([{ name: 'fixture', digest: 'invalid' }])).digest, null);
   assert.equal((await sampleLoadedModel('fixture', () => { throw Error('indisponível'); })).status, 'unavailable');
   mechanical = true;
+  await fs.writeFile(nested, 'MARCADOR_LOCAL_RAIZ');
   const contract = {finish_after_validation:true,required_read_paths:['soma.cjs'],required_command_ids:['validar']};
   const run = verifier => runWorkerFixture(runLocalAnalysis,repo,'Editar e validar a soma.','write',async()=>{},
     [verifier],true,['soma.cjs'],false,0,3,contract);

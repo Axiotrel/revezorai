@@ -1,5 +1,7 @@
 # localWorker no Codex Desktop (Windows 11 2025H2+)
 
+Para provisionar a governança offline em um perfil novo, passe `-GovernanceSource <diretório execution-role da revisão fixada>` a `install.ps1`. O instalador valida todos os recursos pelo lock antes de ativá-los. Em perfil já provisionado, verifica e reutiliza a distribuição instalada. Uma atualização a partir do pacote avulso preserva a identidade de manutenção registrada. Na primeira instalação avulsa, o marcador pertence ao diretório do pacote.
+
 ## Compactação do supervisor após delegar
 
 As instruções de compactação e suas exceções estão em `supervisor.md` da distribuição oficial carregada na execução designada (seção 5).
@@ -16,7 +18,7 @@ Para migrar o identificador e disponibilizar a revisão compatível, a partir da
 & .\src\install.ps1 -GlobalRulesOnly
 ```
 
-O instalador descobre CODEX_HOME e respeita AGENTS.override.md quando presente, preservando as demais instruções com backup. Essa operação não inicia/interrompe Worker, troca modelo/esforço, cria tarefa ou abre Desktop. A fonte integral da norma está reproduzida na seção de instruções globais deste artigo. [Protocolo oficial de compactação](https://learn.chatgpt.com/docs/app-server#trigger-thread-compaction).
+O instalador descobre CODEX_HOME e respeita AGENTS.override.md quando presente, preservando as demais instruções com backup. Essa operação não inicia/interrompe Worker, troca modelo/esforço, cria tarefa ou abre Desktop. O módulo oficial é carregado da revisão indicada em `governance.lock.json`. [Protocolo oficial de compactação](https://learn.chatgpt.com/docs/app-server#trigger-thread-compaction).
 
 ## Opcional: continuar o supervisor depois da restauração da cota
 
@@ -103,7 +105,7 @@ Para fatos como ordem de sobrescrita, índices e condições, use probes seguros
 
 ## Manutenção do próprio Worker
 
-O modo híbrido é exclusivo do próprio produto; outros repositórios conservam seu regime. O supervisor avalia risco e decide: C≤5 usa o mesmo Worker como júnior; 5<C≤7 permite escolha fundamentada entre supervisor exclusivo, júnior ou estagiário; C>7 exige supervisor exclusivo. Scripts/Skills inequivocamente triviais, determinísticos e seguros, com procedência, imutabilidade/integridade e proteção previamente comprovadas, são preferidos em qualquer criticidade; acima de7 são executados pelo supervisor. Nome/hash isolado não comprova segurança. Incerteza material impede delegação até esclarecimento.
+A instalação aplica SW-HYBRID à manutenção do próprio produto. A avaliação de criticidade e a escolha de regime seguem o módulo oficial do Supervisor distribuído pelo agents.md. O contrato abaixo vincula a decisão à operação autorizada.
 
 Após adotar essa governança no repositório do produto, acrescente `-EnableHybridMaintenance` à instalação completa descrita abaixo (também funciona na atualização). Sem essa opção na primeira adoção, mantém-se o veto anterior; atualizações seguintes preservam a escolha. Não combine com `-GlobalRulesOnly`. Preserve o marcador de identidade; mudar caminhos não dispensa a guarda.
 
@@ -152,7 +154,7 @@ Saída inválida recebe uma correção orientada; nova recusa produz WORKER_INCO
 
 O status informa como a execução terminou; a nota informa a qualidade examinada. Após receber `local_result` e concluir a revisão proporcional, o supervisor registra `local_review` com `job_id`, `receipt_id`, `receipt_token`, `expected_revision`, `review_complete:true`, `reviewer_thread_id`, `reviewer_repo_path`, `score` e `reason` opcional. Use os campos do recibo retornado, a conversa/diretório atuais efetivamente confirmados e os dados já revisados. O token é credencial local transitória: não publique nem copie em documentação/logs. Não chame outro modelo para pontuar.
 
-Escala inteira0–10: 0 inutilizável/violação impeditiva; 1–3 defeitos graves; 4–5 parcial; 6–7 útil com defeitos delimitados; 8–9 satisfatório; 10 integralmente comprovado no escopo. Notas≤3 ou≥8 exigem motivo concreto de até360 caracteres. Considere aderência, competência demonstrada, adequação, eficiência, impedimentos legítimos e retrabalho evitável; falha justificada pode obter nota alta. Sequência determinística não demonstra cognição. Retorno não examinado permanece sem nota; CANCELLED é excluído.
+O módulo oficial do Supervisor define a rubrica de qualidade. A API aceita inteiros de 0 a 10 e exige motivo verificável de até 360 caracteres nas faixas ≤3 e ≥8. A ausência de nota permanece explícita. CANCELLED fica fora da avaliação.
 
 O recibo vincula pedido e retorno por hashes; emiti-lo não comprova recebimento/exame. O supervisor os confirma expressamente ao registrar. Uma nota só é aceita para retorno terminal inalterado, com credencial e versão válidas. Reenvio idêntico é idempotente; divergência concorrente exige conferir a revisão atual, sem sobrescrever cegamente. O histórico fica em `jobs/<job_id>/supervisor-review.json`, acompanha retenção/exclusão desse job e limita-se a16 retornos distintos/32 revisões por retorno, sem descarte silencioso ao atingir o limite. Esses controles não isolam processos do mesmo usuário do SO. Instale/atualize pelo procedimento deste artigo para distribuir o módulo; sessões antigas podem usar a ponte instalada.
 
@@ -386,7 +388,7 @@ Na instalação `-GlobalRulesOnly`, use o `loader` devolvido pelo instalador e a
 
 Reinicie o Codex Desktop e confirme o MCP nas configurações. Em um chat de repositório autorizado, o supervisor deve obter o `thread_id` **desse chat**, conferir o diretório da conversa e iniciar `local_analyze` uma vez. O MCP recusa um ID ausente, arquivado ou de outro diretório antes da inferência. O modo padrão é `read-only`; `write` só deve ser solicitado se o usuário autorizou alterações. Em implementação obrigatória, use `expect_changes: true`. Depois de `RUNNING`, não faça polling. Ao concluir, `codex queue` entrega uma mensagem ao chat de origem; o supervisor chama `local_result` uma única vez e revisa o resultado. O CLI e o Desktop precisam usar o mesmo `$CodexHome`. A entrega localiza novamente `codex.exe` em cada conclusão, pois o Desktop pode trocar o caminho do executável ao atualizar.
 
-Em `write`, o Worker pode criar e editar texto, consultar SHA-256 (`file_info`), mover arquivos sem sobrescrever destinos e remover arquivos com cópia em `$WorkerHome\recovery`. Essas operações são confinadas ao repositório e não atravessam links. O Worker recebe `AGENTS.md` e `agents.local.md` da raiz; deve carregar as Skills, scripts, hooks e Subagents pertinentes às rotas aplicáveis, respeitando gatilhos e precedência. O subagente embutido (`delegate_readonly_subagent`) auxilia em investigação independente, sem escrita, rede ou nova delegação. `run_command` aceita apenas comandos delimitados de Node/npm/Git; hooks Git aplicáveis são executados pelo próprio Git no commit. Para um script ou comando adicional necessário, o supervisor pode fornecer `authorized_commands` na chamada `local_analyze`: cada item contém `id`, `description`, `program` (**caminho absoluto do executável**), `args` e opcional `timeout_ms` (até 300000). O Worker escolhe apenas o `id`; programa e argumentos são os valores **exatos** aprovados na chamada, executados sem shell livre. A lista só é aceita em `mode: "write"`. Se um mecanismo obrigatório não couber nessa autoridade, o Worker informa o comando/acesso exato ao supervisor, sem fingir cumprimento. Não inclua credenciais nos argumentos nem autorize comandos destrutivos sem proteção/recuperação.
+Em `write`, o Worker pode criar e editar texto, consultar SHA-256 (`file_info`), mover arquivos sem sobrescrever destinos e remover arquivos com cópia em `$WorkerHome\recovery`. Essas operações são confinadas ao repositório e não atravessam links. O Worker recebe `AGENTS.md` e as extensões presentes em `agents.local.md` e `.ia.rules/agents.local.md` do alvo; deve carregar as Skills, scripts, hooks e Subagents pertinentes às rotas aplicáveis, respeitando gatilhos e precedência. O subagente embutido (`delegate_readonly_subagent`) auxilia em investigação independente, sem escrita, rede ou nova delegação. `run_command` aceita apenas comandos delimitados de Node/npm/Git; hooks Git aplicáveis são executados pelo próprio Git no commit. Para um script ou comando adicional necessário, o supervisor pode fornecer `authorized_commands` na chamada `local_analyze`: cada item contém `id`, `description`, `program` (**caminho absoluto do executável**), `args` e opcional `timeout_ms` (até 300000). O Worker escolhe apenas o `id`; programa e argumentos são os valores **exatos** aprovados na chamada, executados sem shell livre. No modo de leitura, a lista aceita somente comandos explicitamente autorizados como `read-only`. Se um mecanismo obrigatório não couber nessa autoridade, o Worker informa o comando/acesso exato ao supervisor, sem fingir cumprimento. Não inclua credenciais nos argumentos nem autorize comandos destrutivos sem proteção/recuperação.
 
 Para validar em um repositório de trabalho autorizado, anote `git -C <CAMINHO_REAL_DO_REPOSITORIO> status --short --branch` antes e depois. Preserve qualquer alteração local preexistente. Confirme o fluxo real no Desktop com uma tarefa curta e verificável; a confirmação inclui novo turno no mesmo chat e consulta única a `local_result`.
 
@@ -444,24 +446,24 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/job-control.mjs` | `627b26ae4028e3e3435b89653d48a8f954f07eae1a9e5b6bc23d4ddcc1eeeca1` |
 | `src/localworker/context-manager.mjs` | `6768637eb00ad1870a8d0fd84afb3381527667d7ca09e6977b616432ea0724ae` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `8cc98a56ebad7c439c10ee33c0e27d6e12d7a22e876a8724605e8a5ff448c83c` |
-| `src/localworker/worker-core.mjs` | `8cc98a56ebad7c439c10ee33c0e27d6e12d7a22e876a8724605e8a5ff448c83c` |
+| `src/localworker/worker-core.mts` | `420a0a2df8498b948091d3a2933a70898a53794874d5dfe12c99dbf1152886cf` |
+| `src/localworker/worker-core.mjs` | `051302e66a04f78c394b9f40cdffa63c632592a6d3bd04547d3600b37d8a5f32` |
 | `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
 | `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
 | `src/localworker/worker-runner.mjs` | `26489722fa3b4d494e41a7e4b64d76255fba815977ee9f11769cc7f6c2955ea2` |
-| `src/localworker/delivery.mts` | `cad3fc68586d2fb0ebbbf34684f1e50295a38d908b263e4e2702eb72aa10fc02` |
-| `src/localworker/delivery.mjs` | `cad3fc68586d2fb0ebbbf34684f1e50295a38d908b263e4e2702eb72aa10fc02` |
+| `src/localworker/delivery.mts` | `81aae330ef3a22460208f150295c9ba1a2e57fb5619ab4943ecf074299532c68` |
+| `src/localworker/delivery.mjs` | `81aae330ef3a22460208f150295c9ba1a2e57fb5619ab4943ecf074299532c68` |
 | `src/localworker/watchdog.mjs` | `e1e2097128d3a171320037eba966cdf949569cb6fd2f1da0d580a6dcc412a99e` |
 | `src/localworker/monitor.mjs` | `188a30bda9e7c367ff7773bb2e9144e03cf27160f2a844b473e30d4b8701f2c6` |
 | `src/localworker/monitor-page.mjs` | `762ca8da196a1af84e340e785ee60064a88a015bb2322becc495b2a590c64967` |
 | `src/localworker/mcp-config.mjs` | `7fa6b853c9eb57b5fc3aa2c7ffeeb95818653874d6498955c98e0711906d1cdb` |
 | `src/localworker/mcp-call.mjs` | `2f1e2823a4b05a741997f3b345b0da40303e06ed71747635e14c6edc881fe01e` |
 | `src/localworker/notify.ps1` | `013280cd736de251f2e687f61fb3a83bbb6c9ee83a08eeec67cc22b9adef66cc` |
-| `src/localworker/install.ps1` | `88d9341a5d7c0e1424a3029f80a0d2ab73b97597d6fc8c6635d2a8d71a219705` |
-| `src/localworker/update-installed.ps1` | `b0bda5d05cf3890498c5696c6cbaa27bb0cca7e2a9bfcd26cfa54a592e29e814` |
+| `src/localworker/install.ps1` | `7e294da136fe65623c69eacccd67b359a5962cc722e477b1e86a545905293540` |
+| `src/localworker/update-installed.ps1` | `8646351a0f351d350be3b41b7ca3e84c26a3b8e0a0bfc5887911aeb3cb10b90f` |
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |
-| `src/install.ps1` | `d4fa54d5d09eccfe9883cf84e30b5f7553d41d76897917ede46c842e4694db4b` |
+| `src/install.ps1` | `a0412f2982f28b111037a02c47e2bdb72ff675c24d73df51059cf3f45c540fbd` |
 | `src/agents.supervisor.md` | `6701d16640be608a8146fb4ae053a3f3ec40b515fe979c4e9979bf63d6921684` |
 <!-- LOCALWORKER_GENERATED_END -->
 

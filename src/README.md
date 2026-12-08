@@ -1,5 +1,7 @@
 # Artefatos portáveis
 
+Para provisionar a governança offline em um perfil novo, passe `-GovernanceSource <diretório execution-role da revisão fixada>` a `install.ps1`. O instalador valida todos os recursos pelo lock antes de ativá-los. Em perfil já provisionado, verifica e reutiliza a distribuição instalada. Uma atualização a partir do pacote avulso preserva a identidade de manutenção registrada. Na primeira instalação avulsa, o marcador pertence ao diretório do pacote.
+
 Para validar a mensagem final de repasse, use `install.ps1 -InstallHandoffHook` com os parâmetros habituais e revise o novo hook `Stop` em Settings → Hooks no Codex Desktop. A confiança é individual por hook. O verificador consulta a instalação do Worker, o chat e o turno do evento e a página do job no monitor. O Supervisor fornece `handoff` ao despachar e utiliza `handoff.final_message` na resposta final. Uma chamada legada pode completar o contexto do mesmo job por `local_status`.
 
 `supervisor/` é componente opcional e independente de retomada do chat após restauração de cota. `supervisor/install.ps1` recebe `ThreadId` e `RepoPath`; demais paths são descobertos/parametrizados. O [contrato e todos os parâmetros](supervisor/README.md) descreve conta, runtime, tarefas, mutex, limiar, relógio, backoff e limitações. Nenhum ID de chat, path de desenvolvimento ou segredo é distribuído.
@@ -24,7 +26,7 @@ Migração de retorno já recebido/examinado sem recibo: `legacy_received` subst
 
 `localworker/delegation-policy.mts` é a fonte; `.mjs` é gerado/instalado e funciona em Node 22.21+ já utilizado (sem exigir upgrade para habilitar o recurso). CLI `node <WorkerHome>/delegation-policy.mjs --hash-base64 <JSON UTF-8 Base64>` devolve SHA-256, sem escrita/rede/inferência; `--help`; exit0 sucesso/2 entrada inválida. Não reclassifica riscos. Limites centralizados: versão1, até32 paths exatos de alteração, rationale/evidence12–2000 caracteres; JSON Base64 CLI≤100000 caracteres. Hash não é assinatura/autenticação/inviolabilidade.
 
-`maintenance_supervision`: `{version:1,criticality:C,regime:'junior'|'intern'|'exclusive',uncertainty_resolved:true,rationale,evidence,scope_paths,scope_sha256,approved_action?}`. C é decidido SOMENTE pelo supervisor. C≤5 júnior, 5<C≤7 escolha fundamentada, C>7/exclusive não delegam. Scripts/Skills triviais/determinísticos seguros e previamente verificados são preferidos em toda criticidade, pelo supervisor exclusivo se C>7. `scope_paths` contém arquivos relativos exatos (não diretórios), sem traversal; requisitos de leitura são separados. `scope_sha256` é calculado depois de todos os campos/avaliação e antes do envio; defaults de modo, alterações, commit e comandos são normalizados. Qualquer mudança nessa projeção exige recalcular após REAVALIAÇÃO, não apenas obter outro hash mecanicamente.
+`maintenance_supervision`: `{version:1,criticality:C,regime:'junior'|'intern'|'exclusive',uncertainty_resolved:true,rationale,evidence,scope_paths,scope_sha256,approved_action?}`. C é decidido SOMENTE pelo supervisor. C≤5 júnior, 5<C≤7 escolha fundamentada, C>7/exclusive não delegam. A avaliação segue o módulo oficial do Supervisor. `scope_paths` contém arquivos relativos exatos (não diretórios), sem traversal; requisitos de leitura são separados. `scope_sha256` é calculado depois de todos os campos/avaliação e antes do envio; defaults de modo, alterações, commit e comandos são normalizados. Qualquer mudança nessa projeção exige recalcular após REAVALIAÇÃO, não apenas obter outro hash mecanicamente.
 
 Estagiário em `write` exige `commit_policy='supervisor'` e `approved_action={tool,args}` exata (`write_file`, `edit_file`, `move_file`, `delete_file`, `run_authorized_command`). Uma tentativa com efeito consome aprovação mesmo se parcialmente falha; antes de outro efeito, runner persiste `NEEDS_SUPERVISOR` e entrega checkpoint no fluxo existente, sem replay. Em `read-only`, não forneça approved_action; ferramentas continuam impedindo escrita. Validações exatas read-only podem ocorrer após o efeito. Júnior preserva ferramentas/subagente factual e autonomia no escopo; `run_command` na manutenção exige substituição por comando exato aprovado, sem retirar a capacidade via `run_authorized_command`. Todos os efeitos de executáveis/argv devem ser previamente verificados: essa autorização não cria sandbox/firewall.
 
@@ -134,24 +136,24 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/job-control.mjs` | `627b26ae4028e3e3435b89653d48a8f954f07eae1a9e5b6bc23d4ddcc1eeeca1` |
 | `src/localworker/context-manager.mjs` | `6768637eb00ad1870a8d0fd84afb3381527667d7ca09e6977b616432ea0724ae` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `8cc98a56ebad7c439c10ee33c0e27d6e12d7a22e876a8724605e8a5ff448c83c` |
-| `src/localworker/worker-core.mjs` | `8cc98a56ebad7c439c10ee33c0e27d6e12d7a22e876a8724605e8a5ff448c83c` |
+| `src/localworker/worker-core.mts` | `420a0a2df8498b948091d3a2933a70898a53794874d5dfe12c99dbf1152886cf` |
+| `src/localworker/worker-core.mjs` | `051302e66a04f78c394b9f40cdffa63c632592a6d3bd04547d3600b37d8a5f32` |
 | `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
 | `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
 | `src/localworker/worker-runner.mjs` | `26489722fa3b4d494e41a7e4b64d76255fba815977ee9f11769cc7f6c2955ea2` |
-| `src/localworker/delivery.mts` | `cad3fc68586d2fb0ebbbf34684f1e50295a38d908b263e4e2702eb72aa10fc02` |
-| `src/localworker/delivery.mjs` | `cad3fc68586d2fb0ebbbf34684f1e50295a38d908b263e4e2702eb72aa10fc02` |
+| `src/localworker/delivery.mts` | `81aae330ef3a22460208f150295c9ba1a2e57fb5619ab4943ecf074299532c68` |
+| `src/localworker/delivery.mjs` | `81aae330ef3a22460208f150295c9ba1a2e57fb5619ab4943ecf074299532c68` |
 | `src/localworker/watchdog.mjs` | `e1e2097128d3a171320037eba966cdf949569cb6fd2f1da0d580a6dcc412a99e` |
 | `src/localworker/monitor.mjs` | `188a30bda9e7c367ff7773bb2e9144e03cf27160f2a844b473e30d4b8701f2c6` |
 | `src/localworker/monitor-page.mjs` | `762ca8da196a1af84e340e785ee60064a88a015bb2322becc495b2a590c64967` |
 | `src/localworker/mcp-config.mjs` | `7fa6b853c9eb57b5fc3aa2c7ffeeb95818653874d6498955c98e0711906d1cdb` |
 | `src/localworker/mcp-call.mjs` | `2f1e2823a4b05a741997f3b345b0da40303e06ed71747635e14c6edc881fe01e` |
 | `src/localworker/notify.ps1` | `013280cd736de251f2e687f61fb3a83bbb6c9ee83a08eeec67cc22b9adef66cc` |
-| `src/localworker/install.ps1` | `88d9341a5d7c0e1424a3029f80a0d2ab73b97597d6fc8c6635d2a8d71a219705` |
-| `src/localworker/update-installed.ps1` | `b0bda5d05cf3890498c5696c6cbaa27bb0cca7e2a9bfcd26cfa54a592e29e814` |
+| `src/localworker/install.ps1` | `7e294da136fe65623c69eacccd67b359a5962cc722e477b1e86a545905293540` |
+| `src/localworker/update-installed.ps1` | `8646351a0f351d350be3b41b7ca3e84c26a3b8e0a0bfc5887911aeb3cb10b90f` |
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |
-| `src/install.ps1` | `d4fa54d5d09eccfe9883cf84e30b5f7553d41d76897917ede46c842e4694db4b` |
+| `src/install.ps1` | `a0412f2982f28b111037a02c47e2bdb72ff675c24d73df51059cf3f45c540fbd` |
 | `src/agents.supervisor.md` | `6701d16640be608a8146fb4ae053a3f3ec40b515fe979c4e9979bf63d6921684` |
 <!-- LOCALWORKER_GENERATED_END -->
 

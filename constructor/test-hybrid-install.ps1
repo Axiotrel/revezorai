@@ -19,11 +19,24 @@ try {
     if ((Get-FileHash -LiteralPath (Join-Path $WORKER_S4W $nameS4W)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $WORKSPACE_S4W ('src/localworker/'+$nameS4W))).Hash) { throw "Artefato divergente: $nameS4W" }
   }
   # Atualização SEM repetir opt-in deve preservar a adoção e escolhas anteriores.
-  & $SCRIPT_S4W -WorkerHome $WORKER_S4W -CodexHome $CODEX_S4W -SkipPrerequisites -SkipModel -SkipWatchdog
+  $package = Join-Path $FIXTURE_S4W 'pacote avulso'
+  Copy-Item -LiteralPath (Join-Path $WORKSPACE_S4W 'src') -Destination $package -Recurse
+  & (Join-Path $package 'install.ps1') -WorkerHome $WORKER_S4W -CodexHome $CODEX_S4W -SkipPrerequisites -SkipModel -SkipWatchdog
+  if ((Test-Path -LiteralPath (Join-Path $package '.localworker-maintenance-id')) -or
+      (Test-Path -LiteralPath (Join-Path $FIXTURE_S4W '.localworker-maintenance-id'))) { throw 'Atualizacao avulsa registrou uma nova origem.' }
   if ($LASTEXITCODE -ne 0) { throw 'Reinstalação falhou.' }
   $secondS4W=Get-Content -LiteralPath (Join-Path $WORKER_S4W 'config.json') -Raw | ConvertFrom-Json
-  foreach($keyS4W in @('governance_dir','maintenance_hybrid_version','maintenance_id','model','context_tokens','timeout_ms')) {
+  foreach($keyS4W in @('governance_dir','maintenance_hybrid_version','maintenance_repo','maintenance_id','model','context_tokens','timeout_ms')) {
     if($firstS4W.$keyS4W -ne $secondS4W.$keyS4W) { throw "Configuração não preservada: $keyS4W" }
+  }
+  # Uma instalação legada pode ter apenas a raiz. Recupere seu marcador existente.
+  $secondS4W.PSObject.Properties.Remove('maintenance_id')
+  $configPath = Join-Path $WORKER_S4W 'config.json'
+  [IO.File]::WriteAllText($configPath, ($secondS4W | ConvertTo-Json -Depth 10))
+  & (Join-Path $package 'install.ps1') -WorkerHome $WORKER_S4W -CodexHome $CODEX_S4W -SkipPrerequisites -SkipModel -SkipWatchdog
+  $legacy = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
+  if ($LASTEXITCODE -ne 0 -or $legacy.maintenance_id -ne $firstS4W.maintenance_id -or $legacy.maintenance_repo -ne $firstS4W.maintenance_repo) {
+    throw 'Origem legada perdida na atualizacao avulsa.'
   }
   Write-Output 'hybrid installer: instalação nova, arquivos equivalentes, adoção/identidade, atualização idempotente e escolhas preservadas OK'
 } finally {
