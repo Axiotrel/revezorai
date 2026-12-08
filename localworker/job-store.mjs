@@ -121,7 +121,7 @@ export async function activeJob(runtimeRoot = ROOT) {
       for(const id of (await fs.readdir(jobsDir)).filter(id=>JOB_ID_J4R.test(id))){
         const state=await readJson(path.join(jobsDir,id,'state.json'));
         if(state.job_id!==id||!['QUEUED','RUNNING',...TERMINAL].includes(state.status))throw Error(`WORKER_INFRA_ERROR: estado invalido em ${id}; indice nao reconstruido`);
-        if(!TERMINAL.has(state.status))candidates.push(id);
+        if(!TERMINAL.has(state.status) && state.phase!=="waiting")candidates.push(id);
       }
       if(candidates.length>1)throw Error('WORKER_INFRA_ERROR: multiplos jobs ativos; indice nao reconstruido');
       const id=candidates[0]??null;
@@ -223,18 +223,7 @@ async function admitWrite(request, history) {
   }
 }
 
-export async function createJob(request) {
-  await fs.mkdir(JOBS, { recursive: true });
-  let handle;
-  try {
-    handle = await fs.open(path.join(ROOT, "create.lock"), "wx");
-  } catch (error) {
-    if (error?.code === "EEXIST") return { busy: true, job_id: await activeJob() };
-    throw error;
-  }
-  try {
-    const current = await activeJob();
-    if (current) return { busy: true, job_id: current };
+export async function checkJobCapacity() {
     if (!Number.isSafeInteger(HISTORY_MAX_TOTAL_JOBS_J4R) || HISTORY_MAX_TOTAL_JOBS_J4R < 1) {
       throw new Error("LOCAL_WORKER_HISTORY_MAX_TOTAL_JOBS inválido");
     }
@@ -244,10 +233,9 @@ export async function createJob(request) {
         throw new Error(`WORKER_INFRA_ERROR: limite de ${HISTORY_MAX_TOTAL_JOBS_J4R} jobs retidos; preserve entregas pendentes/ambíguas e resolva-as antes de criar outro job.`);
       }
     }
-    const job_id = randomUUID();
-    const dir = jobDir(job_id);
-    // Um ponteiro por chat; o pedido do job mantém a evidência sob sua retenção normal.
-    // Grave antes de criar o job: falha do índice nunca deixa um runner sem recibo.
+}
+
+export async function checkQueuedWrite(request, job_id, preservePointer = true) {
     if (JOB_ID_J4R.test(request.thread_id)) {
       const pointer = path.join(ROOT, "handoffs", request.thread_id + ".json");
       const previous = await optionalRecord(pointer);
@@ -262,19 +250,61 @@ export async function createJob(request) {
         request.required_command_ids.every(id => request.command_sequence?.includes(id) &&
           request.authorized_commands?.some(command => command.id === id && command.mode === "read-only"));
       const track = verifiesRecovery || request.mode === "write" && request.expect_changes !== false;
-      await atomicJson(pointer, { job_id, turn_id: request.continuity?.originTurnId ?? null,
+      await atomicJson(pointer, { job_id: preservePointer ? previous?.job_id ?? job_id : job_id, turn_id: preservePointer ? previous?.turn_id ?? null : request.continuity?.originTurnId ?? null,
         write_progress:{repo:request.repoPath, history, pending:track ? job_id : null, verifies_recovery:Boolean(verifiesRecovery)} });
     }
+}
+
+export async function withAdmission(action) {
+  const {transactionAt} = await import('./serial-queue.mjs');
+  return transactionAt(path.join(ROOT,'admission.sqlite'),async () => {
+  const file = path.join(ROOT, "create.lock");
+  const owner = file+'.'+randomUUID()+'.tmp';
+  let held = false;
+  const until = Date.now() + 15000;
+  await atomicJson(owner,{pid:process.pid});
+  try {
+  while (!held) {
+    try { await fs.link(owner,file); held=true; }
+    catch (error) {
+      if (error.code !== "EEXIST" || Date.now() >= until) throw error;
+      const previous = await readJson(file).catch(()=>null);
+      if (Number.isInteger(previous?.pid) && !alive(previous.pid)) {
+        await fs.unlink(file);
+        continue;
+      }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  }
+  return await action();
+  } finally {
+    if (held) await fs.unlink(file);
+    await fs.unlink(owner);
+  }
+  });
+}
+
+export async function createJob(request) {
+  await fs.mkdir(JOBS, { recursive: true });
+  const reserve = () => withAdmission(async () => {
+    const current = await activeJob();
+    if (current) return {busy:true,job_id:current};
+    await checkJobCapacity();
+    const job_id = randomUUID();
+    const dir = jobDir(job_id);
+    await checkQueuedWrite(request,job_id,false);
     await fs.mkdir(dir);
     await atomicJson(path.join(dir, "request.json"), {...request, dispatch_progress_version:1});
     await setState(job_id, { job_id, status: "QUEUED", created_at: new Date().toISOString(), pid: null, heartbeat_at: null });
     await atomicJson(path.join(dir, "delivery.json"), { status: "PENDING" });
     await atomicJson(path.join(ROOT, "active.json"), { job_id });
     return { busy: false, job_id };
-  } finally {
-    await handle.close();
-    await fs.rm(path.join(ROOT, "create.lock"), { force: true });
-  }
+  });
+  const {queueTransaction,queueEntries} = await import('./serial-queue.mjs');
+  return queueTransaction(async db=>{
+    const entries = await queueEntries(db);
+    return entries.length ? {busy:true,job_id:entries[0].row.id} : reserve();
+  });
 }
 
 export async function listJobs() {
@@ -352,6 +382,7 @@ export async function pruneJobHistory({ force = false, now = Date.now() } = {}) 
         ]);
         if (state.job_id !== id || !TERMINAL.has(state.status) || !resolvedForRetentionU6C(delivery)) return;
         const completed = Date.parse(state.completed_at ?? "");
+        if (state.queue_request_sha256 && !(await import('./serial-queue.mjs')).outcomePersisted(id)) return;
         if (!Number.isFinite(completed) || completed > now) return;
         eligible.push({ id, dir, completed, bytes });
         });

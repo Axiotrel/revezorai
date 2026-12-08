@@ -27,6 +27,7 @@ if (-not $PSBoundParameters.ContainsKey('WorkerModel') -and $env:LOCAL_MODEL) { 
 if (-not $PSBoundParameters.ContainsKey('BaseModel') -and $env:LOCAL_BASE_MODEL) { $BaseModel = $env:LOCAL_BASE_MODEL }
 $SOURCE_ROOT_A3C = $PSScriptRoot
 $WORKER_SOURCE_A3C = Join-Path $SOURCE_ROOT_A3C 'localworker'
+& (Join-Path $WORKER_SOURCE_A3C 'install-governance.ps1') -CheckQueueContract
 $WORKER_HOME_A3C = if ($WorkerHome) { $WorkerHome } elseif ($env:LOCAL_WORKER_HOME) { $env:LOCAL_WORKER_HOME } else { Join-Path $env:USERPROFILE '.codex-local-worker' }
 $CODEX_HOME_A3C = if ($CodexHome) { $CodexHome } elseif ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }
 $CODEX_CONFIG_A3C = Join-Path $CODEX_HOME_A3C 'config.toml'

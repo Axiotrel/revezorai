@@ -4,6 +4,7 @@ Import-Module ([IO.Path]::Combine($PSHOME,'Modules/Microsoft.PowerShell.Utility/
 $null = Get-Command Microsoft.PowerShell.Utility\Get-FileHash -ErrorAction Stop
 if ($MaintenanceId -and $MaintenanceId -notmatch '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$') { throw 'Identidade de manutenção inválida.' }
 $source = $PSScriptRoot
+& (Join-Path $source 'install-governance.ps1') -CheckQueueContract
 $target = if ($Target) { $Target } else { Join-Path $env:USERPROFILE '.codex-local-worker' }
 $node = if ($NodePath) { $NodePath } else { (Get-Command node.exe -ErrorAction Stop).Source }
 if (-not $CodexCommand) {
@@ -14,7 +15,9 @@ if (-not $CodexCommand) {
 if (-not $CodexCommand -or -not (Test-Path -LiteralPath $CodexCommand -PathType Leaf)) { throw 'codex.exe ausente; informe -CodexCommand.' }
 $targetItem = Get-Item -LiteralPath $target -Force
 if (-not $targetItem.PSIsContainer -or ($targetItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Raiz inválida.' }
-if (Test-Path -LiteralPath (Join-Path $target 'create.lock')) { throw 'Criação de job em andamento.' }
+$lease = [IO.FileStream]::new((Join-Path $target 'create.lock'), [IO.FileMode]::CreateNew,
+  [IO.FileAccess]::ReadWrite, [IO.FileShare]::Read, 4096, [IO.FileOptions]::DeleteOnClose)
+try {
 $activeFile = Join-Path $target 'active.json'
 if (Test-Path -LiteralPath $activeFile) {
   $env:LOCAL_WORKER_UPDATE_ROOT_R8Q=$target
@@ -27,7 +30,7 @@ if (Test-Path -LiteralPath $activeFile) {
   }finally{Pop-Location;Remove-Item Env:LOCAL_WORKER_UPDATE_ROOT_R8Q}
 }
 $stamp = Get-Date -Format yyyyMMddHHmmss
-$files = @('AGENTS.md','governance.mjs','governance.lock.json','install-governance.ps1','server.mts','server.mjs', 'handoff.mts','handoff.mjs','response-contract.mts','response-contract.mjs','supervisor-review.mts','supervisor-review.mjs','delegation-policy.mts','delegation-policy.mjs','continuity.mts','continuity.mjs','continuity.ps1','thread-check.mjs','job-store.mjs','job-control.mjs','context-manager.mjs','progress-guard.mjs','worker-core.mts','worker-core.mjs','evidence-rendering.mts','evidence-rendering.mjs','worker-runner.mjs','delivery.mts','delivery.mjs','watchdog.mjs','monitor.mjs','monitor-page.mjs','mcp-config.mjs','mcp-call.mjs','notify.ps1','package.json','package-lock.json')
+$files = @('AGENTS.md','governance.mjs','governance.lock.json','install-governance.ps1','server.mts','server.mjs', 'handoff.mts','handoff.mjs','response-contract.mts','response-contract.mjs','supervisor-review.mts','supervisor-review.mjs','delegation-policy.mts','delegation-policy.mjs','continuity.mts','continuity.mjs','continuity.ps1','thread-check.mjs','job-store.mjs','queue-page.mjs','serial-queue.mjs','job-control.mjs','context-manager.mjs','progress-guard.mjs','worker-core.mts','worker-core.mjs','evidence-rendering.mts','evidence-rendering.mjs','worker-runner.mjs','delivery.mts','delivery.mjs','watchdog.mjs','monitor.mjs','monitor-page.mjs','mcp-config.mjs','mcp-call.mjs','notify.ps1','package.json','package-lock.json')
 $existingFiles = @()
 $newFiles = @()
 foreach ($name in $files) {
@@ -97,3 +100,4 @@ try {
 $registration = & $node (Join-Path $target 'mcp-config.mjs') $codexConfigPath $CodexCommand
 if ($LASTEXITCODE -ne 0) { throw 'Runtime atualizado, mas registro MCP falhou; reexecute após corrigir o diagnóstico.' }
 [pscustomobject]@{ updated = $files; backup_suffix = $stamp; registration = ($registration | ConvertFrom-Json) } | ConvertTo-Json
+} finally { $lease.Dispose() }

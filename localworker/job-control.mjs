@@ -2,7 +2,7 @@ import { promises as fs } from "node:fs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import path from "node:path";
-import { JOBS, ROOT, TERMINAL, alive, atomicJson, getState, jobDir, readJson, setState, safeJobBytesJ4R } from "./job-store.mjs";
+import { JOBS, ROOT, TERMINAL, alive, atomicJson, getState, jobDir, readJson, setState, safeJobBytesJ4R, withAdmission } from "./job-store.mjs";
 
 const execFileAsync = promisify(execFile);
 const LOCK_WAIT_MS_Q7B = 15_000;
@@ -37,22 +37,11 @@ export async function withJobControl(id, action) {
 }
 
 async function clearActiveReference(id) {
-  const lockFile = path.join(ROOT, "create.lock");
-  let lock;
-  const deadline = Date.now() + LOCK_WAIT_MS_Q7B;
-  while (!lock && Date.now() < deadline) {
-    try { lock = await fs.open(lockFile, "wx"); }
-    catch (error) { if (error?.code !== "EEXIST") throw error; await sleep(100); }
-  }
-  if (!lock) throw new Error("Criação concorrente impediu limpar a referência ativa; limpeza parcial pendente.");
-  try {
+  return withAdmission(async () => {
     const activeFile = path.join(ROOT, "active.json");
     const active = await readJson(activeFile).catch(() => null);
     if (active?.job_id === id) await fs.rm(activeFile, { force: true });
-  } finally {
-    await lock.close();
-    await fs.rm(lockFile, { force: true });
-  }
+  });
 }
 
 async function runnerIdentity(id, state) {
@@ -92,9 +81,15 @@ async function terminateRunner(id, state) {
   return !alive(pid);
 }
 
-export async function cancelJob(id) {
+export async function cancelJob(id, pendingOwner = null) {
   return withJobControl(id, async () => {
     const state = await getState(id);
+    if (pendingOwner) {
+      const request = await readJson(path.join(jobDir(id),'request.json'));
+      if (request.thread_id!==pendingOwner || !(state.status==='QUEUED' && state.phase==='waiting' ||
+          state.status==='CANCELLED' && state.cancelled_from==='waiting'))
+        throw Error('O pedido já saiu da espera ou pertence a outro chat. Reconcilie o mesmo job.');
+    }
     if (state.job_id !== id) throw new Error("Identidade do estado do job divergente.");
     if (TERMINAL.has(state.status)) return { job_id: id, status: state.status, confirmed: state.status === "CANCELLED" };
     if (!["QUEUED", "RUNNING"].includes(state.status)) throw new Error(`Estado ${state.status} não permite STOP.`);
@@ -109,7 +104,7 @@ export async function cancelJob(id) {
       if (state.status === "RUNNING" && !state.pid) throw new Error("RUNNING sem PID: encerramento não confirmado.");
       const fresh = await getState(id);
       if (TERMINAL.has(fresh.status)) return { job_id: id, status: fresh.status, confirmed: fresh.status === "CANCELLED" };
-      await setState(id, { ...fresh, status: "CANCELLED", phase: "cancelled", completed_at: new Date().toISOString(), heartbeat_at: new Date().toISOString() });
+      await setState(id, { ...fresh, status: "CANCELLED", phase: "cancelled",cancelled_from:fresh.phase, completed_at: new Date().toISOString(), heartbeat_at: new Date().toISOString() });
       await atomicJson(path.join(jobDir(id), "delivery.json"), { status: "SUPPRESSED_CANCELLED", reason: "STOP confirmado; nenhuma retomada deste job." });
       return { job_id: id, status: "CANCELLED", confirmed: true };
     } catch (error) {
@@ -139,6 +134,8 @@ export async function deleteJob(id) {
       const log = await fs.readFile(path.join(dir, "worker.log"), "utf8").catch(() => "");
       if (log.includes("backup=")) throw new Error("Este job removeu arquivo do repositório e possui backup recuperável; preserve o histórico até restaurar ou arquivar esse dado pessoal.");
       const request = await readJson(path.join(dir, "request.json"));
+      if (request.queue && !(await import('./serial-queue.mjs')).outcomePersisted(id))
+        throw Error('A fila precisa registrar o estado terminal antes da exclusão. Atualize o painel da fila.');
       const recovery = path.join(ROOT, "recovery");
       for (const entry of await fs.readdir(recovery).catch(error => error?.code === "ENOENT" ? [] : Promise.reject(error))) {
         if (!entry.endsWith(".bin.json")) continue;

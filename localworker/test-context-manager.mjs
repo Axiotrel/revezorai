@@ -82,6 +82,14 @@ try {
     assert.equal(await adaptive.prepare(dense, [], { forceCompaction: true }), true);
   }
   assert.equal(adaptive.count, 6);
+  const editor = new ContextManagerC7M(path.join(directory,"edit-evidence"),32768);
+  editor.preserveReadEvidence=true;
+  const sourceLines='source.js [linhas 1-2/2]\n     1 | export const total = value + 2;\n     2 |';
+  const editMessages=[{role:'system',content:'norma'},{role:'user',content:'editar'},
+    {role:'tool',tool_name:'read_file',content:sourceLines},{role:'assistant',content:'recebido'},
+    {role:'tool',tool_name:'search_text',content:'temporário '.repeat(6000)},{role:'assistant',content:'editar o trecho'}];
+  assert.equal(await editor.prepare(editMessages,[],{forceCompaction:true}),true);
+  assert.ok(editMessages.some(m=>m.content.includes(sourceLines)));
   assert.match(dense[2].content, /Decisão necessária/);
   assert.match(dense[2].content, /Decisão 0/);
   assert.equal(await adaptive.prepare(dense, [], { forceCompaction: true }), false);

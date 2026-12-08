@@ -18,7 +18,7 @@ export const handoffSchema = z.object({
 const quote = (s: string) => s.replace(/[\\`*_[\]<>~|]/g, '\\$&');
 const items = (list: string[]) => list.length ? list.map(quote).join(' · ') : 'Nenhuma adicional.';
 
-export function handoffNotice(context, jobId, monitor, status = 'RUNNING') {
+export function handoffNotice(context, jobId, monitor, status = 'RUNNING', admitted = 'RUNNING') {
   const url = monitorUrl(monitor, jobId);
   if (!context) return { status: 'CONTEXT_REQUIRED', instruction: 'Antes da suspensão, informe handoff e thread_id em local_status para este job. Não repita o despacho.' };
   const h = handoffSchema.parse(context);
@@ -32,7 +32,8 @@ export function handoffNotice(context, jobId, monitor, status = 'RUNNING') {
     '**Retomada anterior**', '', previous, '', '**Novo repasse**', '',
     '- Objetivo global — ' + quote(h.goal), '- Objetivo imediato — ' + quote(h.objective),
     '- Ação delegada — ' + quote(h.action),
-    '- Job `' + jobId + '` · RUNNING no despacho.' +
+    '- Job `' + jobId + '` · ' + (admitted==='QUEUED'?'QUEUED na atribuição.':'RUNNING no despacho.') +
+      (admitted==='QUEUED' && status==='RUNNING'?' Execução iniciada.':'') +
       (['COMPLETED','FAILED'].includes(status) ? ' Estado observado: ' + status + ', revisão pendente.' : ''),
     '- Pendências da unidade — ' + items(h.unit_pending),
     '- Até a conclusão definitiva — ' + items(h.global_pending), '',
@@ -64,7 +65,8 @@ export async function checkStop(event) {
   if (state.status === 'CANCELLED') return {};
   if (['FAILED','COMPLETED'].includes(state.status) && (await reviewSnapshotQ8S(state.job_id)).assessment) return {};
   const dispatch = await optionalJson(path.join(dir,'dispatch.json'));
-  if (dispatch?.job_id !== state.job_id || dispatch?.status !== 'RUNNING') throw Error('Despacho sem recibo confirmado.');
+  if (dispatch?.job_id !== state.job_id || dispatch?.status !== (request.queue?'QUEUED':'RUNNING')) throw Error('Despacho sem recibo confirmado.');
+  if (request.queue && !await (await import('./serial-queue.mjs')).confirmedWaiting(state.job_id)) throw Error('Aceite durável da fila não confirmado.');
   if (!pointer.turn_id || !event.turn_id) throw Error('Turno do despacho não confirmado.');
   const context = request.handoff ?? await optionalJson(path.join(dir, 'handoff.json'));
   const fix = reason => event.stop_hook_active
@@ -73,7 +75,7 @@ export async function checkStop(event) {
   if (!context) return fix('Complete o contexto do mesmo job ' + state.job_id + ' por local_status com thread_id e handoff. Use o aviso na mensagem final, sem redelegar.');
   const monitor = await readJson(path.join(ROOT, 'monitor.json'));
   if (!Number.isInteger(monitor.port) || monitor.port < 1 || monitor.port > 65535 || !/^[a-f0-9]{64}$/i.test(monitor.token)) throw Error('Descritor do monitor inválido.');
-  const notice = handoffNotice(context, state.job_id, monitor, state.status);
+  const notice = handoffNotice(context, state.job_id, monitor, state.status,dispatch.status);
   const response = await fetch(monitorUrl(monitor, state.job_id), {redirect:'error',signal:AbortSignal.timeout(1800)});
   await response.body?.cancel();
   if (response.status !== 200 || !response.headers.get('content-type')?.startsWith('text/html')) throw Error('Painel do job indisponível.');

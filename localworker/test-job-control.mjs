@@ -11,7 +11,7 @@ const fixture = await fs.mkdtemp(path.join(os.tmpdir(), "localworker-control-"))
 const canonical = await fs.realpath(fixture);
 let child;
 try {
-  for (const file of ["job-store.mjs", "job-control.mjs", "delivery.mjs"]) await fs.copyFile(path.join(source, file), path.join(fixture, file));
+  for (const file of ["job-store.mjs","serial-queue.mjs","supervisor-review.mjs","job-control.mjs","continuity.mjs","delivery.mjs"]) await fs.copyFile(path.join(source, file), path.join(fixture, file));
   const store = await import(pathToFileURL(path.join(fixture, "job-store.mjs")));
   const { cancelJob, deleteJob } = await import(pathToFileURL(path.join(fixture, "job-control.mjs")));
   const { deliver } = await import(pathToFileURL(path.join(fixture, "delivery.mjs")));

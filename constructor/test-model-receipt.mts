@@ -14,7 +14,7 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   const repo = await fs.mkdtemp(path.join(parent, 'model-receipt-'));
   t.after(async () => {
     assert.equal(path.dirname(await fs.realpath(repo)), parent);
-    await fs.rm(repo, { recursive: true, force: true });
+    await fs.rm(repo, { recursive: true, force: true,maxRetries:6,retryDelay:150 });
   });
   execFileSync('git', ['init', '--quiet', repo], { windowsHide: true });
   await fs.writeFile(path.join(repo, 'soma.cjs'), 'module.exports = (a, b) => a - b;\n');
@@ -31,10 +31,12 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   ];
   const sent = [];
   let mechanical = false;
+  let partial = false;
   let editingCalls = 0;
   const digest = 'e'.repeat(64);
   let samples = 0;
   const server = createServer(async (req, res) => {
+    try {
     if (req.url === '/api/ps') {
       samples++;
       return res.end(JSON.stringify({ models: [{ name: 'fixture:latest', digest, context_length: 32768 }] }));
@@ -50,6 +52,15 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
       editingCalls++;
       const read = payload.messages.find(m=>m.role==='tool' && m.tool_name==='read_file');
       assert.ok(read?.content.includes('a - b'));
+      if (partial && !payload.messages.some(m=>m.role==='tool' && m.content.includes('MARCADOR_FINAL'))) {
+        assert.ok(payload.tools.some(tool=>tool.function.name==='read_file'));
+        return res.end(JSON.stringify({model:'fixture:latest',message:{role:'assistant',content:'',tool_calls:[
+          {function:{name:'read_file',arguments:{path:'soma.cjs',startLine:290,endLine:400}}}]}}));
+      }
+      if (partial) {
+        const extra=payload.messages.filter(m=>m.role==='tool' && m.tool_name==='read_file').at(-1);
+        assert.match(extra.content,/\[linhas 301-\d+\/\d+\]/);
+      }
       assert.deepEqual(payload.tools.map(tool=>tool.function.name).sort(),['edit_file','write_file']);
       return res.end(JSON.stringify({model:'fixture:latest',message:{role:'assistant',content:'',
         tool_calls:[{function:{name:'edit_file',arguments:{path:'soma.cjs',before:'a - b',after:'a + b'}}}]}}));
@@ -65,6 +76,7 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
     res.end(JSON.stringify({ model: 'fixture:latest', message: batch.length ?
       { role: 'assistant', content: '', tool_calls: batch.map(action=>({function:action})) } :
       { role: 'assistant', content: 'Edição e teste finalizados.' }, prompt_eval_count: 150 }));
+    } catch (error) { res.writeHead(400); res.end(String(error.stack)); }
   });
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => server.close());
@@ -118,5 +130,9 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   await assert.rejects(run({...command,args:['-e','process.exit(7)']}),/etapa obrigatória run_authorized_command falhou/);
   assert.match(await fs.readFile(path.join(repo,'soma.cjs'),'utf8'),/a \+ b/);
   assert.equal(editingCalls,2,'validação falha preserva a edição sem chamar o modelo de novo');
+  partial=true;
+  await fs.writeFile(path.join(repo,'soma.cjs'),initial+'// contexto\n'.repeat(308)+'// MARCADOR_FINAL\n');
+  assert.match(await run(command),/exit_code=0/);
+  assert.equal(editingCalls,4,'um trecho novo e uma decisão de edição');
   assert.equal(await sampleLoadedModel('https://invalid.example/', () => assert.fail()), null);
 });

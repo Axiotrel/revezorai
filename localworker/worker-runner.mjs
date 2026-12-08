@@ -9,6 +9,7 @@ import { getState, setState, jobDir, readJson, atomicText, recordLatency } from 
 import { deliver } from "./delivery.mjs";
 import { createFailureTrace } from "./evidence-rendering.mjs";
 import { withJobControl } from "./job-control.mjs";
+import { verifyReservation, promoteNext } from "./serial-queue.mjs";
 
 const id = process.argv[2];
 const dir = jobDir(id);
@@ -48,6 +49,7 @@ async function gitEvidenceK9P(repo) {
 
 async function main() {
   const request = await readJson(path.join(dir, "request.json"));
+  await verifyReservation(id,request);
   const initial = await withJobControl(id, async () => {
     const current = await getState(id);
     if (current.status !== "QUEUED") return null;
@@ -130,6 +132,7 @@ async function main() {
       ...(error?.failure_code === "NO_PROGRESS" ? {failure_code:"NO_PROGRESS"} : {}), completed_at: new Date().toISOString() });
   }
   await recordLatency((Date.now() - started) / 1000);
+  await promoteNext().catch(error=>console.error('Promoção da fila: '+error.message));
   await deliver(id);
 }
 

@@ -11,7 +11,7 @@ const START_A3C = '<!-- LOCALWORKER_GENERATED_START -->';
 const END_A3C = '<!-- LOCALWORKER_GENERATED_END -->';
 const RUNTIME_A3C = [
   'AGENTS.md', 'governance.mjs', 'governance.lock.json', 'install-governance.ps1', 'config.json', 'package.json', 'package-lock.json',
-  'server.mts','server.mjs', 'handoff.mts','handoff.mjs', 'response-contract.mts', 'response-contract.mjs', 'supervisor-review.mts', 'supervisor-review.mjs', 'delegation-policy.mts', 'delegation-policy.mjs', 'continuity.mts', 'continuity.mjs', 'continuity.ps1', 'thread-check.mjs', 'job-store.mjs', 'job-control.mjs', 'context-manager.mjs','progress-guard.mjs', 'worker-core.mts','worker-core.mjs','evidence-rendering.mts','evidence-rendering.mjs',
+  'server.mts','server.mjs', 'handoff.mts','handoff.mjs', 'response-contract.mts', 'response-contract.mjs', 'supervisor-review.mts', 'supervisor-review.mjs', 'delegation-policy.mts', 'delegation-policy.mjs', 'continuity.mts', 'continuity.mjs', 'continuity.ps1', 'thread-check.mjs', 'job-store.mjs','queue-page.mjs','serial-queue.mjs', 'job-control.mjs', 'context-manager.mjs','progress-guard.mjs', 'worker-core.mts','worker-core.mjs','evidence-rendering.mts','evidence-rendering.mjs',
   'worker-runner.mjs', 'delivery.mts','delivery.mjs', 'watchdog.mjs', 'monitor.mjs', 'monitor-page.mjs', 'mcp-config.mjs', 'mcp-call.mjs', 'notify.ps1',
   'install.ps1', 'update-installed.ps1', 'register-watchdog.ps1', 'watchdog-launch.vbs.template',
 ];

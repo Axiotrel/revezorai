@@ -24,6 +24,21 @@ test('migração das configurações em Windows PowerShell 5.1', { skip: process
     '-File', 'constructor/test-worker-config-invariant.ps1'], { cwd: repo, windowsHide: true });
 });
 
+test('instalação da fila exige os módulos do release qualificado', {skip:process.platform!=='win32'},async t=>{
+  const temporary=await mkdtemp(path.join(os.tmpdir(),'queue-governance-'));
+  t.after(()=>rm(temporary,{recursive:true,force:true}));
+  const gate=path.join(temporary,'install-governance.ps1');
+  const lockFile=path.join(temporary,'governance.lock.json');
+  await cp(path.join(repo,'localworker/install-governance.ps1'),gate);
+  const lock=JSON.parse(await readFile(path.join(repo,'localworker/governance.lock.json'),'utf8'));
+  const verify=()=>exec('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',gate,'-CheckQueueContract'],{windowsHide:true});
+  await writeFile(lockFile,JSON.stringify(lock));
+  await verify();
+  lock.files['supervisor.md']='0'.repeat(64);
+  await writeFile(lockFile,JSON.stringify(lock));
+  await assert.rejects(verify(),/Instalacao da fila bloqueada/);
+});
+
 test('seleção pela atribuição do host e leitura dos módulos oficiais', async () => {
   const runId = randomUUID(), threadId = randomUUID();
   const base = { version: 1, runId, repoPath: repo, autonomous: false };

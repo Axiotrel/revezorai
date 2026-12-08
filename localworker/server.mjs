@@ -17,6 +17,7 @@ import { reconcileJob } from "./watchdog.mjs";
 import { cancelJob, deleteJob, withJobControl } from "./job-control.mjs";
 import { authorizeMaintenanceS4W, MaintenancePolicyError, validatedEditError } from "./delegation-policy.mjs";
 import { captureContinuityU6C } from "./continuity.mjs";
+import { enqueue, promoteNext } from "./serial-queue.mjs";
 import { issueReviewReceiptQ8S, recordReviewQ8S } from './supervisor-review.mjs';
 import { prepareResponseContractR8V, ResponseContractErrorR8V } from './response-contract.mjs';
 
@@ -37,10 +38,13 @@ async function gitRoot(repo) {
 function createServer() {
 const server = new McpServer({ name: "local-codex-worker", title: "RevezorAÍ", version: "3.0.0" });
 server.registerTool("local_analyze", {
-  description: "Inicia um job Qwen/Ollama persistente e retorna job_id e RUNNING. Consulte o ID da conversa Codex que faz ESTA chamada (não reutilize ID citado no prompt ou de outro chat) e informe-o em thread_id: a conclusão retomará esse chat na UI. O ID é validado contra o estado local do Codex antes de iniciar. read-only é o padrão; modo write exige autorização na tarefa. Em implementação solicitada, use expect_changes=true e, para arquivos conhecidos, required_change_paths.",
+  description: "Atribui trabalho ao Worker local. Prefira queue.id para obter um job_id durável em QUEUED e acompanhar sua promoção. Clientes legados recebem RUNNING no despacho imediato ou WORKER_BUSY sem nova atribuição. Consulte o ID da conversa Codex que faz ESTA chamada (não reutilize ID citado no prompt ou de outro chat) e informe-o em thread_id: a conclusão retomará esse chat na UI. O ID é validado contra o estado local do Codex antes de iniciar. read-only é o padrão; modo write exige autorização na tarefa. Em implementação solicitada, use expect_changes=true e, para arquivos conhecidos, required_change_paths.",
   inputSchema: z.object({
     repoPath: z.string().min(1).describe("Workspace absoluto"),
     task: z.string().min(1),
+    queue: z.object({id:z.string().uuid(),after:z.array(z.string().uuid()).max(32).optional(),replaces:z.array(z.string().uuid()).max(32).optional(),
+      independence:z.string().trim().min(12).max(1200).optional()}).strict().optional()
+      .describe("Atribuição serial durável. Reutilize o UUID em retry. Na mesma raiz, justifique independência de unidades pendentes. after declara aceite de predecessores já revisados. replaces consolida pendências próprias após cancelamento confirmado."),
     recovery: z.object({previous_job_id:z.string().uuid(), change:z.string().trim().min(12).max(1200)}).strict().optional()
       .describe("Após estagnação reiterada: job anterior e trecho literal da tarefa que documenta a mudança técnica com evidência. A escrita corretiva exige um alvo e validação obrigatória."),
     handoff: handoffSchema.optional().describe("Obrigatório para suspender o Supervisor. previous=null apenas no primeiro despacho. Informe ação/resultado/estado/saldo anteriores, objetivo global/imediato, ação delegada e todas as pendências da unidade e globais. Use handoff.final_message na mensagem final."),
@@ -74,7 +78,7 @@ server.registerTool("local_analyze", {
       timeout_ms: z.number().int().min(1000).max(300000).optional(),
     })).max(32).default([]).describe("Comandos exatos pré-aprovados; em read-only somente comandos explicitamente de leitura, sem shell livre"),
   }),
-}, async ({ repoPath, task, mode, expect_changes, required_change_paths, thread_id, authorized_commands, required_read_paths, required_command_ids, command_sequence, commit_policy, provided_evidence, response_contract, maintenance_supervision, handoff, recovery, finish_after_validation }) => {
+}, async ({ repoPath, task, queue, mode, expect_changes, required_change_paths, thread_id, authorized_commands, required_read_paths, required_command_ids, command_sequence, commit_policy, provided_evidence, response_contract, maintenance_supervision, handoff, recovery, finish_after_validation }) => {
   try {
     if (expect_changes && mode !== "write") throw new RequestRejected("expect_changes exige mode=write");
     if (provided_evidence && mode !== "read-only") throw new RequestRejected("provided_evidence exige read-only; não comprova execução ou alteração");
@@ -111,7 +115,16 @@ server.registerTool("local_analyze", {
     const continuity = codexHome ? await captureContinuityU6C(intent,codexHome) :
       {schema:1,bootId:null,desktopInstance:null,reason:"CODEX_HOME_UNVERIFIABLE"};
     if (handoff && !continuity.originTurnId) throw new RequestRejected("Repasse com suspensão exige vínculo com o turno atual.");
-    const created = await createJob({ ...intent, handoff, recovery, git_root: await gitRoot(repo), continuity });
+    if (queue && !continuity.originTurnId) throw new RequestRejected("Atribuição à fila exige identificação do turno de origem.");
+    const request = { ...intent, handoff, recovery, git_root: await gitRoot(repo), continuity };
+    if (queue) {
+      const admitted = await enqueue({...request,queue});
+      // Retorno durável mesmo se a promoção for interrompida. O watchdog reconcilia.
+      if (!admitted.reused) await promoteNext().catch(error=>console.error("Fila: "+error.message));
+      return reply({...admitted,...(response_contract?{response_contract_version:1}:{}),monitor_url:monitorUrl(monitor,admitted.job_id),monitor_index_url:monitorIndexUrl(monitor),
+        handoff:handoffNotice(handoff,admitted.job_id,monitor,admitted.status,'QUEUED')});
+    }
+    const created = await createJob(request);
     if (created.busy) return reply({ status: "WORKER_BUSY", job_id: created.job_id, monitor_url: monitorUrl(monitor, created.job_id), monitor_index_url: monitorIndexUrl(monitor) });
     const runnerDiagnostic = await fs.open(path.join(jobDir(created.job_id), "runner-stderr.log"), "a");
     const child = spawn(process.execPath, [path.join(root, "worker-runner.mjs"), created.job_id], {
@@ -169,7 +182,7 @@ server.registerTool("local_status", {
       monitorFieldsS6D = {monitor_status:'AVAILABLE',monitor_url:monitorUrl(monitor,job_id),monitor_index_url:monitorIndexUrl(monitor),
         ...(context && snapshot.state.status !== 'CANCELLED' &&
           (await optionalJson(path.join(dir,'dispatch.json')))?.job_id === job_id
-          ? {handoff:handoffNotice(context, job_id, monitor, snapshot.state.status)} : {})};
+          ? {handoff:handoffNotice(context, job_id, monitor, snapshot.state.status,request?.queue?'QUEUED':'RUNNING')} : {})};
     } catch (error) {
       // A UI é recuperável; sua indisponibilidade não invalida o snapshot do job.
       // Não retornar erro bruto: pode conter paths ou capabilities locais.
@@ -189,7 +202,9 @@ server.registerTool("local_monitor", {
   try {
     const monitor = await ensureMonitor();
     const inventory = await inventorySnapshot({ limit: 1 });
-    return reply({ monitor_index_url: monitorIndexUrl(monitor), jobs_retained: inventory.all_total });
+    const queueUrl = new URL(monitorIndexUrl(monitor));
+    queueUrl.pathname='/queue';
+    return reply({ monitor_index_url: monitorIndexUrl(monitor), queue_url:queueUrl.href,jobs_retained: inventory.all_total });
   } catch (error) { return errorReply(error); }
 });
 
@@ -232,10 +247,13 @@ server.registerTool('local_review', {
 
 server.registerTool("local_cancel", {
   description: "Interrompe apenas o runner deste job, confirma seu encerramento e suprime a retomada deste job.",
-  inputSchema: z.object({ job_id: z.string() }),
-}, async ({ job_id }) => {
+  inputSchema: z.object({ job_id: z.string(), pending_owner:z.string().uuid().optional() }),
+}, async ({ job_id, pending_owner }) => {
   try {
-    return reply(await cancelJob(job_id));
+    const request = await readJson(path.join(jobDir(job_id),'request.json'));
+    if (request.queue && !pending_owner) throw new RequestRejected('Para cancelar pendência da fila, informe pending_owner. STOP do desenvolvedor continua disponível no monitor.');
+    if (pending_owner) assertTargetThread(pending_owner,request.repoPath);
+    return reply(await cancelJob(job_id,pending_owner));
   } catch (error) { return errorReply(error); }
 });
 

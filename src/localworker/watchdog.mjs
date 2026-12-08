@@ -43,6 +43,10 @@ export async function reconcileJob(id) {
     const now = Date.now();
     const dir = jobDir(id);
     const state = await getState(id);
+    if (state.status==='QUEUED' && state.phase==='waiting') {
+      const {confirmedWaiting} = await import('./serial-queue.mjs');
+      if (await confirmedWaiting(id)) return {status:'QUEUED',reconciled:false};
+    }
     if (state.status === "CANCELLED") return { status: "SUPPRESSED_CANCELLED", reconciled: false };
     if (await fs.stat(path.join(dir, "cancel-request.json")).then(() => true).catch(() => false)) return { status: "CANCEL_REQUESTED", reconciled: false };
     if (["QUEUED", "RUNNING"].includes(state.status)) {
@@ -106,6 +110,8 @@ async function main() {
     try { await reconcileJob(id); }
     catch (error) { console.error(`watchdog ${id}: ${error?.stack ?? error}`); }
   }
+  try { const {promoteNext} = await import('./serial-queue.mjs'); await promoteNext(); }
+  catch (error) { console.error('Fila: '+error.message); }
   try { await pruneJobHistory(); }
   catch (error) { console.error(`history cleanup: ${error?.stack ?? error}`); }
 }

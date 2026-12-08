@@ -1,7 +1,16 @@
 # Materializa uma unica distribuicao oficial por revisao e perfil Codex.
-param([Parameter(Mandatory)][string]$CodexHome, [string]$ResourceSource, [switch]$VerifyOnly)
+param([string]$CodexHome, [string]$ResourceSource, [switch]$VerifyOnly, [switch]$CheckQueueContract)
 $ErrorActionPreference = 'Stop'
 $lock = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'governance.lock.json') | ConvertFrom-Json
+# Módulos auditados no ZIP oficial da v0.1.18 (agents.md#17). Revisões
+# posteriores podem conservar os mesmos módulos ou ser qualificadas novamente.
+if ($lock.repository -ne 'jcempro/agents.md' -or
+    $lock.files.'shared.md' -ne '345364913549730c78ef0b3172b842c3b9f9f8c5865671922a4bf12eecd68736' -or
+    $lock.files.'supervisor.md' -ne 'd6103b86d24c1e0c5d50d4af2ae04a1a44b2d34fa1a83b6fc38dea826bbd19dd') {
+  throw 'Instalacao da fila bloqueada: contrato de aceite, ordem e continuidade sem release normativo qualificado.'
+}
+if ($CheckQueueContract) { return }
+if (-not $CodexHome) { throw 'CodexHome obrigatorio para materializar ou conferir os recursos.' }
 $destination = Join-Path ([IO.Path]::GetFullPath($CodexHome)) ("governance/jcempro-agents/" + $lock.revision)
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 function Read-VerifiedResource([string]$file, [string]$expected) {

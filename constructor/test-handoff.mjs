@@ -101,6 +101,23 @@ test('recibo MCP e mensagem final Stop no mesmo job, chat e turno', async t => {
   assert.equal((await call('local_status',{job_id:expectedJob})).handoff.final_message,recovered.handoff.final_message);
   assert.equal((await fs.readdir(path.join(root,'jobs'))).filter(x=>x.includes('-')&&!x.startsWith('.')).length,2);
 
+  // Cliente com fila recebe aceite durável enquanto o legado ainda ocupa o Worker.
+  const queueKey=randomUUID();
+  const queuedArgs={...args,handoff:context,queue:{id:queueKey,independence:'Leitura de arquivo distinto, sem depender do resultado da unidade ativa.'}};
+  const queued=await call('local_analyze',queuedArgs);
+  assert.equal(queued.status,'QUEUED');
+  assert.match(queued.handoff.final_message,/QUEUED na atribuição/);
+  assert.deepEqual(await checkStop({...event,last_assistant_message:queued.handoff.final_message}),{});
+  assert.equal((await call('local_analyze',queuedArgs)).job_id,queued.job_id);
+  const api=new URL(queued.monitor_index_url);api.pathname='/api/queue';
+  const inventory=await (await fetch(api)).json();
+  assert.equal(inventory.active.id,expectedJob);
+  assert.equal(inventory.waiting[0].id,queued.job_id);
+  api.pathname='/queue';
+  assert.match(await (await fetch(api)).text(),/Aguardando execução/);
+  api.pathname='/api/job/'+queued.job_id+'/cancel';
+  assert.equal((await (await fetch(api,{method:'POST'})).json()).status,'CANCELLED');
+
   // Migração de dois jobs antigos; um erro com o mesmo texto em outra raiz
   // ou uma consulta read-only nunca deve alterar o saldo da escrita.
   const store = await load('job-store.mjs');

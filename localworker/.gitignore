@@ -3,6 +3,9 @@ jobs/
 active.json
 latency.json
 create.lock
+create.lock.*.tmp
+queue.sqlite*
+admission.sqlite*
 monitor.json
 monitor-start.lock
 history-cleanup.json

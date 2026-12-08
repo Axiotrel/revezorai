@@ -8,6 +8,8 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { JOBS, jobDir, getState, listJobs, readJson, atomicJson, alive } from "./job-store.mjs";
 import { PAGE_M7Q } from "./monitor-page.mjs";
+import { queueSnapshot, swapPending } from './serial-queue.mjs';
+import { QUEUE_PAGE } from './queue-page.mjs';
 import { cancelJob, deleteJob } from "./job-control.mjs";
 import { reviewSnapshotQ8S } from './supervisor-review.mjs';
 
@@ -25,7 +27,7 @@ const WATCHDOG_INTERVAL_MS_M7Q = 60_000;
 const execFileAsync = promisify(execFile);
 
 async function sourceHashM7Q() {
-  const sources = await Promise.all(["monitor.mjs", "monitor-page.mjs", "job-control.mjs", "supervisor-review.mjs", "job-store.mjs"].map(name => fs.readFile(path.join(ROOT_M7Q, name))));
+  const sources = await Promise.all(["monitor.mjs", "monitor-page.mjs","queue-page.mjs","serial-queue.mjs", "job-control.mjs", "supervisor-review.mjs", "job-store.mjs"].map(name => fs.readFile(path.join(ROOT_M7Q, name))));
   const hash=createHash('sha256');for(const bytes of sources)hash.update(bytes);return hash.digest('hex');
 }
 
@@ -167,6 +169,8 @@ async function sampleResourcesM7Q() {
 
 const lastSamples = new Map();
 export function classifyActivity(state, events, resource, files) {
+  if (state.status==='QUEUED' && state.phase==='waiting') return {kind:'QUEUED',reason:'Atribuição aceita. Aguardando a vez na fila.'};
+  if (state.status==='QUEUED' && state.phase==='reserved') return {kind:'RESERVED',reason:'Worker reservado. Aguardando confirmação de início do runner.'};
   if (state.status === "CORRUPT") return { kind: "CORRUPT", reason: state.error ?? "Estado do job ilegível." };
   if (["COMPLETED", "FAILED", "CANCELLED"].includes(state.status)) return { kind: "TERMINAL", reason: `Estado ${state.status}.` };
   const running = state.status === "RUNNING";
@@ -325,6 +329,20 @@ async function serve() {
       const url = new URL(req.url, `http://${HOST_M7Q}`);
       if (url.searchParams.get("token") !== token) { res.writeHead(403).end("Acesso negado"); return; }
       if (url.pathname === "/health") { res.writeHead(200, { "Content-Type": "text/plain" }).end("ok"); return; }
+      if (url.pathname==='/queue' && req.method==='GET') {
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(QUEUE_PAGE); return;
+      }
+      if (url.pathname==='/api/queue' && req.method==='GET') {
+        const snapshot = await queueSnapshot();
+        res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(snapshot)); return;
+      }
+      if (url.pathname==='/api/queue/swap' && req.method==='POST') {
+        try {
+          const result = await swapPending(url.searchParams.get('job'),url.searchParams.get('neighbor'));
+          res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result));
+        } catch(error) { res.writeHead(409,{'Content-Type':'text/plain; charset=utf-8'}).end(error.message); }
+        return;
+      }
       if (url.pathname === "/shutdown" && req.method === "POST") { res.writeHead(200).end("ok"); server.close(); return; }
       if (url.pathname === "/api/jobs" && req.method === "GET") {
         const body = JSON.stringify(await inventorySnapshot({ repo: url.searchParams.get("repo") ?? "",

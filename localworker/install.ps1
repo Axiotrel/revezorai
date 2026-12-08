@@ -13,6 +13,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($MaintenanceId -and $MaintenanceId -notmatch '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$') { throw 'Identidade de manutenção inválida.' }
 $source = $PSScriptRoot
+& (Join-Path $source 'install-governance.ps1') -CheckQueueContract
 $maintenanceRepo = if ($MaintenanceRepo) { (Resolve-Path -LiteralPath $MaintenanceRepo).Path } else { (Resolve-Path -LiteralPath (Join-Path $source '..')).Path }
 if (-not $Target) { $Target = Join-Path $env:USERPROFILE '.codex-local-worker' }
 if (-not $CodexConfig) {
@@ -33,7 +34,7 @@ if (-not $CodexCommand) {
     $CodexCommand = $native.FullName
   }
 }
-$files = @('AGENTS.md','governance.mjs','governance.lock.json','install-governance.ps1','config.json','package.json','package-lock.json','server.mts','server.mjs', 'handoff.mts','handoff.mjs','response-contract.mts','response-contract.mjs','supervisor-review.mts','supervisor-review.mjs','delegation-policy.mts','delegation-policy.mjs','continuity.mts','continuity.mjs','continuity.ps1','thread-check.mjs','job-store.mjs','job-control.mjs','context-manager.mjs','progress-guard.mjs','worker-core.mts','worker-core.mjs','evidence-rendering.mts','evidence-rendering.mjs','worker-runner.mjs','delivery.mts','delivery.mjs','watchdog.mjs','monitor.mjs','monitor-page.mjs','mcp-config.mjs','mcp-call.mjs','notify.ps1')
+$files = @('AGENTS.md','governance.mjs','governance.lock.json','install-governance.ps1','config.json','package.json','package-lock.json','server.mts','server.mjs', 'handoff.mts','handoff.mjs','response-contract.mts','response-contract.mjs','supervisor-review.mts','supervisor-review.mjs','delegation-policy.mts','delegation-policy.mjs','continuity.mts','continuity.mjs','continuity.ps1','thread-check.mjs','job-store.mjs','queue-page.mjs','serial-queue.mjs','job-control.mjs','context-manager.mjs','progress-guard.mjs','worker-core.mts','worker-core.mjs','evidence-rendering.mts','evidence-rendering.mjs','worker-runner.mjs','delivery.mts','delivery.mjs','watchdog.mjs','monitor.mjs','monitor-page.mjs','mcp-config.mjs','mcp-call.mjs','notify.ps1')
 foreach ($exe in @($NodePath,$NpmCommand,$CodexCommand)) {
   if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Executável ausente: $exe" }
 }
