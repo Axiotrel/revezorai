@@ -126,6 +126,12 @@ O agendamento é exato na configuração; execução pontual não é garantida p
 
 Após duas ações sem progresso verificável, o runtime DEVE orientar adaptação com evidências já obtidas, distinção entre implementar e validar e IDs obrigatórios ainda pendentes. A orientação precede o bloqueio e não amplia permissões, zera o contador de estagnação ou autoriza repetir estratégia bloqueada. Persistência de quatro ações sem progresso mantém a interrupção auditável.
 
+Todo o lote de resultados ainda não visto pelo modelo DEVE permanecer literal e contíguo até a próxima inferência, inclusive se o runtime acrescentar uma orientação após o lote. Em escrita obrigatória com as leituras exigidas já cumpridas, duas consultas estéreis devem concentrar a próxima decisão na edição autorizada, na recuperação do checkpoint ou no relato do impedimento. A validação interativa `node --check` sem arquivo DEVE ser recusada antes de criar processo.
+
+Para uma edição com aceite mecânico delimitado, o Supervisor PODE selecionar `finish_after_validation`. O runtime entrega as leituras obrigatórias, limita a escrita ao único alvo e, comprovada sua alteração líquida, executa o único verificador read-only autorizado. Retorna recibo sem inferência adicional após sucesso e preserva o efeito e o diagnóstico se falhar. O commit e o aceite semântico pertencem ao Supervisor. O modo exige compatibilidade com o contrato de saída e as guardas de manutenção. A edição continua sendo inferência local e a `command_sequence` continua inteiramente determinística.
+
+Após duas escritas cognitivas consecutivas encerradas por estagnação no mesmo chat e raiz, o provedor DEVE recusar novo despacho de escrita cognitiva antes de criar o job. A tentativa corretiva exige vínculo com o último job estagnado, evidência da mudança de estratégia, um único alvo declarado e validação obrigatória por comando autorizado. O mesmo mecanismo não pode repetir indefinidamente uma tentativa corretiva que também estagnou. Diagnóstico de leitura e sequência determinística autorizada continuam disponíveis. Preservar o isolamento entre chats, os recibos e a execução já iniciada.
+
 - Comunicação supervisor↔Worker exige equivalência de significado comprovada: traduzir nomes/comandos/abstrações para objetivo, comportamento e resultado, sem presumir compartilhamento de ferramentas ou semântica. Macro, decomposição, risco, direção, integração e qualidade global são responsabilidade do supervisor; microimplementação, investigação delimitada e alternativas técnicas são autonomia do Worker, que pode contribuir com insumos para planejamento sem assumir engenharia global. Menor capacidade cognitiva exige contexto/aceite explícitos, não limitação operacional arbitrária.
 - Recursos nativos ou extensíveis já disponíveis podem ser usados com capacidades e efeitos comprovados, inclusive fora do repositório quando a autorização abranger esse objetivo, preservando fronteiras, SO, privacidade e dados. Não há obrigação de inventar ferramentas ausentes. Operações críticas seguem supervisão proporcionalmente mais intensa, checkpoints prévios ao dano, menor privilégio, validação e rollback quando aplicável; tarefas não críticas mantêm autonomia técnica no microescopo. Acompanhamento ocorre nos checkpoints/eventos pertinentes ao risco, sem polling pago por mera demora. Revisões retroativas corrigem premissas inadequadas sem remover comportamentos válidos.
 - Comando pré-aprovado pode declarar `mode=read-only` e operar em job somente leitura quando o supervisor tiver verificado seus efeitos. O runtime conserva argv exatos sem shell e não infere segurança pelo nome do programa. O padrão do comando é `write`; comandos sem garantia explícita de leitura continuam recusados em job read-only.
@@ -250,29 +256,29 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `27a6750c9ce0bb5d65ff7034a7010c29a07df210b9c769532a18c52ecc39c953` |
 | `src/localworker/package-lock.json` | `55e70aca5313cf73e19f790bc0b030357b31d9d9453e7613d0fc4c9c6a2f868d` |
-| `src/localworker/server.mts` | `4e8f575a1b42b3428b4caa21c60e57539f02847cd89898186eb58b4672f4c544` |
-| `src/localworker/server.mjs` | `9ab1be40d325878dd09e304e291683fd1a506a694c094b741e968d7d6a3db370` |
+| `src/localworker/server.mts` | `bd395076911246b102a776a3204b26c13a32442181457876623b197b78896009` |
+| `src/localworker/server.mjs` | `215d2b1f048e8e90a7e2d26a69e43bc7277b0450681d7c96121047e185e43764` |
 | `src/localworker/handoff.mts` | `6b2399a95be44c862304456ac06ca5ee17710b92ac2e64723d533c16fc138c1e` |
 | `src/localworker/handoff.mjs` | `b5c1b8bad640d39938b281b7d20c25821829ff1a5ae7d3afdabd780277d39316` |
 | `src/localworker/response-contract.mts` | `27bc1ffbf52e32b5758e30922aa400f6e15480db8f50adfc937f770ad226c19e` |
 | `src/localworker/response-contract.mjs` | `17457d13030387d9413523fe40179197e08c6cd9e1133da4ccd4e3604791e1ab` |
 | `src/localworker/supervisor-review.mts` | `3293b645f10bc9270fe5b01ff69b315a72a20a8fce7024c462b3b230209b1d89` |
 | `src/localworker/supervisor-review.mjs` | `53210647454bd3b062f1425749ee19054cd9ede5cdcb2446410cf8fc55988576` |
-| `src/localworker/delegation-policy.mts` | `4d33695342e0ed93fa72646d4119c402e74380e12d9e08c471d6465ee568ccde` |
-| `src/localworker/delegation-policy.mjs` | `b08a0b508f1a1cc852fde01ed7c24b64a5f65c4a41ab1ee0bc51450e1fb6f0d2` |
+| `src/localworker/delegation-policy.mts` | `30b18154680045f66a679c6f6876682a5ca408d1da3edcdc8b7417336ca8d285` |
+| `src/localworker/delegation-policy.mjs` | `4d0f8131fc1834356fd8c0976cd5a2b28e346b8a9221a0e75073699d67f16dff` |
 | `src/localworker/continuity.mts` | `8863572d25d32a632dc1fde2dd91836edb6c061c81c37ee0891d53ecfd11b258` |
 | `src/localworker/continuity.mjs` | `739301ccb005e09927875cfdd4ca0199099978895ecdbf6abfbf9d39968e682c` |
 | `src/localworker/continuity.ps1` | `85f51151ba955a5abcc84ebb8a729fbe32d85a7c562705c4e7fa27826f0bc47c` |
 | `src/localworker/thread-check.mjs` | `83683a14a1f451f20d2761eac851522241e870366b1b25be2582ccfeacddbb79` |
-| `src/localworker/job-store.mjs` | `e5bdd9129ac074530fe33d1fc6bbeb11f1f51d5953633b9b80519e0f5b00028a` |
+| `src/localworker/job-store.mjs` | `a3a1c6c65dc41e5ee76c922c585a9152a92045e0ff3f03fd1a3d586c08065a62` |
 | `src/localworker/job-control.mjs` | `627b26ae4028e3e3435b89653d48a8f954f07eae1a9e5b6bc23d4ddcc1eeeca1` |
-| `src/localworker/context-manager.mjs` | `addcc0cf78334908092424403b930782430a2e411fafd79ae64ff3cd43433f6d` |
+| `src/localworker/context-manager.mjs` | `6768637eb00ad1870a8d0fd84afb3381527667d7ca09e6977b616432ea0724ae` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `340758c31ebf7750b08af1d419bd14f47a98db431157e6f3f5aaffe4ffd16ff5` |
-| `src/localworker/worker-core.mjs` | `340758c31ebf7750b08af1d419bd14f47a98db431157e6f3f5aaffe4ffd16ff5` |
+| `src/localworker/worker-core.mts` | `8cc98a56ebad7c439c10ee33c0e27d6e12d7a22e876a8724605e8a5ff448c83c` |
+| `src/localworker/worker-core.mjs` | `8cc98a56ebad7c439c10ee33c0e27d6e12d7a22e876a8724605e8a5ff448c83c` |
 | `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
 | `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
-| `src/localworker/worker-runner.mjs` | `6d714ab60ded0b99d4631cd00a6d2ff56c2acaa3e3479655e1579c3f1f16f5a4` |
+| `src/localworker/worker-runner.mjs` | `26489722fa3b4d494e41a7e4b64d76255fba815977ee9f11769cc7f6c2955ea2` |
 | `src/localworker/delivery.mts` | `cad3fc68586d2fb0ebbbf34684f1e50295a38d908b263e4e2702eb72aa10fc02` |
 | `src/localworker/delivery.mjs` | `cad3fc68586d2fb0ebbbf34684f1e50295a38d908b263e4e2702eb72aa10fc02` |
 | `src/localworker/watchdog.mjs` | `e1e2097128d3a171320037eba966cdf949569cb6fd2f1da0d580a6dcc412a99e` |

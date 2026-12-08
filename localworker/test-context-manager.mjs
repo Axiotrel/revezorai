@@ -66,6 +66,12 @@ try {
   const pendingDense = JSON.stringify(dense);
   assert.equal(await adaptive.prepare(dense, [], {}), false);
   assert.equal(JSON.stringify(dense), pendingDense, "evidência recém-lida deve chegar ao modelo");
+  const batch = structuredClone(dense);
+  batch.push({role:"tool",tool_name:"read_file",content:"dep.js\n" + "export ".repeat(1000)},
+    {role:"user",content:"ADAPTACAO OPERACIONAL: reutilize as duas leituras."});
+  const unseen = structuredClone(batch);
+  assert.equal(await adaptive.prepare(batch, [], {forceCompaction:true}), false);
+  assert.deepEqual(batch, unseen, "uma orientação posterior não confirma o recebimento das duas leituras");
   dense.push({ role: "assistant", content: "Evidência examinada; decisão mantida." });
   assert.equal(await adaptive.prepare(dense, [], {}), true);
   assert.match(dense[2].content, /Decisão necessária/);

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
@@ -31,7 +33,13 @@ test('recibo MCP e mensagem final Stop no mesmo job, chat e turno', async t => {
   history.prepare("INSERT INTO thread_turns VALUES (?,?,'inProgress',NULL,1,1)").run(thread,turn);
   history.close();
   // Isola observação de hardware e execução do modelo; MCP, persistência, hook e HTTP são reais.
-  await fs.writeFile(path.join(root,'continuity.ps1'),"Write-Output '{\"schema\":1,\"bootId\":\"test\",\"desktopInstance\":\"test\"}'");
+  // A autoridade do chat/turno continua sendo o SQLite real. A observação
+  // sintética de hardware não deve depender de iniciar PowerShell em 15 s.
+  const continuity = path.join(root,'continuity.mjs');
+  const native = await fs.readFile(continuity,'utf8');
+  const observe = 'const observation=await observeContinuityU6C();';
+  assert.ok(native.includes(observe));
+  await fs.writeFile(continuity,native.replace(observe,'const observation={schema:1,bootId:"test",desktopInstance:"test"};'));
   await fs.writeFile(path.join(root,'worker-runner.mjs'),'// runner inerte nesta fixture\n');
   await fs.writeFile(path.join(root,'config.json'),JSON.stringify({governance_dir:path.resolve(source,'../.ia.rules/resources/execution-role')}));
   await fs.writeFile(path.join(root,'watchdog.mjs'),'export async function reconcileJob() {}\n');
@@ -92,4 +100,59 @@ test('recibo MCP e mensagem final Stop no mesmo job, chat e turno', async t => {
   assert.deepEqual(await checkStop({...event,last_assistant_message:recovered.handoff.final_message}),{});
   assert.equal((await call('local_status',{job_id:expectedJob})).handoff.final_message,recovered.handoff.final_message);
   assert.equal((await fs.readdir(path.join(root,'jobs'))).filter(x=>x.includes('-')&&!x.startsWith('.')).length,2);
+
+  // Migração de dois jobs antigos; um erro com o mesmo texto em outra raiz
+  // ou uma consulta read-only nunca deve alterar o saldo da escrita.
+  const store = await load('job-store.mjs');
+  await store.setState(expectedJob,{...await store.getState(expectedJob),status:'COMPLETED'});
+  const write = {...args,mode:'write',expect_changes:true,required_change_paths:['soma.cjs']};
+  const markStagnant = async id => {
+    await store.setState(id,{...await store.getState(id),status:'FAILED',error_kind:'WORKER_INCOMPLETE',failure_code:'NO_PROGRESS'});
+  };
+  const older = await store.createJob(write);
+  await markStagnant(older.job_id);
+  const newer = await store.createJob(write);
+  await store.setState(newer.job_id,{...await store.getState(newer.job_id),status:'FAILED',error_kind:'WORKER_INCOMPLETE'});
+  await fs.writeFile(path.join(root,'jobs',newer.job_id,'error.txt'),'WORKER_INCOMPLETE: Error: WORKER_INCOMPLETE: ausência de progresso verificável em quatro ações; última estratégia read_file');
+  const interleaved = await store.createJob({...args,mode:'read-only'});
+  await store.setState(interleaved.job_id,{...await store.getState(interleaved.job_id),status:'COMPLETED'});
+  const pointer = path.join(root,'handoffs',thread+'.json');
+  await fs.writeFile(pointer,JSON.stringify({job_id:interleaved.job_id,turn_id:turn}));
+  const beforeJobs = await store.listJobs();
+  await assert.rejects(call('local_analyze',write),/WORKER_REQUEST_REJECTED.*Escritas estagnadas/s);
+  assert.deepEqual(await store.listJobs(),beforeJobs);
+  assert.equal(JSON.parse(await fs.readFile(pointer,'utf8')).job_id,interleaved.job_id);
+  const diagnostic = await store.createJob({...args,mode:'read-only'});
+  await store.setState(diagnostic.job_id,{...await store.getState(diagnostic.job_id),status:'COMPLETED'});
+  const independent = await store.createJob({...write,thread_id:randomUUID()});
+  await markStagnant(independent.job_id);
+  await assert.rejects(store.createJob(write),/Escritas estagnadas/);
+  const change = 'Aplicar a edição única e validar a soma com o teste independente.';
+  const correction = {...write,task:change,recovery:{previous_job_id:newer.job_id,change},finish_after_validation:true,commit_policy:'supervisor',
+    authorized_commands:[{id:'soma',mode:'read-only',program:process.execPath,args:['--test','soma.test.cjs'],description:'Verificar soma'}],required_command_ids:['soma']};
+  await assert.rejects(store.createJob({...correction,recovery:{previous_job_id:older.job_id,change}}),/Escritas estagnadas/);
+  const corrective = await call('local_analyze',correction);
+  assert.equal(corrective.status,'RUNNING');
+  assert.equal((await store.readJson(path.join(store.jobDir(corrective.job_id),'request.json'))).finish_after_validation,true);
+  await markStagnant(corrective.job_id);
+  await assert.rejects(store.createJob({...correction,recovery:{previous_job_id:corrective.job_id,change}}),/também estagnou/);
+  const proof = {...args,task:change,mode:'read-only',recovery:{previous_job_id:corrective.job_id,change},
+    command_sequence:['soma'],required_command_ids:['soma'],authorized_commands:correction.authorized_commands.map(c=>({...c,mode:'read-only'}))};
+  const failedProof = await store.createJob(proof);
+  await store.setState(failedProof.job_id,{...await store.getState(failedProof.job_id),status:'FAILED'});
+  await assert.rejects(store.createJob(write),/também estagnou/);
+  const sequence = await store.createJob(proof);
+  await store.setState(sequence.job_id,{...await store.getState(sequence.job_id),status:'COMPLETED'});
+  const unguarded = await store.createJob(write);
+  const legacyDir = path.join(root,'jobs',unguarded.job_id);
+  await fs.writeFile(path.join(legacyDir,'request.json'),JSON.stringify(write));
+  await fs.copyFile(path.join(source,'worker-runner.mjs'),path.join(root,'worker-runner.mjs'));
+  await fs.copyFile(path.join(source,'AGENTS.md'),path.join(root,'AGENTS.md'));
+  await fs.writeFile(path.join(root,'delivery.mjs'),'export async function deliver() {}');
+  await promisify(execFile)(process.execPath,[path.join(root,'worker-runner.mjs'),unguarded.job_id],{env,windowsHide:true,timeout:30000});
+  const refused = await store.getState(unguarded.job_id);
+  assert.equal(refused.error_kind,'WORKER_INCOMPLETE');
+  assert.equal(refused.step,0);
+  assert.equal(refused.completed_tools,0);
+  assert.match(await fs.readFile(path.join(legacyDir,'error.txt'),'utf8'),/provedor MCP anterior/);
 });

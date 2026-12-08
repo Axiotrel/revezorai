@@ -133,6 +133,96 @@ export async function activeJob(runtimeRoot = ROOT) {
   }
 }
 
+// A admissão acontece sob create.lock. O ponteiro do chat carrega apenas a
+// última escrita e o saldo anterior; consultas e outros chats não o consomem.
+export class DispatchRecoveryRequired extends Error {}
+
+async function optionalRecord(file) {
+  try { return await readJson(file); }
+  catch (error) { if (error.code === "ENOENT") return null; throw error; }
+}
+
+const emptyWriteHistory = () => ({count:0, last_failed:null, corrective_failed:false});
+const sameWriteScope = (prior, request) => prior?.thread_id === request.thread_id &&
+  prior.mode === "write" && prior.expect_changes !== false && !path.relative(prior.repoPath, request.repoPath);
+
+async function observedWriteOutcome(id, deterministic, state) {
+  if (state?.status === "COMPLETED") return "completed";
+  if (state?.status !== "FAILED" || state.error_kind !== "WORKER_INCOMPLETE" || deterministic) return null;
+  if (state.failure_code) return state.failure_code === "NO_PROGRESS" ? "stagnant" : null;
+  // Compatibilidade com runners anteriores ao código estruturado. Só o
+  // prefixo emitido pelo runtime, nunca prosa do modelo ou diagnóstico livre.
+  const file = await fs.open(path.join(jobDir(id),"error.txt"),"r");
+  try {
+    const prefix = Buffer.alloc(240);
+    const {bytesRead} = await file.read(prefix);
+    return prefix.toString("utf8",0,bytesRead).startsWith("WORKER_INCOMPLETE: Error: WORKER_INCOMPLETE: ausência de progresso verificável em quatro ações;") ? "stagnant" : null;
+  } finally { await file.close(); }
+}
+
+async function writeHistory(pointer, request) {
+  const saved = pointer?.write_progress;
+  if (!pointer || saved && path.relative(saved.repo, request.repoPath)) return emptyWriteHistory();
+  if (saved) {
+    const history = saved.history;
+    if (!saved.pending) return history;
+    const dir = jobDir(saved.pending);
+    const prior = await optionalRecord(path.join(dir,"request.json"));
+    if (saved.verifies_recovery && prior?.thread_id === request.thread_id && !path.relative(prior.repoPath,request.repoPath)) {
+      const state = await optionalRecord(path.join(dir,"state.json"));
+      return state?.job_id === saved.pending && state.status === "COMPLETED" ? emptyWriteHistory() : history;
+    }
+    if (!sameWriteScope(prior,request)) return history;
+    const outcome = await observedWriteOutcome(saved.pending,prior.command_sequence?.length,await optionalRecord(path.join(dir,"state.json")));
+    if (outcome === "completed") return emptyWriteHistory();
+    if (outcome === "stagnant") return {count:Math.min(history.count+1,2),last_failed:saved.pending,
+      corrective_failed:history.corrective_failed || history.count >= 2 && Boolean(prior.recovery)};
+    return history;
+  }
+  // Uma só migração por índice antigo. Consultas intercaladas não apagam as
+  // falhas e estados de outros chats nem precisam ser abertos.
+  const candidates = [];
+  for (const id of await listJobs()) {
+    const dir = jobDir(id);
+    const prior = await optionalRecord(path.join(dir,"request.json"));
+    if (!sameWriteScope(prior,request)) continue;
+    const state = await optionalRecord(path.join(dir,"state.json"));
+    if (state?.job_id === id && state.created_at) candidates.push({id,state,
+      deterministic:Boolean(prior.command_sequence?.length),corrective:Boolean(prior.recovery)});
+  }
+  candidates.sort((a,b)=>b.state.created_at.localeCompare(a.state.created_at));
+  const history = emptyWriteHistory();
+  for (const {id,deterministic,corrective,state} of candidates) {
+    const outcome = await observedWriteOutcome(id,deterministic,state);
+    if (outcome === "completed") break;
+    if (outcome !== "stagnant") continue;
+    history.last_failed ??= id;
+    history.corrective_failed ||= corrective;
+    if (++history.count === 2) break;
+  }
+  return history;
+}
+
+async function admitWrite(request, history) {
+  if (history.count < 2 || request.mode !== "write" || request.command_sequence?.length) return;
+  if (history.corrective_failed) {
+    const receipt = await optionalRecord(path.join(jobDir(history.last_failed),"runtime.json"));
+    let updated = false;
+    for (const name of ["worker-core.mjs","context-manager.mjs","progress-guard.mjs"]) {
+      const prior = receipt?.files?.[name];
+      if (prior && prior !== createHash("sha256").update(await fs.readFile(path.join(ROOT,name))).digest("hex")) updated = true;
+    }
+    if (!updated) throw new DispatchRecoveryRequired(
+      `Correção cognitiva também estagnou. Último job: ${history.last_failed}. Corrija o impedimento e valide-o com command_sequence autorizada. Em read-only, vincule recovery ao job e exija os comandos verificadores em required_command_ids.`);
+  }
+  if (request.expect_changes === false || request.recovery?.previous_job_id !== history.last_failed ||
+      !request.recovery?.change?.trim() || !request.task.includes(request.recovery.change) ||
+      request.required_change_paths?.length !== 1 || !request.required_command_ids?.length ||
+      !request.required_command_ids.every(id => request.authorized_commands?.some(c => c.id === id))) {
+    throw new DispatchRecoveryRequired(`Escritas estagnadas neste chat. Último job: ${history.last_failed}. Reaproveite os resultados. Uma correção cognitiva requer recovery.previous_job_id, recovery.change com evidência concreta, um alvo e validação obrigatória autorizada. Diagnóstico read-only e command_sequence continuam disponíveis.`);
+  }
+}
+
 export async function createJob(request) {
   await fs.mkdir(JOBS, { recursive: true });
   let handle;
@@ -159,11 +249,24 @@ export async function createJob(request) {
     // Um ponteiro por chat; o pedido do job mantém a evidência sob sua retenção normal.
     // Grave antes de criar o job: falha do índice nunca deixa um runner sem recibo.
     if (JOB_ID_J4R.test(request.thread_id)) {
-      await atomicJson(path.join(ROOT, "handoffs", request.thread_id + ".json"),
-        { job_id, turn_id: request.continuity?.originTurnId ?? null });
+      const pointer = path.join(ROOT, "handoffs", request.thread_id + ".json");
+      const previous = await optionalRecord(pointer);
+      const history = await writeHistory(previous, request);
+      if (previous && !previous.write_progress) {
+        await atomicJson(pointer,{...previous,write_progress:{repo:request.repoPath,history,pending:null}});
+      }
+      await admitWrite(request, history);
+      const verifiesRecovery = history.count >= 2 && request.mode === "read-only" &&
+        request.recovery?.previous_job_id === history.last_failed && request.recovery.change?.trim() &&
+        request.task.includes(request.recovery.change) && request.required_command_ids?.length > 0 &&
+        request.required_command_ids.every(id => request.command_sequence?.includes(id) &&
+          request.authorized_commands?.some(command => command.id === id && command.mode === "read-only"));
+      const track = verifiesRecovery || request.mode === "write" && request.expect_changes !== false;
+      await atomicJson(pointer, { job_id, turn_id: request.continuity?.originTurnId ?? null,
+        write_progress:{repo:request.repoPath, history, pending:track ? job_id : null, verifies_recovery:Boolean(verifiesRecovery)} });
     }
     await fs.mkdir(dir);
-    await atomicJson(path.join(dir, "request.json"), request);
+    await atomicJson(path.join(dir, "request.json"), {...request, dispatch_progress_version:1});
     await setState(job_id, { job_id, status: "QUEUED", created_at: new Date().toISOString(), pid: null, heartbeat_at: null });
     await atomicJson(path.join(dir, "delivery.json"), { status: "PENDING" });
     await atomicJson(path.join(ROOT, "active.json"), { job_id });

@@ -17,6 +17,21 @@ const execFileS4W = promisify(execFile);
 const foldS4W = (value        ) => process.platform === 'win32' ? value.toLowerCase() : value;
 
 export class MaintenancePolicyError extends Error {}
+// Modo opt-in: apenas o conteúdo de uma edição requer inferência.
+export function validatedEditError(request) {
+  if (!request.finish_after_validation) return null;
+  const commands = request.authorized_commands ?? [];
+  if (request.mode !== "write" || !request.expect_changes || request.required_change_paths?.length !== 1 ||
+      request.commit_policy !== "supervisor" || request.required_command_ids?.length !== 1 ||
+      commands.length !== 1 || commands[0].id !== request.required_command_ids[0] || commands[0].mode !== "read-only" ||
+      request.command_sequence?.length || request.response_contract || request.provided_evidence) {
+    return "finish_after_validation exige edição obrigatória de um alvo, um verificador read-only obrigatório, commit do supervisor e saída por recibo.";
+  }
+  if (request.maintenance_supervision && !request.task.includes("finish_after_validation")) {
+    return "Inclua finish_after_validation na tarefa vinculada ao hash da manutenção supervisionada.";
+  }
+  return null;
+}
 const rejectS4W = (text        )        => { throw new MaintenancePolicyError(text); };
 /** Ordem de chaves estável; não aceita valores ambíguos/NaN em um vínculo de escopo. */
 export function canonicalS4W(value     )         {

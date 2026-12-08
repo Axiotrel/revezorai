@@ -14,7 +14,7 @@ import { jobDir, atomicJson } from "./job-store.mjs";
 import {prepareResponseContractR8V,ResponseContractErrorR8V} from './response-contract.mjs';
 import { ContextManagerC7M, ContextOverflowC7M } from "./context-manager.mjs";
 import { ProgressGuardP6R, failureClassP6R } from "./progress-guard.mjs";
-import { authorizeMaintenanceS4W, checkActionS4W, MaintenancePolicyError, normalizedEvidenceS4W } from "./delegation-policy.mjs";
+import { authorizeMaintenanceS4W, checkActionS4W, MaintenancePolicyError, normalizedEvidenceS4W, validatedEditError } from "./delegation-policy.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -381,6 +381,13 @@ async function runCheckedCommand(repo, program, args) {
   }
   if (args.some(a => /[\r\n]/.test(a))) throw new ToolRejected("Argumento multilinha recusado");
   if (program === "node" && !(args[0] === "--check" || args[0] === "--test")) throw new ToolRejected("node limitado a --check/--test");
+  if (program === "node" && args[0] === "--check") {
+    const target = args.length === 2 ? args[1] : args.length === 3 && args[1] === "--" ? args[2] : "";
+    if (!target.trim() || target === "-" || args.length === 2 && target.startsWith("-")) {
+      throw new ToolRejected("node --check exige um arquivo relativo do repositório; entrada por stdin não está disponível.");
+    }
+    await safeRepoPath(repo, target);
+  }
   if (program === "npm" && !(args[0] === "test" || args[0] === "run")) throw new ToolRejected("npm limitado a test/run");
   if (program === "git" && !(args[0] === "status" || args[0] === "diff")) throw new ToolRejected("git limitado a status/diff");
   const executable = program === "npm" ? process.execPath : program;
@@ -1498,6 +1505,10 @@ export async function runLocalAnalysis(repoPath, task, mode = "read-only", onPro
   const requiredReads = contract.required_read_paths ?? [];
   const requiredCommands = contract.required_command_ids ?? [];
   const commandSequence = contract.command_sequence ?? [];
+  const validatedEdit = contract.finish_after_validation === true;
+  const invalidEdit = validatedEditError({...contract, task, mode, expect_changes:expectChanges, required_change_paths:requiredChangePaths,
+    authorized_commands:authorizedCommands, commit_policy:requireCommits ? "worker" : "supervisor"});
+  if (invalidEdit) throw new WorkerIncompleteError(invalidEdit);
   const suppliedEvidence = normalizedEvidenceS4W(contract.provided_evidence);
   const responseContract=prepareResponseContractR8V(contract.response_contract,{...contract,mode,provided_evidence:suppliedEvidence,authorized_commands:authorizedCommands});
   if (suppliedEvidence !== undefined && (mode !== "read-only" || expectChanges ||
@@ -1580,6 +1591,7 @@ REGRAS OPERACIONAIS ADICIONAIS:
 - Alterações obrigatórias neste job: ${expectChanges ? "sim; implemente antes da resposta final" : "não especificado"}.
 - Arquivos que precisam de mudança líquida neste job: ${requiredChangePaths.length ? requiredChangePaths.join(", ") : "nenhum alvo declarado"}.
 - Leituras obrigatórias comprováveis: ${JSON.stringify(requiredReads)}. Comandos obrigatórios: ${JSON.stringify(requiredCommands)}.
+${validatedEdit ? "As leituras obrigatórias são entregues pelo runtime. Use as evidências para editar o único alvo. O runtime fará a validação e devolverá o recibo após a edição." : ""}
 - Comandos exatos autorizados para este job: ${authorizedCommands.length ? JSON.stringify(authorizedCommands.map(({ id, description, mode, network }) => ({ id, description, mode: mode ?? "write", network: Boolean(network) }))) : "nenhum"}. Use somente run_authorized_command com um ID listado; não invente argumentos.
 - Alterações só são permitidas quando a tarefa recebida as autorizar; preserve arquivos pessoais e dados existentes.
 ${suppliedEvidence ? '- Use a evidência fornecida e cite sua origem; sem requisitos explícitos de inspeção, não repita ferramentas apenas para analisar esses dados. Leituras/comandos obrigatórios declarados continuam exigidos.' : '- Use obrigatoriamente as ferramentas fornecidas para estabelecer fatos sobre o repositório.'}
@@ -1668,6 +1680,8 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
   const commitContext = { preserveCommandOutputD8O:Boolean(commandSequence.length), failedValidations, initiallyDirty: mode === "write" ? await initiallyDirtyPaths(repo) : new Set(),
     touched: new Set(), required: new Set(requiredChangePaths.map(ownedPath)), commits: 0 };
   const progressGuard = new ProgressGuardP6R();
+  let focusNextEdit = false;
+  let validatedFingerprint = null;
   let evidenceBytes = 0;
   const requiredHashes = new Map();
   for (const requiredPath of requiredChangePaths) requiredHashes.set(requiredPath, await fileFingerprint(repo, requiredPath));
@@ -1686,7 +1700,8 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
     return unchanged;
   };
 
-  const executionSteps = commandSequence.length ? commandSequence.length + 1 : stepLimit;
+  const executionSteps = commandSequence.length ? commandSequence.length + 1 : stepLimit + (validatedEdit ? 2 + Number(requiredReads.length > 0) : 0);
+  let cognitiveSteps = 0;
   for (let step = 0; step < executionSteps; step++) {
     await onProgress({ phase: "step", step: step + 1 });
     if (expectChanges && successfulMutations === 0 && step + 1 === WRITE_NUDGE_STEP) {
@@ -1714,8 +1729,28 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
       availableTools = availableTools.filter(tool => !new Set(["repo_tree", "list_dir"]).has(tool.function.name));
     }
     if (!contextManager.checkpoints.length) availableTools = availableTools.filter(tool => tool.function.name !== "context_recall");
+    const editingDecision = focusNextEdit;
+    focusNextEdit = false;
+    if (editingDecision) {
+      availableTools = availableTools.filter(tool => ["edit_file", "write_file", "move_file", "delete_file",
+        "run_authorized_command", "context_recall"].includes(tool.function.name));
+    }
     if(responseContract?.format||responseRejectionsR8V.length)availableTools=[];
-    if (!commandSequence.length) {
+    let scriptedCalls = null;
+    if (validatedEdit) {
+      availableTools = availableTools.filter(tool => ["write_file","edit_file"].includes(tool.function.name) ||
+        READ_ONLY_TOOLS.has(tool.function.name) && tool.function.name !== "delegate_readonly_subagent");
+      const pendingReads = requiredReads.filter(relative => !completedReads.has(ownedPath(relative)));
+      if (pendingReads.length) scriptedCalls = pendingReads.map(relative=>({function:{name:"read_file",arguments:{path:relative}}}));
+      else if (successfulMutations && !(await unchangedRequiredPaths()).length) {
+        if (validatedFingerprint && validatedFingerprint !== await fileFingerprint(repo,requiredChangePaths[0])) {
+          throw new WorkerIncompleteError("WORKER_INCOMPLETE: alvo mudou após validação; recibo não cobre o estado atual.");
+        }
+        scriptedCalls = validatedFingerprint ? [] : [{function:{name:"run_authorized_command",arguments:{id:requiredCommands[0]}}}];
+      }
+    }
+    if (!commandSequence.length && !scriptedCalls) {
+      if (++cognitiveSteps > stepLimit) break;
       const ramSample = resourceBudgetR8N(os.availableParallelism(), os.totalmem(), os.freemem());
       const gpuSample = await gpuMemoryBudgetR8N();
       await contextManager.prepare(messages, availableTools, { ram: ramSample, gpu: gpuSample,
@@ -1728,7 +1763,11 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
     if(responseContract?.format||responseRejectionsR8V.length)availableTools=[];
     let response;
     const nextCommand = commandSequence.find(id => !completedCommands.has(id));
-    if (commandSequence.length) {
+    if (scriptedCalls) {
+      await onProgress({phase:"validated_edit_step", step:step+1, operation:scriptedCalls[0]?.function.name ?? "receipt"});
+      response = {message:scriptedCalls.length ? {role:"assistant",content:"",tool_calls:scriptedCalls} :
+        {role:"assistant",content:`Edição por inferência local. Alvo validado: ${requiredChangePaths[0]}.\n${commandReceipts.join("\n\n")}`}};
+    } else if (commandSequence.length) {
       response = { message: nextCommand
         ? { role: "assistant", content: "", tool_calls: [{function:{name:"run_authorized_command",arguments:{id:nextCommand}}}] }
         : { role: "assistant", content: `RESULTADO DETERMINÍSTICO\n${commandReceipts.join("\n\n")}` } };
@@ -1746,7 +1785,7 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
         await onProgress({ phase: "context_recovery", reason: "recusa de contexto; histórico reduzido antes da nova chamada", attempt: recovery + 1 });
       }
     }
-    if (!commandSequence.length) await contextManager.observed(response?.prompt_eval_count,
+    if (!commandSequence.length && !scriptedCalls) await contextManager.observed(response?.prompt_eval_count,
       { ram: os.freemem(), gpu: await gpuMemoryBudgetR8N() }, onProgress);
 
     const message = response?.message;
@@ -1767,6 +1806,9 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
 
     if (calls.length === 0) {
       const finalText = String(message.content ?? "").trim();
+      if (editingDecision && /^NEEDS_SUPERVISOR\b/u.test(finalText)) {
+        throw new SupervisorCheckpointError(compact(finalText, MAX_FINAL_CHARS));
+      }
       const rejectedDraft = contextManager.rejectedDraft(message);
 
       // Impede resposta "de cabeça" sem examinar o repo.
@@ -1869,9 +1911,15 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
     }
 
     messages.push(message);
-
+    let adaptation = null;
     for (const call of calls) {
       const toolName = call?.function?.name ?? "unknown";
+      if (adaptation && !commandSequence.length && READ_ONLY_TOOLS.has(toolName)) {
+        // Entregue a orientação antes de cobrar outras consultas do mesmo lote.
+        messages.push({role:"tool",tool_name:toolName,content:"Consulta adiada, sem execução. Reavalie a necessidade após a orientação de adaptação."});
+        await onProgress({phase:"strategy_deferred",step:step+1,tool:toolName});
+        continue;
+      }
       let args = {};
       try { args = parseArguments(call?.function?.arguments); } catch {}
       const resource = typeof args.path === "string" ? args.path :
@@ -1886,10 +1934,19 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
         : toolName === "run_command" && ["node", "npm"].includes(args.program)
           ? `comando:${JSON.stringify([args.program, args.args])}` : null;
       const beforeAction = await actionStateFingerprint();
+      const verifyingEdit = scriptedCalls && toolName === "run_authorized_command";
+      const candidateFingerprint = verifyingEdit ? await fileFingerprint(repo,requiredChangePaths[0]) : null;
       const blockedReason = progressGuard.before(toolName, args, beforeAction);
       let actionError = null;
 
       try {
+        if (!scriptedCalls && (editingDecision || validatedEdit) && !availableTools.some(tool => tool.function.name === toolName)) {
+          throw new ToolRejected("Ferramenta fora desta decisão de edição. Use as evidências entregues ou informe o impedimento exato.");
+        }
+        if (validatedEdit && ["write_file","edit_file"].includes(toolName) &&
+            (typeof args.path !== "string" || path.relative(path.resolve(repo,args.path),path.resolve(repo,requiredChangePaths[0])) !== "")) {
+          throw new ToolRejected("A edição validada só autoriza o alvo declarado.");
+        }
         if (supervision) {
           try { if(checkActionS4W(supervision,toolName,args,authorizedCommands,supervisedEffectAttempts)) supervisedEffectAttempts++; }
           catch(error) {
@@ -1981,6 +2038,13 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
           Number.isSafeInteger(args.entry_index) ? { checkpoint_id: args.checkpoint_id, entry_index: args.entry_index } : {}),
         diagnostic, failure_class: actionError ? assessment.kind : null, progress: assessment.progress,
         stagnant_actions: assessment.stagnant_actions });
+      if (scriptedCalls && actionError) throw new WorkerIncompleteError(`WORKER_INCOMPLETE: etapa obrigatória ${toolName} falhou. ${compact(result,4000)}`);
+      if (verifyingEdit) {
+        if (!beforeAction || beforeAction !== afterAction || candidateFingerprint !== await fileFingerprint(repo,requiredChangePaths[0])) {
+          throw new WorkerIncompleteError("WORKER_INCOMPLETE: estado mudou durante a validação read-only.");
+        }
+        validatedFingerprint = candidateFingerprint;
+      }
 
       messages.push({
         role: "tool",
@@ -1989,14 +2053,18 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
       });
       if(assessment.stagnant_actions===2){
         const pendingCommands=requiredCommands.filter(id=>!completedCommands.has(id));
-        messages.push({role:"user",content:`ADAPTACAO OPERACIONAL: duas ações sem progresso verificável. Abandone a estratégia atual e reutilize evidências já lidas. ${mode==="write"&&!successfulMutations?"O pedido exige implementação: use write_file para arquivo novo ou edit_file para alteração existente, nos alvos autorizados; teste não cria a implementação.":"Escolha alternativa autorizada que produza evidência nova ou conclua a análise já fundamentada."} Comandos obrigatórios pendentes (IDs de run_authorized_command): ${JSON.stringify(pendingCommands)}. Se falta capacidade, retorne NEEDS_SUPERVISOR com mecanismo/acesso exato e motivo. Não repita chamadas bloqueadas nem amplie o escopo.`});
+        adaptation = {role:"user",content:`ADAPTACAO OPERACIONAL: duas ações sem progresso verificável. Abandone a estratégia atual e reutilize evidências já lidas. ${expectChanges&&!successfulMutations?"O pedido exige implementação: use write_file para arquivo novo ou edit_file para alteração existente, nos alvos autorizados; teste não cria a implementação.":"Escolha alternativa autorizada que produza evidência nova ou conclua a análise já fundamentada."} Comandos obrigatórios pendentes (IDs de run_authorized_command): ${JSON.stringify(pendingCommands)}. Se falta capacidade, retorne NEEDS_SUPERVISOR com mecanismo/acesso exato e motivo. Não repita chamadas bloqueadas nem amplie o escopo.`};
+        focusNextEdit = expectChanges && !successfulMutations && READ_ONLY_TOOLS.has(toolName) &&
+          requiredReads.every(relative => completedReads.has(ownedPath(relative)));
         await onProgress({phase:"strategy_adaptation",step:step+1,reason:"duas ações sem progresso; orientação antes do bloqueio",pending_command_ids:pendingCommands});
       }
       if (commandSequence.length && actionError) throw new WorkerIncompleteError(`WORKER_INCOMPLETE: comando determinístico ${args.id} falhou; execução suspensa sem repetir efeitos. ${String(actionError.message)}`);
       if (assessment.stop) {
-        throw new WorkerIncompleteError(`WORKER_INCOMPLETE: ausência de progresso verificável em quatro ações; última estratégia ${toolName}, classe ${assessment.kind}. ${diagnostic ?? "Evidência já obtida repetida"}. Sequência registrada em strategy_blocked; requer alternativa legítima ou autorização específica do supervisor.`);
+        throw Object.assign(new WorkerIncompleteError(`WORKER_INCOMPLETE: ausência de progresso verificável em quatro ações; última estratégia ${toolName}, classe ${assessment.kind}. ${diagnostic ?? "Evidência já obtida repetida"}. Sequência registrada em strategy_blocked; requer alternativa legítima ou autorização específica do supervisor.`), {failure_code:"NO_PROGRESS"});
       }
     }
+    if (adaptation && progressGuard.stagnant >= 2) messages.push(adaptation);
+    else focusNextEdit = false;
   }
 
   const missingPaths = await unchangedRequiredPaths();

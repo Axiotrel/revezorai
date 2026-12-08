@@ -9,13 +9,13 @@ import { promisify } from "node:util";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
-import { createJob, getState, jobDir, readJson, setState, atomicJson } from "./job-store.mjs";
+import { createJob, DispatchRecoveryRequired, getState, jobDir, readJson, setState, atomicJson } from "./job-store.mjs";
 import { handoffNotice, handoffSchema, optionalJson } from "./handoff.mjs";
 import { assertTargetThread } from "./thread-check.mjs";
 import { ensureMonitor, monitorUrl, monitorIndexUrl, monitorSnapshot, inventorySnapshot } from "./monitor.mjs";
 import { reconcileJob } from "./watchdog.mjs";
 import { cancelJob, deleteJob, withJobControl } from "./job-control.mjs";
-import { authorizeMaintenanceS4W, MaintenancePolicyError } from "./delegation-policy.mjs";
+import { authorizeMaintenanceS4W, MaintenancePolicyError, validatedEditError } from "./delegation-policy.mjs";
 import { captureContinuityU6C } from "./continuity.mjs";
 import { issueReviewReceiptQ8S, recordReviewQ8S } from './supervisor-review.mjs';
 import { prepareResponseContractR8V, ResponseContractErrorR8V } from './response-contract.mjs';
@@ -24,7 +24,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const config = JSON.parse(await fs.readFile(path.join(root, "config.json"), "utf8"));
 const reply = value => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
 class RequestRejected extends Error {}
-const errorReply = error => ({ isError: true, content: [{ type: "text", text: `${error instanceof RequestRejected ? "WORKER_REQUEST_REJECTED" : "WORKER_INFRA_ERROR"}: ${String(error?.message ?? error)}` }] });
+const errorReply = error => ({ isError: true, content: [{ type: "text", text: `${error instanceof RequestRejected || error instanceof DispatchRecoveryRequired ? "WORKER_REQUEST_REJECTED" : "WORKER_INFRA_ERROR"}: ${String(error?.message ?? error)}` }] });
 const execFileAsync = promisify(execFile);
 
 async function gitRoot(repo) {
@@ -41,8 +41,11 @@ server.registerTool("local_analyze", {
   inputSchema: z.object({
     repoPath: z.string().min(1).describe("Workspace absoluto"),
     task: z.string().min(1),
+    recovery: z.object({previous_job_id:z.string().uuid(), change:z.string().trim().min(12).max(1200)}).strict().optional()
+      .describe("Após estagnação reiterada: job anterior e trecho literal da tarefa que documenta a mudança técnica com evidência. A escrita corretiva exige um alvo e validação obrigatória."),
     handoff: handoffSchema.optional().describe("Obrigatório para suspender o Supervisor. previous=null apenas no primeiro despacho. Informe ação/resultado/estado/saldo anteriores, objetivo global/imediato, ação delegada e todas as pendências da unidade e globais. Use handoff.final_message na mensagem final."),
     mode: z.enum(["read-only", "write"]).default("read-only"),
+    finish_after_validation:z.boolean().optional().describe("Edição única: o runtime entrega as leituras obrigatórias, o modelo edita o alvo e o runtime executa um verificador read-only obrigatório e retorna recibo. Exige commit_policy=supervisor. Falha preserva a edição."),
     expect_changes: z.boolean().optional().describe("Em implementação/edição obrigatória, exige mutação bem-sucedida e mudança líquida antes de COMPLETED; padrão true em mode=write"),
     required_change_paths: z.array(z.string().min(1)).max(32).default([]).describe("Arquivos relativos que devem apresentar alteração líquida neste job; use quando a unidade tem alvos conhecidos"),
     required_read_paths: z.array(z.string().min(1)).max(32).default([]).describe("Arquivos cujo conteúdo deve ser lido antes da conclusão; Git não substitui essa prova"),
@@ -71,7 +74,7 @@ server.registerTool("local_analyze", {
       timeout_ms: z.number().int().min(1000).max(300000).optional(),
     })).max(32).default([]).describe("Comandos exatos pré-aprovados; em read-only somente comandos explicitamente de leitura, sem shell livre"),
   }),
-}, async ({ repoPath, task, mode, expect_changes, required_change_paths, thread_id, authorized_commands, required_read_paths, required_command_ids, command_sequence, commit_policy, provided_evidence, response_contract, maintenance_supervision, handoff }) => {
+}, async ({ repoPath, task, mode, expect_changes, required_change_paths, thread_id, authorized_commands, required_read_paths, required_command_ids, command_sequence, commit_policy, provided_evidence, response_contract, maintenance_supervision, handoff, recovery, finish_after_validation }) => {
   try {
     if (expect_changes && mode !== "write") throw new RequestRejected("expect_changes exige mode=write");
     if (provided_evidence && mode !== "read-only") throw new RequestRejected("provided_evidence exige read-only; não comprova execução ou alteração");
@@ -92,7 +95,9 @@ server.registerTool("local_analyze", {
       }
     }
     const intent = {repoPath:repo,task,mode,expect_changes:expect_changes ?? (mode==='write'),required_change_paths,thread_id,
-      authorized_commands,required_read_paths,required_command_ids,command_sequence,commit_policy,provided_evidence,response_contract,maintenance_supervision};
+      authorized_commands,required_read_paths,required_command_ids,command_sequence,commit_policy,provided_evidence,response_contract,maintenance_supervision,finish_after_validation};
+    const invalidEdit = validatedEditError(intent);
+    if (invalidEdit) throw new RequestRejected(invalidEdit);
     try{prepareResponseContractR8V(response_contract,intent);}catch(error){if(error instanceof ResponseContractErrorR8V)throw new RequestRejected(error.message);throw error;}
     try { await authorizeMaintenanceS4W(intent,config); }
     catch(error) { if(error instanceof MaintenancePolicyError) throw new RequestRejected(error.message); throw error; }
@@ -106,7 +111,7 @@ server.registerTool("local_analyze", {
     const continuity = codexHome ? await captureContinuityU6C(intent,codexHome) :
       {schema:1,bootId:null,desktopInstance:null,reason:"CODEX_HOME_UNVERIFIABLE"};
     if (handoff && !continuity.originTurnId) throw new RequestRejected("Repasse com suspensão exige vínculo com o turno atual.");
-    const created = await createJob({ ...intent, handoff, git_root: await gitRoot(repo), continuity });
+    const created = await createJob({ ...intent, handoff, recovery, git_root: await gitRoot(repo), continuity });
     if (created.busy) return reply({ status: "WORKER_BUSY", job_id: created.job_id, monitor_url: monitorUrl(monitor, created.job_id), monitor_index_url: monitorIndexUrl(monitor) });
     const runnerDiagnostic = await fs.open(path.join(jobDir(created.job_id), "runner-stderr.log"), "a");
     const child = spawn(process.execPath, [path.join(root, "worker-runner.mjs"), created.job_id], {

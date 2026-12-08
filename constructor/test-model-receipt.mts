@@ -17,10 +17,15 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   execFileSync('git', ['init', '--quiet', repo], { windowsHide: true });
   await fs.writeFile(path.join(repo, 'soma.cjs'), 'module.exports = (a, b) => a - b;\n');
   const actions = [
+    { name:'run_command', arguments:{program:'node',args:['--check']} },
+    { name:'read_file', arguments:{path:'soma.cjs'} },
+    ...Array.from({length:4},()=>({name:'read_file',arguments:{path:'soma.cjs'}})),
     { name: 'edit_file', arguments: { path: 'soma.cjs', before: 'a - b', after: 'a + b' } },
     { name: 'run_authorized_command', arguments: { id: 'validar' } },
   ];
   const sent = [];
+  let mechanical = false;
+  let editingCalls = 0;
   const digest = 'e'.repeat(64);
   let samples = 0;
   const server = createServer(async (req, res) => {
@@ -32,10 +37,24 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString());
+    if (mechanical) {
+      editingCalls++;
+      const read = payload.messages.find(m=>m.role==='tool' && m.tool_name==='read_file');
+      assert.ok(read?.content.includes('a - b'));
+      assert.ok(!payload.tools.some(tool=>tool.function.name==='run_authorized_command'));
+      return res.end(JSON.stringify({model:'fixture:latest',message:{role:'assistant',content:'',
+        tool_calls:[{function:{name:'edit_file',arguments:{path:'soma.cjs',before:'a - b',after:'a + b'}}}]}}));
+    }
     sent.push(payload.options);
-    const action = actions[sent.length - 1];
-    res.end(JSON.stringify({ model: 'fixture:latest', message: action ?
-      { role: 'assistant', content: '', tool_calls: [{ function: action }] } :
+    const batch = actions.splice(0,sent.length === 3 ? 4 : 1);
+    if (sent.length === 4) {
+      assert.ok(payload.tools.some(tool => tool.function.name === 'edit_file'));
+      assert.ok(!payload.tools.some(tool => tool.function.name === 'read_file'));
+      assert.ok(payload.messages.at(-1).content.startsWith('ADAPTACAO OPERACIONAL'));
+      assert.ok(payload.messages.some(m=>m.role==='tool' && m.content.includes('a - b')));
+    }
+    res.end(JSON.stringify({ model: 'fixture:latest', message: batch.length ?
+      { role: 'assistant', content: '', tool_calls: batch.map(action=>({function:action})) } :
       { role: 'assistant', content: 'Edição e teste finalizados.' }, prompt_eval_count: 150 }));
   });
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -55,7 +74,9 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   await runWorkerFixture(runLocalAnalysis, repo, 'Corrigir a soma e validar 2 + 3.', 'write', async event => {
     events.push(event);
     await updateModelReceipt(receipt, event);
-  }, [command], true, ['soma.cjs'], false, 0, 5, { required_command_ids: ['validar'] });
+  }, [command], true, ['soma.cjs'], false, 0, 8, { required_read_paths:['soma.cjs'], required_command_ids: ['validar'] });
+  assert.ok(events.some(e=>e.tool==='run_command' && e.outcome==='rejected' && e.diagnostic.includes('stdin')));
+  assert.equal(events.filter(e=>e.phase==='strategy_deferred').length,2);
   assert.equal(await fs.readFile(path.join(repo, 'soma.cjs'), 'utf8'), 'module.exports = (a, b) => a + b;\n');
   assert.ok(events.some(e => e.phase === 'completion_verified' && e.declared_changes_verified));
   assert.ok(events.some(e => e.phase === 'tool_result' && e.tool === 'run_authorized_command' && e.outcome === 'ok'));
@@ -70,5 +91,21 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   assert.equal((await lookup([{ name: 'fixture' }, { name: 'fixture:latest' }])).status, 'ambiguous');
   assert.equal((await lookup([{ name: 'fixture', digest: 'invalid' }])).digest, null);
   assert.equal((await sampleLoadedModel('fixture', () => { throw Error('indisponível'); })).status, 'unavailable');
+  mechanical = true;
+  const contract = {finish_after_validation:true,required_read_paths:['soma.cjs'],required_command_ids:['validar']};
+  const run = verifier => runWorkerFixture(runLocalAnalysis,repo,'Editar e validar a soma.','write',async()=>{},
+    [verifier],true,['soma.cjs'],false,0,3,contract);
+  const initial = 'module.exports = (a, b) => a - b;\n';
+  await fs.writeFile(path.join(repo,'soma.cjs'),initial);
+  await assert.rejects(run({...command,mode:'write'}),/verificador read-only/);
+  assert.equal(editingCalls,0);
+  const done = await run(command);
+  assert.match(done,/Alvo validado: soma.cjs/);
+  assert.match(done,/Comando validar; exit_code=0/);
+  assert.equal(editingCalls,1,'leitura, verificação e recibo dispensam inferência');
+  await fs.writeFile(path.join(repo,'soma.cjs'),initial);
+  await assert.rejects(run({...command,args:['-e','process.exit(7)']}),/etapa obrigatória run_authorized_command falhou/);
+  assert.match(await fs.readFile(path.join(repo,'soma.cjs'),'utf8'),/a \+ b/);
+  assert.equal(editingCalls,2,'validação falha preserva a edição sem chamar o modelo de novo');
   assert.equal(await sampleLoadedModel('https://invalid.example/', () => assert.fail()), null);
 });

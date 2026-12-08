@@ -85,6 +85,9 @@ async function main() {
     requested_model: null, options_sent: null, reported_model: null, loaded_model_sample: null };
   const saveReceipt = () => atomicText(path.join(dir, "runtime.json"), JSON.stringify(receipt, null, 2));
   await saveReceipt();
+    if (request.mode === "write" && !request.command_sequence?.length && request.dispatch_progress_version !== 1) {
+      throw new WorkerIncompleteError("WORKER_INCOMPLETE: provedor MCP anterior à guarda de recorrência. Nenhuma inferência ou edição iniciada. Use a ponte instalada atual ou recarregue o provedor antes de novo despacho.");
+    }
     const result = await runLocalAnalysis(request.repoPath, request.task, request.mode, async event => {
       const at = new Date().toISOString();
       await appendAuditK9P(event, at);
@@ -123,7 +126,8 @@ async function main() {
     const evidence = await gitEvidenceK9P(request.repoPath).catch(error => `ESTADO GIT DETERMINÍSTICO indisponível: ${String(error?.message ?? error)}`);
     const diagnostic = failureTrace.render(kind, state, Date.now() - started);
     await atomicText(path.join(dir, "error.txt"), `${message}\n\n${diagnostic}\n\n${evidence}\n`);
-    if ((await getState(id)).status !== "CANCELLED") await setState(id, { ...state, status: "FAILED", phase: "failed", error_kind: kind, completed_at: new Date().toISOString() });
+    if ((await getState(id)).status !== "CANCELLED") await setState(id, { ...state, status: "FAILED", phase: "failed", error_kind: kind,
+      ...(error?.failure_code === "NO_PROGRESS" ? {failure_code:"NO_PROGRESS"} : {}), completed_at: new Date().toISOString() });
   }
   await recordLatency((Date.now() - started) / 1000);
   await deliver(id);

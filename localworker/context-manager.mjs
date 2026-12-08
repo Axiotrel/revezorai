@@ -44,8 +44,12 @@ function cutIndex(messages, recent = CONTEXT_RECENT_MESSAGES_C7M) {
   while (cut > 2 && messages[cut]?.role === "tool") cut--;
   // Um retorno ainda não visto pelo modelo não é histórico descartável.
   // Preserve todo o lote da última chamada, inclusive código (não apenas Markdown).
-  if (messages.at(-1)?.role === "tool") {
-    let pending = messages.length - 1;
+  // Orientações do runtime podem seguir um lote, mas só o assistant atesta
+  // que houve outra inferência. O lote continua pendente até lá.
+  let end = messages.length - 1;
+  while (end > 2 && messages[end].role === "user") end--;
+  if (messages[end]?.role === "tool") {
+    let pending = end;
     while (pending > 2 && messages[pending]?.role === "tool") pending--;
     cut = Math.min(cut, pending);
   }
