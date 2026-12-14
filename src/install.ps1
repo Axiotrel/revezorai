@@ -33,6 +33,7 @@ $CODEX_HOME_A3C = if ($CodexHome) { $CodexHome } elseif ($env:CODEX_HOME) { $env
 $CODEX_CONFIG_A3C = Join-Path $CODEX_HOME_A3C 'config.toml'
 $GLOBAL_OVERRIDE_A3C = Join-Path $CODEX_HOME_A3C 'AGENTS.override.md'
 $GLOBAL_RULES_A3C = if (Test-Path -LiteralPath $GLOBAL_OVERRIDE_A3C -PathType Leaf) { $GLOBAL_OVERRIDE_A3C } else { Join-Path $CODEX_HOME_A3C 'AGENTS.md' }
+$idleDeadline = [DateTime]::UtcNow.AddHours(1)
 function Wait-WorkerIdleA3C([string]$Root) {
   if (-not (Test-Path -LiteralPath $Root -PathType Container)) { return }
   $watcherA3C = [IO.FileSystemWatcher]::new($Root, 'state.json')
@@ -41,9 +42,13 @@ function Wait-WorkerIdleA3C([string]$Root) {
   $reportedA3C = $null
   try {
     while ($true) {
+      $remainingMs = [int][Math]::Min(60000, ($idleDeadline - [DateTime]::UtcNow).TotalMilliseconds)
+      if ($remainingMs -le 0) { throw 'Tempo de espera da instalação esgotado. Jobs preservados.' }
       $activeFileA3C = Join-Path $Root 'active.json'
       if (-not (Test-Path -LiteralPath $activeFileA3C)) { return }
-      $activeA3C = Get-Content -LiteralPath $activeFileA3C -Raw | ConvertFrom-Json
+      try { $activeA3C = Get-Content -LiteralPath $activeFileA3C -Raw -ErrorAction Stop | ConvertFrom-Json }
+      catch [System.Management.Automation.ItemNotFoundException] { return }
+      if ($activeA3C.PSObject.Properties['job_id'] -and $null -eq $activeA3C.job_id) { return }
       if ($activeA3C.job_id -notmatch '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$') { throw 'ID ativo inválido; atualização recusada.' }
       $stateFileA3C = Join-Path (Join-Path $Root 'jobs') (Join-Path $activeA3C.job_id 'state.json')
       $stateA3C = Get-Content -LiteralPath $stateFileA3C -Raw | ConvertFrom-Json
@@ -54,7 +59,7 @@ function Wait-WorkerIdleA3C([string]$Root) {
         $reportedA3C = $activeA3C.job_id
       }
       # Evento é preferencial; timeout apenas recupera evento perdido, sem inferência ou rede.
-      $null = $watcherA3C.WaitForChanged([IO.WatcherChangeTypes]::All, 60000)
+      $null = $watcherA3C.WaitForChanged([IO.WatcherChangeTypes]::All, $remainingMs)
     }
   } finally { $watcherA3C.Dispose() }
 }
@@ -332,7 +337,16 @@ if (Test-Path -LiteralPath $WORKER_HOME_A3C) {
   if ($MODEL_EXPLICIT_A3C) { $updateArgs.WorkerModel = $WorkerModel }
   if ($PSBoundParameters.ContainsKey('ModelContextTokens')) { $updateArgs.ContextTokens = $ModelContextTokens }
   if ($EnableHybridMaintenance) { $updateArgs.EnableHybridMaintenance = $true }
-  & (Join-Path $WORKER_SOURCE_A3C 'update-installed.ps1') @updateArgs
+  while ($true) {
+    try { & (Join-Path $WORKER_SOURCE_A3C 'update-installed.ps1') @updateArgs; break }
+    catch {
+      if (-not $WaitForIdle -or -not $_.Exception.Data['WorkerBusyBeforeUpdate']) { throw }
+      # A promoção de outra unidade pode vencer o intervalo entre o evento e
+      # o lock. A recusa tipada precede qualquer cópia ou atualização de config.
+      Start-Sleep -Milliseconds 250
+      Wait-WorkerIdleA3C $WORKER_HOME_A3C
+    }
+  }
 } else {
   & (Join-Path $WORKER_SOURCE_A3C 'install.ps1') -Target $WORKER_HOME_A3C -CodexConfig $CODEX_CONFIG_A3C -NodePath $NODE_EXE_A3C -NpmCommand $NPM_EXE_A3C -CodexCommand $CODEX_EXE_A3C -WorkerModel $WorkerModel -ContextTokens $ModelContextTokens -MaintenanceRepo $MAINTENANCE_REPO_A3C -MaintenanceId $MAINTENANCE_ID_A3C -EnableHybridMaintenance:$EnableHybridMaintenance -GovernanceSource $GovernanceSource
 }

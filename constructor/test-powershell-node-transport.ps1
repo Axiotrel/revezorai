@@ -19,7 +19,10 @@ try{
     $beforeP5N=(Get-FileHash -LiteralPath $stateP5N).Hash
     $diagnosticP5N=''
     try{& $scriptP5N -Target $fixtureP5N -NodePath $NodeExe -CodexCommand $CodexExe;throw 'Atualizacao nao deveria concluir com fixture incompleta.'}
-    catch{$diagnosticP5N=$_.Exception.Message}
+    catch{
+      $diagnosticP5N=$_.Exception.Message
+      if ([bool]$_.Exception.Data['WorkerBusyBeforeUpdate'] -ne ($statusP5N -eq 'RUNNING')) { throw 'Recusa de admissao classificada incorretamente.' }
+    }
     $expectedP5N=if($statusP5N -eq 'RUNNING'){'Job ativo: instalação adiada.'}else{'config.json instalado ausente.'}
     if($diagnosticP5N -ne $expectedP5N){throw "Diagnostico incorreto: $diagnosticP5N"}
     if((Get-FileHash -LiteralPath $stateP5N).Hash -ne $beforeP5N){throw 'Estado do job alterado.'}

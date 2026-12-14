@@ -130,6 +130,20 @@ export class ContextManagerC7M {
     this.checkpointUnavailable = false;
     this.rejectedDrafts = new WeakSet();
     this.preservedRecords = new WeakMap();
+    this.archivedReads = new Map();
+  }
+
+  repeatedRead(tool, result, messages, recallAvailable) {
+    if (typeof result !== 'string' || !['read_file','search_text'].includes(tool)) return null;
+    const matches = item => item.role === 'tool' && item.tool_name === tool && item.content === result;
+    let notice;
+    if (messages.some(item => matches(item) || this.preservedRecords.get(item)?.some(matches))) {
+      notice = 'Resultado idêntico à evidência ainda ativa. Use o trecho já entregue.';
+    } else if (recallAvailable) {
+      const ref = this.archivedReads.get(createHash('sha256').update(tool+'\0'+result).digest('hex'));
+      if (ref) notice = 'Consulta repetida, conteúdo confirmado idêntico. Se precisar do trecho, use context_recall ' + JSON.stringify(ref) + '.';
+    }
+    return notice && Buffer.byteLength(notice) < Buffer.byteLength(result) ? notice : null;
   }
 
   rejectedDraft(message) {
@@ -217,6 +231,11 @@ export class ContextManagerC7M {
         messages.splice(0, messages.length, ...proposed);
         this.preservedRecords.set(proposed[2], proposedRecords);
         this.checkpoints.push({ id: checkpoint.id, sha256: hash, entries: checkpoint.entries.length });
+        checkpoint.entries.forEach((entry, entry_index) => {
+          if (entry.role !== 'tool' || !['read_file','search_text'].includes(entry.tool_name) || typeof entry.content !== 'string') return;
+          const key = createHash('sha256').update(entry.tool_name+'\0'+entry.content).digest('hex');
+          this.archivedReads.set(key,{checkpoint_id:checkpoint.id,entry_index});
+        });
         this.count++;
       } catch (error) {
         this.checkpointUnavailable = true;

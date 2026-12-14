@@ -54,6 +54,8 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
     assert.equal(system.split('MARCADOR_LOCAL_RAIZ').length, 2);
     assert.equal(system.includes('MARCADOR_LOCAL_INTERNO'), !mechanical);
     if (mechanical) {
+      assert.ok(!system.includes("Use somente run_authorized_command com um ID listado"));
+      assert.ok(system.includes("A chamada do verificador está reservada ao runtime"));
       if (testingDocument) {
         assert.ok(system.includes(badge));
         assert.ok(!system.includes('MARCADOR_ARG_PRIVADO'));

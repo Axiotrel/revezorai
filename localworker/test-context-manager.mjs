@@ -40,6 +40,14 @@ try {
   const stable = JSON.stringify(messages);
   await manager.prepare(messages, [], { ram: { ramAvailable: 9 * 1024 ** 3, ramReserve: 4 * 1024 ** 3 } });
   assert.equal(JSON.stringify(messages), stable);
+  const repeat = manager.repeatedRead("read_file",original[3].content,messages,true);
+  assert.match(repeat,/"checkpoint_id":"c0001","entry_index":1/);
+  const recovered = JSON.parse(await manager.recall("c0001",1));
+  assert.ok(recovered.total_chars >= original[3].content.length);
+  assert.equal(manager.repeatedRead("read_file",original[3].content,messages,false),null);
+  assert.equal(manager.repeatedRead("read_file",original[3].content+"!",messages,true),null);
+  assert.equal(manager.repeatedRead("search_text",original[3].content,messages,true),null);
+  assert.equal(manager.repeatedRead("read_file","ok",[{role:"tool",tool_name:"read_file",content:"ok"}],true),null);
   await fs.writeFile(archive, "corrompido");
   await assert.rejects(manager.recall("c0001", 0), /corrompido/);
 

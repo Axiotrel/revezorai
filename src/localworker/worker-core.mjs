@@ -2134,10 +2134,8 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
       messages.push({
         role: "tool",
         tool_name: call.function.name,
-        content: !assessment.progress && !actionError && ['read_file','search_text'].includes(toolName) &&
-          messages.some(prior => prior.role === 'tool' && prior.tool_name === toolName && prior.content === result)
-          ? "Resultado idêntico à evidência ainda presente nesta conversa. Use o trecho já entregue para concluir ou avance para o requisito restante."
-          : compact(result),
+        content: (!assessment.progress && !actionError ? contextManager.repeatedRead(toolName,result,messages,
+          availableTools.some(tool => tool.function.name === 'context_recall')) : null) ?? compact(result),
       });
       if(assessment.stagnant_actions===2){
         const pendingCommands=requiredCommands.filter(id=>!completedCommands.has(id));

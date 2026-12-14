@@ -15,6 +15,47 @@ const read = async file => {
 };
 const known = (v,list) => list.includes(v) ? v : null;
 const numeric = v => Number.isSafeInteger(v) && v>=0 ? v : null;
+// Counterfactual lower bound. Forget all previously seen evidence on a
+// checkpoint, even when it actually remained active. Do not replay any call.
+async function duplicateReadBytes(dir) {
+  let evidence, log;
+  try {
+    [evidence,log] = await Promise.all(['evidence.jsonl','worker.log'].map(f=>fs.readFile(path.join(dir,f),'utf8')));
+  } catch (error) { if (error.code==='ENOENT') return null; throw error; }
+  const queue = new Map(), active = new Set(), archived = new Set();
+  const keyOf = (tool,value) => tool+createHash('sha256').update(value).digest('hex');
+  for (const line of evidence.split('\n').filter(Boolean)) {
+    const r = JSON.parse(line);
+    const key = JSON.stringify([r.step,r.tool,r.outcome]);
+    if (!queue.has(key)) queue.set(key,[]);
+    queue.get(key).push(r);
+  }
+  let repeated = 0, bytes = 0, archivedRepeats = 0, archivedBytes = 0;
+  for (const line of log.split('\n')) {
+    const begin = line.indexOf(' {');
+    if (begin<0) continue;
+    let e;
+    try { e = JSON.parse(line.slice(begin+1)); } catch { active.clear(); continue; }
+    if (e.phase==='context_compacted' || e.phase==='log_compacted') {
+      active.clear();
+      if (/^c\d{4}$/.test(e.checkpoint_id)) {
+        const snapshot = await read(path.join(dir,'context',e.checkpoint_id+'.json'));
+        for (const entry of snapshot?.entries??[]) {
+          if (entry.role==='tool' && ['read_file','search_text'].includes(entry.tool_name) && typeof entry.content === 'string')
+            archived.add(keyOf(entry.tool_name,entry.content));
+        }
+      }
+    }
+    if (e.phase!=='tool_result' || !['read_file','search_text'].includes(e.tool) || e.outcome!=='ok') continue;
+    const result = queue.get(JSON.stringify([e.step,e.tool,e.outcome]))?.shift()?.result;
+    if (typeof result!=='string' || result.length>24000) continue;
+    const key = keyOf(e.tool,result);
+    if (active.has(key) && e.progress===false) { repeated++; bytes+=Buffer.byteLength(result); }
+    else if (archived.has(key) && e.progress===false) { archivedRepeats++; archivedBytes+=Buffer.byteLength(result); }
+    active.add(key);
+  }
+  return {repeated,bytes,archived_repeats:archivedRepeats,archived_bytes:archivedBytes};
+}
 const rows = [], seen = new Set();
 for (const root of roots) {
   const jobs = path.join(root,'jobs');
@@ -30,7 +71,8 @@ for (const root of roots) {
     rows.push({ref:createHash('sha256').update(e.name).digest('hex').slice(0,16),
       created:new Date(s.created_at).toISOString(),status:known(s.status,['FAILED','COMPLETED','RUNNING','QUEUED','CANCELLED']),
       failure:s.status==='FAILED' ? await failureKind(dir,s) : null,
-      suspension_requested:Boolean(q?.handoff),handoff_persisted:Boolean(await read(path.join(dir,'handoff.json'))),
+      duplicate_read_payload:s.status==='FAILED' ? await duplicateReadBytes(dir) : null,
+      suspension_requested:Boolean(q?.handoff),handoff_sidecar:Boolean(await read(path.join(dir,'handoff.json'))),
       mode:known(q?.mode,['read-only','write']),execution:known(runtime?.execution,['command_sequence','model_requested']),
       elapsed_s:Number.isFinite(ended-started) ? Math.round((ended-started)/1000) : null,
       request_chars:q?.task?.length,reads:q?.required_read_paths?.length,targets:q?.required_change_paths?.length,
@@ -43,10 +85,10 @@ for (const root of roots) {
 // Include native MCP transport failures that never produced a job. Text from
 // other tools and historical messages is not used as evidence of an invocation.
 const db = new DatabaseSync(path.join(client,'thread_history_1.sqlite'),{readOnly:true});
-const mcp = {}, rejected = [];
+const mcp = {}, rejected = [], notices = new Map(), handoffs = {};
 try {
   const midnight = Date.parse(day+'T00:00:00Z');
-  const query = db.prepare("SELECT created_at_ms,item_json FROM thread_items WHERE item_type='mcpToolCall' AND created_at_ms>=? AND created_at_ms<?");
+  const query = db.prepare("SELECT thread_id,turn_id,created_at_ms,item_json FROM thread_items WHERE item_type='mcpToolCall' AND created_at_ms>=? AND created_at_ms<? ORDER BY created_at_ms,rollout_ordinal");
   for (const r of query.iterate(midnight-86400000,midnight+2*86400000)) {
     if (calendar.format(new Date(r.created_at_ms)) !== day) continue;
     const i = JSON.parse(r.item_json);
@@ -54,6 +96,16 @@ try {
     const status = i.error || i.result?.isError ? 'error' : known(i.status,['failed','completed','inProgress']) ?? 'unknown';
     const key = i.tool+'/'+status;
     mcp[key] = (mcp[key]??0)+1;
+    if (['local_analyze','local_status','local_result'].includes(i.tool) && status==='completed') {
+      let result;
+      try { result=JSON.parse(i.result?.content?.[0]?.text); } catch {}
+      const pair = JSON.stringify([r.thread_id,r.turn_id]);
+      if (notices.has(pair) && ['FAILED','COMPLETED','CANCELLED'].includes(result?.status) &&
+          (result.job_id??i.arguments?.job_id)===notices.get(pair).id) notices.delete(pair);
+      if (typeof result?.handoff?.final_message==='string' && result.handoff.final_message.length &&
+          ['RUNNING','QUEUED'].includes(result.status))
+        notices.set(pair,{id:result.job_id,text:result.handoff.final_message});
+    }
     if (i.tool === 'local_analyze' && ['failed','error'].includes(status)) {
       const msg = i.result?.content?.[0]?.text ?? '';
       const cause = msg.startsWith('Input validation error: Invalid arguments for tool local_analyze: queue.id:') ? 'INVALID_QUEUE_ID'
@@ -63,5 +115,12 @@ try {
       rejected.push({at:new Date(r.created_at_ms).toISOString(),cause});
     }
   }
+  const finalItem = db.prepare('SELECT i.item_json FROM thread_turns t JOIN thread_items i ON i.thread_id=t.thread_id AND i.item_id=t.final_agent_item_id WHERE t.thread_id=? AND t.turn_id=?');
+  for (const [pair,notice] of notices) {
+    const final = finalItem.get(...JSON.parse(pair));
+    const text = final && JSON.parse(final.item_json)?.text;
+    const state = typeof text !== 'string' ? 'final_unavailable' : text.startsWith(notice.text) ? 'exact_prefix' : 'different_prefix';
+    handoffs[state]=(handoffs[state]??0)+1;
+  }
 } finally { db.close(); }
-console.log(JSON.stringify({day,timezone:'America/Sao_Paulo',captured_at:new Date().toISOString(),mcp,rejected,jobs:rows.sort((a,b)=>a.created.localeCompare(b.created))},null,2));
+console.log(JSON.stringify({day,timezone:'America/Sao_Paulo',captured_at:new Date().toISOString(),mcp,rejected,handoffs,jobs:rows.sort((a,b)=>a.created.localeCompare(b.created))},null,2));

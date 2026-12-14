@@ -15,8 +15,16 @@ if (-not $CodexCommand) {
 if (-not $CodexCommand -or -not (Test-Path -LiteralPath $CodexCommand -PathType Leaf)) { throw 'codex.exe ausente; informe -CodexCommand.' }
 $targetItem = Get-Item -LiteralPath $target -Force
 if (-not $targetItem.PSIsContainer -or ($targetItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Raiz inválida.' }
-$lease = [IO.FileStream]::new((Join-Path $target 'create.lock'), [IO.FileMode]::CreateNew,
-  [IO.FileAccess]::ReadWrite, [IO.FileShare]::Read, 4096, [IO.FileOptions]::DeleteOnClose)
+try {
+  $lease = [IO.FileStream]::new((Join-Path $target 'create.lock'), [IO.FileMode]::CreateNew,
+    [IO.FileAccess]::ReadWrite, [IO.FileShare]::Read, 4096, [IO.FileOptions]::DeleteOnClose)
+} catch {
+  $base = $_.Exception.GetBaseException()
+  if ($base -is [IO.IOException] -and ($base.HResult -band 0xffff) -in @(80,183)) {
+    $_.Exception.Data['WorkerBusyBeforeUpdate'] = $true
+  }
+  throw
+}
 try {
 $activeFile = Join-Path $target 'active.json'
 if (Test-Path -LiteralPath $activeFile) {
@@ -26,7 +34,11 @@ if (Test-Path -LiteralPath $activeFile) {
     # Stdin preserva aspas tambem no transporte nativo do Windows PowerShell 5.1.
     $activeId='import {activeJob} from "./job-store.mjs"; console.log((await activeJob(process.env.LOCAL_WORKER_UPDATE_ROOT_R8Q))??"");' | & $node --input-type=module -
     if($LASTEXITCODE -ne 0){throw 'Indice ativo nao recuperavel: instalacao adiada com evidencia preservada.'}
-    if(($activeId|Select-Object -Last 1)){throw 'Job ativo: instalação adiada.'}
+    if(($activeId|Select-Object -Last 1)){
+      $busy = [InvalidOperationException]::new('Job ativo: instalação adiada.')
+      $busy.Data['WorkerBusyBeforeUpdate'] = $true
+      throw $busy
+    }
   }finally{Pop-Location;Remove-Item Env:LOCAL_WORKER_UPDATE_ROOT_R8Q}
 }
 $stamp = Get-Date -Format yyyyMMddHHmmss
