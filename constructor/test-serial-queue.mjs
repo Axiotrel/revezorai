@@ -14,7 +14,7 @@ test('admissão concorrente, cancelamento, consolidação, ordem no executor e e
   const source=fileURLToPath(new URL('../localworker/',import.meta.url));
   const root=await fs.mkdtemp(path.join(source,'.queue-test-'));
   t.after(async()=>{await fs.rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:120});});
-  for (const file of ['serial-queue.mjs','job-store.mjs','job-control.mjs','supervisor-review.mjs'])
+  for (const file of ['serial-queue.mjs','job-store.mjs','operational-memory.mjs','job-control.mjs','supervisor-review.mjs'])
     await fs.copyFile(path.join(source,file),path.join(root,file));
   const queue=await import(pathToFileURL(path.join(root,'serial-queue.mjs')).href);
   const store=await import(pathToFileURL(path.join(root,'job-store.mjs')).href);

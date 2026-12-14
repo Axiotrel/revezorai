@@ -57,6 +57,10 @@ test('recibo MCP e mensagem final Stop no mesmo job, chat e turno', async t => {
     goal:'Publicar a calculadora',objective:'Verificar a margem',action:'Testar o limite verde',
     unit_pending:['Executar o teste de margem','Revisar o resultado'],global_pending:['Publicar a correção','Validar o pacote']};
   const args = {repoPath:repo,thread_id:thread,task:'Testar o limite verde'};
+  const prepared = await call('local_monitor',{memory_mode:'write',prepare_queue_id:true});
+  assert.deepEqual(prepared.operational_memory,[]);
+  assert.match(prepared.queue_id,/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+  assert.equal(prepared.jobs_retained,0);
   assert.equal(handoffSchema.safeParse({...context,previous:undefined}).success,false);
   assert.equal(handoffSchema.safeParse({...context,unit_pending:[]}).success,false);
   const started = await call('local_analyze',{...args,handoff:context});

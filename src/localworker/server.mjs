@@ -4,6 +4,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import * as z from "zod/v4";
 import { promises as fs } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
 import path from "node:path";
@@ -41,8 +42,8 @@ server.registerTool("local_analyze", {
   description: "Atribui trabalho ao Worker local. Prefira queue.id para obter um job_id durável em QUEUED e acompanhar sua promoção. Clientes legados recebem RUNNING no despacho imediato ou WORKER_BUSY sem nova atribuição. Consulte o ID da conversa Codex que faz ESTA chamada (não reutilize ID citado no prompt ou de outro chat) e informe-o em thread_id: a conclusão retomará esse chat na UI. O ID é validado contra o estado local do Codex antes de iniciar. read-only é o padrão; modo write exige autorização na tarefa. Em implementação solicitada, use expect_changes=true e, para arquivos conhecidos, required_change_paths.",
   inputSchema: z.object({
     repoPath: z.string().min(1).describe("Workspace absoluto"),
-    task: z.string().min(1),
-    queue: z.object({id:z.string().uuid(),after:z.array(z.string().uuid()).max(32).optional(),replaces:z.array(z.string().uuid()).max(32).optional(),
+    task: z.string().min(1).describe("Uma decisão ou entrega verificável, fontes locais, limites e aceite. Dimensione também o conteúdo recuperável. Para falhas recorrentes, consulte local_monitor com memory_mode do próximo pedido."),
+    queue: z.object({id:z.string().uuid("Use um UUID gerado por randomUUID() ou por local_monitor com prepare_queue_id=true. Reuse a chave somente com o mesmo pedido.").describe("UUID gerado localmente, estável nos retries deste pedido."),after:z.array(z.string().uuid()).max(32).optional(),replaces:z.array(z.string().uuid()).max(32).optional(),
       independence:z.string().trim().min(12).max(1200).optional()}).strict().optional()
       .describe("Atribuição serial durável. Reutilize o UUID em retry. Na mesma raiz, justifique independência de unidades pendentes. after declara aceite de predecessores já revisados. replaces consolida pendências próprias após cancelamento confirmado."),
     recovery: z.object({previous_job_id:z.string().uuid(), change:z.string().trim().min(12).max(1200)}).strict().optional()
@@ -198,15 +199,18 @@ server.registerTool("local_status", {
 });
 
 server.registerTool("local_monitor", {
-  description: "Obtém o endereço atual do painel de todos os jobs retidos, sem acionar modelo nem exigir job_id.",
-  inputSchema: z.object({}),
-}, async () => {
+  description: "Obtém o painel local. Com memory_mode, retorna também alertas operacionais compactos do tipo de unidade, sem inferência.",
+  inputSchema: z.object({memory_mode:z.enum(['read-only','write']).optional(),
+    prepare_queue_id:z.boolean().optional().describe("Gera uma chave para um novo pedido. Guarde-a para retries idênticos. Não cria job nem reserva a fila.")}),
+}, async ({memory_mode,prepare_queue_id}) => {
   try {
     const monitor = await ensureMonitor();
     const inventory = await inventorySnapshot({ limit: 1 });
     const queueUrl = new URL(monitorIndexUrl(monitor));
     queueUrl.pathname='/queue';
-    return reply({ monitor_index_url: monitorIndexUrl(monitor), queue_url:queueUrl.href,jobs_retained: inventory.all_total });
+    const memory = memory_mode ? {operational_memory:await (await import('./operational-memory.mjs')).memorySummary(root,memory_mode)} : {};
+    return reply({ monitor_index_url: monitorIndexUrl(monitor), queue_url:queueUrl.href,jobs_retained: inventory.all_total,...memory,
+      ...(prepare_queue_id ? {queue_id:randomUUID(),queue_guidance:"Guarde a chave para retries do mesmo pedido. Outra unidade recebe nova chave."} : {}) });
   } catch (error) { return errorReply(error); }
 });
 

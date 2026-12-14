@@ -21,6 +21,13 @@ export function estimateContextTokensC7M(messages, tools = []) {
   return Math.ceil(Buffer.byteLength(JSON.stringify({ messages, tools }), "utf8") / 2);
 }
 
+// After at least one real observation, let the model use the evidence already
+// delivered before another parallel read/search can fill the entire window.
+export function deferBulkRead(tool, observations, messages, tools, window) {
+  return observations > 0 && ['read_file','search_text'].includes(tool) &&
+    estimateContextTokensC7M(messages,tools) >= window * CONTEXT_TRIGGER_FRACTION_C7M;
+}
+
 function toolLabel(message) {
   const call = message.tool_calls?.[0]?.function;
   if (!call) return message.tool_name ?? message.role;

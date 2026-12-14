@@ -6,6 +6,7 @@ create.lock
 create.lock.*.tmp
 queue.sqlite*
 admission.sqlite*
+operational-memory.sqlite*
 monitor.json
 monitor-start.lock
 history-cleanup.json

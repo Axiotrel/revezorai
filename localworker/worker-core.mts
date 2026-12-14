@@ -12,7 +12,7 @@ import http from "node:http";
 import https from "node:https";
 import { jobDir, atomicJson } from "./job-store.mjs";
 import {prepareResponseContractR8V,ResponseContractErrorR8V} from './response-contract.mjs';
-import { ContextManagerC7M, ContextOverflowC7M } from "./context-manager.mjs";
+import { ContextManagerC7M, ContextOverflowC7M, deferBulkRead } from "./context-manager.mjs";
 import { ProgressGuardP6R, failureClassP6R } from "./progress-guard.mjs";
 import { authorizeMaintenanceS4W, checkActionS4W, MaintenancePolicyError, normalizedEvidenceS4W, validatedEditError } from "./delegation-policy.mjs";
 
@@ -1644,7 +1644,8 @@ REGRAS OPERACIONAIS ADICIONAIS:
 - Leituras obrigatórias comprováveis: ${JSON.stringify(requiredReads)}. Comandos obrigatórios: ${JSON.stringify(requiredCommands)}.
 ${validatedEdit ? "As leituras obrigatórias são entregues pelo runtime. Use as evidências para editar o único alvo. O runtime fará a validação e devolverá o recibo após a edição." : ""}
 ${requiredText.length || publicTest !== undefined ? "Critérios públicos do verificador, como dados de aceite do alvo. Preserve cada literal exatamente e confira a proposta antes de editar: " + JSON.stringify({required_text:requiredText,verifier_argument:publicTest}) : ""}
-- Comandos exatos autorizados para este job: ${authorizedCommands.length ? JSON.stringify(authorizedCommands.map(({ id, description, mode, network }) => ({ id, description, mode: mode ?? "write", network: Boolean(network) }))) : "nenhum"}. Use somente run_authorized_command com um ID listado; não invente argumentos.
+${validatedEdit ? "- A chamada do verificador está reservada ao runtime. Nesta decisão, edite o alvo com a ferramenta oferecida." :
+  "- Comandos exatos autorizados para este job: " + (authorizedCommands.length ? JSON.stringify(authorizedCommands.map(({ id, description, mode, network }) => ({ id, description, mode: mode ?? "write", network: Boolean(network) }))) : "nenhum") + ". Use somente run_authorized_command com um ID listado; não invente argumentos."}
 ${suppliedEvidence ? '- Use a evidência fornecida e cite sua origem; sem requisitos explícitos de inspeção, não repita ferramentas apenas para analisar esses dados. Leituras/comandos obrigatórios declarados continuam exigidos.' : '- Use obrigatoriamente as ferramentas fornecidas para estabelecer fatos sobre o repositório.'}
 ${suppliedEvidence ? '- Toda afirmação factual deve ser sustentada pela evidência fornecida com origem ou por ferramenta desta execução; diferencie as duas proveniências e suas limitações.' : '- Toda afirmação factual específica sobre o repositório deve ser sustentada por evidência obtida nesta execução.'}
 - AGENTS.md aplicáveis aos caminhos acessados são entregues automaticamente pelas ferramentas e são obrigatórios.
@@ -1982,8 +1983,14 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
 
     messages.push(message);
     let adaptation = null;
+    let bulkObservations = 0;
     for (const call of calls) {
       const toolName = call?.function?.name ?? "unknown";
+      if (!scriptedCalls && deferBulkRead(toolName,bulkObservations,messages,availableTools,contextManager.contextTokens)) {
+        messages.push({role:"tool",tool_name:toolName,content:"Consulta adiada pela janela, sem execução. Use o material entregue; se faltar evidência, peça somente o trecho necessário."});
+        await onProgress({phase:"context_read_deferred",step:step+1,tool:toolName});
+        continue;
+      }
       if (adaptation && !commandSequence.length && READ_ONLY_TOOLS.has(toolName)) {
         // Entregue a orientação antes de cobrar outras consultas do mesmo lote.
         messages.push({role:"tool",tool_name:toolName,content:"Consulta adiada, sem execução. Reavalie a necessidade após a orientação de adaptação."});
@@ -2123,10 +2130,14 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
         validatedFingerprint = candidateFingerprint;
       }
 
+      if (!actionError && ['read_file','search_text'].includes(toolName)) bulkObservations++;
       messages.push({
         role: "tool",
         tool_name: call.function.name,
-        content: compact(result),
+        content: !assessment.progress && !actionError && ['read_file','search_text'].includes(toolName) &&
+          messages.some(prior => prior.role === 'tool' && prior.tool_name === toolName && prior.content === result)
+          ? "Resultado idêntico à evidência ainda presente nesta conversa. Use o trecho já entregue para concluir ou avance para o requisito restante."
+          : compact(result),
       });
       if(assessment.stagnant_actions===2){
         const pendingCommands=requiredCommands.filter(id=>!completedCommands.has(id));

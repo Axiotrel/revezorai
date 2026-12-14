@@ -11,7 +11,7 @@ git() {
     "remote get-url --all upstream") printf '%s\n' "$fetch_url" ;;
     "remote get-url --push --all upstream") printf '%s\n' "$push_url" ;;
     "config --local --get localworker.installRoot") [ -n "$target_setting" ] || return 1; echo "$target_setting" ;;
-    "push -u upstream HEAD:refs/heads/main") echo PUSH ;;
+    "push -u upstream HEAD:refs/heads/main") [ "${push_exit:-0}" = 0 ] || return 1; echo PUSH ;;
     *) return 99 ;;
   esac
 }
@@ -33,11 +33,15 @@ reject() {
   test -z "$output"
 }
 target_setting='C:/worker teste'
-test "$( . "$hook" )" = "INSTALL
-PUSH"
+test "$( . "$hook" )" = "PUSH
+INSTALL"
 installer_exit=1
-reject
+if output=$( . "$hook" ); then exit 1; fi
+test "$output" = PUSH
 installer_exit=0
+push_exit=1
+reject
+push_exit=0
 target_setting=''
 push_url=$consumer_url
 reject

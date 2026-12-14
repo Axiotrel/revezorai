@@ -88,6 +88,10 @@ export async function readDelivery(id) {
 
 export async function setState(id, state) {
   await atomicJson(path.join(jobDir(id), "state.json"), state);
+  if (state.status === 'FAILED') {
+    try { await (await import('./operational-memory.mjs')).recordFailure(ROOT,id,state); }
+    catch { console.error('Memória operacional pendente de reindexação; estado terminal preservado.'); }
+  }
 }
 
 export function alive(pid) {
@@ -399,6 +403,7 @@ export async function pruneJobHistory({ force = false, now = Date.now() } = {}) 
         const [state, delivery] = await Promise.all([getState(item.id), readJson(path.join(item.dir, "delivery.json"))]);
         if (state.job_id !== item.id || !TERMINAL.has(state.status) || !resolvedForRetentionU6C(delivery)) return;
         await safeJobBytesJ4R(item.dir);
+        if (state.status === 'FAILED') await (await import('./operational-memory.mjs')).recordFailure(ROOT,item.id,state);
         const retired = path.join(JOBS, `.retired-${item.id}`);
         await fs.rename(item.dir, retired);
         await fs.rm(retired, { recursive: true, force: true });

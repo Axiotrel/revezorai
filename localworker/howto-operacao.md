@@ -1,6 +1,14 @@
 ## Operação e verificação
 
+### Preparação de um despacho
+
+Consulte `local_monitor` com `memory_mode` igual a `read-only` ou `write`. A resposta inclui as classes observadas na instalação, sua frequência e uma ação por classe. O catálogo e o índice usam somente Node e SQLite locais. Encaminhar o resumo ao modelo consome contexto. O cliente antigo continua podendo chamar a ferramenta sem argumentos.
+
+Para análise, indique a pergunta e as fontes locais; estime o material a ler. Para edição, vincule o alvo ao teste independente. Em trabalhos com dependências, planeje o conjunto e use `queue.after` somente depois do aceite do predecessor. Uma unidade deve conseguir entregar um resultado utilizável. No diretório instalado, `node operational-memory.mjs --catalog` detalha os testes; `--index` reconcilia falhas retidas após uma interrupção. A base privada `operational-memory.sqlite` preserva uma linha por ocorrência e usa o SHA-256 do ID local como referência.
+
 ### Fila entre conversas
+
+Para obter a chave no preparo, envie `prepare_queue_id:true` a `local_monitor`. Use o `queue_id` retornado em `queue.id`; ele ainda não reserva nem inicia trabalho. Também é possível gerá-lo localmente com `crypto.randomUUID()`. Conserve o UUID enquanto reconciliar o mesmo pedido. Outra unidade recebe outro UUID.
 
 Em `local_analyze`, envie `queue.id` com um UUID estável da atribuição. Uma repetição do mesmo pedido recupera seu job. Conserve os argumentos e o turno ao reconciliar. `QUEUED` registra o aceite durável. A execução começa quando o runner assume a reserva. Clientes que omitem `queue` mantêm o contrato anterior de início imediato ou `WORKER_BUSY`.
 

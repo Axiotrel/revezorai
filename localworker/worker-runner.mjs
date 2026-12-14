@@ -107,7 +107,8 @@ async function main() {
           completed_tools: state.completed_tools + Number(event.phase === "tool_result" && event.outcome === "ok"),
           failed_tools: state.failed_tools + Number(event.phase === "tool_result" && event.outcome !== "ok"),
           context_compactions: event.phase === "context_compacted" ? event.compaction_count : state.context_compactions,
-          context_limit_tokens: event.phase === "context_compacted" ? event.context_limit_tokens : state.context_limit_tokens,
+          context_limit_tokens: event.phase === "context_compacted" ? event.context_limit_tokens :
+            event.phase === "ollama_request" && Number.isSafeInteger(event.options_sent?.num_ctx) ? event.options_sent.num_ctx : state.context_limit_tokens,
           prompt_tokens_observed: state.prompt_tokens_observed + (event.phase === "ollama_response" ? Number(event.prompt_tokens) || 0 : 0),
           output_tokens_observed: state.output_tokens_observed + (event.phase === "ollama_response" ? Number(event.output_tokens) || 0 : 0),
           generation_ms_observed: state.generation_ms_observed + (event.phase === "ollama_response" ? Number(event.eval_duration_ms) || 0 : 0) };

@@ -1,0 +1,99 @@
+import { DatabaseSync } from 'node:sqlite';
+import { createHash } from 'node:crypto';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Only typed states and runtime-owned message prefixes can select a lesson.
+// No command output, paths, model text, account or chat IDs enter this index.
+export const lessons = Object.freeze({
+  CONTEXT_CAPACITY: ['A janela não comportou a evidência.', 'Dimensione as leituras locais; selecione trechos e preserve checkpoints.', 'test-context-manager.mjs'],
+  NO_PROGRESS: ['A guarda interrompeu ações sem progresso.', 'Retome a partir da evidência obtida; delimite a decisão restante.', 'test-progress-guard.mjs'],
+  VERIFIER_FAILED: ['O verificador obrigatório falhou.', 'Inspecione a edição preservada e o critério independente antes de corrigir.', 'test-handoff.mjs'],
+  NEEDS_SUPERVISOR: ['O runtime solicitou decisão.', 'Resolva o impedimento registrado antes de outro efeito.', 'test-hybrid-runtime.mts'],
+  WORKER_INFRA_ERROR: ['O provedor registrou falha de infraestrutura.', 'Confira o estágio e o ambiente no diagnóstico local.', 'test-command-error.mjs'],
+  UNCLASSIFIED: ['Falha terminal sem causa específica confirmada.', 'Consulte a evidência local antes de atribuir causa.', 'test-operational-memory.mjs'],
+});
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const hash = text => createHash('sha256').update(text).digest('hex');
+const memoryFile = root => path.join(root, 'operational-memory.sqlite');
+const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+async function prefix(file) {
+  let handle;
+  try {
+    handle = await fs.open(file, 'r');
+    const bytes = Buffer.alloc(384);
+    const result = await handle.read(bytes);
+    return bytes.toString('utf8', 0, result.bytesRead);
+  } catch (error) { if (error.code !== 'ENOENT') throw error; return ''; }
+  finally { await handle?.close(); }
+}
+
+export async function failureKind(dir,state) {
+  let kind = 'UNCLASSIFIED';
+  if (['NEEDS_SUPERVISOR','WORKER_INFRA_ERROR'].includes(state.error_kind)) kind = state.error_kind;
+  if (state.error_kind === 'WORKER_INCOMPLETE') {
+    const message = await prefix(path.join(dir, 'error.txt'));
+    const marker = 'WORKER_INCOMPLETE: Error: WORKER_INCOMPLETE: ';
+    if (state.failure_code === 'NO_PROGRESS' || message.startsWith(marker+'ausência de progresso verificável em quatro ações;')) kind = 'NO_PROGRESS';
+    else if (message.startsWith(marker+'CONTEXT_CAPACITY:')) kind = 'CONTEXT_CAPACITY';
+    else if (message.startsWith(marker+'etapa obrigatória run_authorized_command falhou. TOOL_ERROR')) kind = 'VERIFIER_FAILED';
+  }
+  return kind;
+}
+
+export async function recordFailure(root, id, state) {
+  if (state.status !== 'FAILED') return;
+  if (!uuid.test(id) || state.job_id !== id) throw Error('Identidade de ocorrência divergente.');
+  const dir = path.join(root, 'jobs', id);
+  const request = JSON.parse(await fs.readFile(path.join(dir, 'request.json'), 'utf8'));
+  const mode = ['read-only','write'].includes(request.mode) ? request.mode : 'unknown';
+  const kind = await failureKind(dir,state);
+  const date = Date.parse(state.completed_at);
+  const db = new DatabaseSync(memoryFile(root));
+  try {
+    db.exec(`PRAGMA busy_timeout=3000;
+      CREATE TABLE IF NOT EXISTS failures_v1(ref TEXT PRIMARY KEY, kind TEXT NOT NULL, mode TEXT NOT NULL,
+        completed TEXT, tools INTEGER, failed_tools INTEGER, compactions INTEGER);
+      CREATE INDEX IF NOT EXISTS by_mode_v1 ON failures_v1(mode,kind)`);
+    db.prepare(`INSERT INTO failures_v1 VALUES(?,?,?,?,?,?,?) ON CONFLICT(ref) DO UPDATE SET
+      kind=excluded.kind WHERE failures_v1.kind='UNCLASSIFIED' AND excluded.kind!='UNCLASSIFIED'`)
+      .run(hash(id),kind,mode,Number.isFinite(date) ? new Date(date).toISOString() : null,
+        count(state.completed_tools),count(state.failed_tools),count(state.context_compactions));
+  } finally { db.close(); }
+}
+
+export async function memorySummary(root, mode) {
+  if (!['read-only','write'].includes(mode)) throw Error('Selecione read-only ou write.');
+  try { await fs.access(memoryFile(root)); }
+  catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+  const db = new DatabaseSync(memoryFile(root), {readOnly:true});
+  try {
+    db.exec('PRAGMA busy_timeout=3000');
+    return db.prepare('SELECT kind,COUNT(*) AS occurrences FROM failures_v1 WHERE mode=? GROUP BY kind ORDER BY kind')
+      .all(mode).map(({kind,occurrences}) => ({kind,occurrences,action:lessons[kind][1]}));
+  } finally { db.close(); }
+}
+
+// Backfill is explicit on upgrade and safe to repeat after interrupted indexing.
+export async function indexRetained(root) {
+  const jobs = path.join(root,'jobs');
+  let failures = 0;
+  for (const entry of await fs.readdir(jobs,{withFileTypes:true})) {
+    if (!entry.isDirectory() || !uuid.test(entry.name)) continue;
+    let state;
+    try { state = JSON.parse(await fs.readFile(path.join(jobs,entry.name,'state.json'),'utf8')); }
+    catch (error) { if (error.code === 'ENOENT') continue; throw error; }
+    if (state.status === 'FAILED') { await recordFailure(root, entry.name, state); failures++; }
+  }
+  return failures;
+}
+
+const filename = fileURLToPath(import.meta.url);
+if (process.argv[1] && path.resolve(process.argv[1]) === filename) {
+  const root = path.dirname(filename);
+  const option = process.argv[2];
+  const output = option === '--index' ? {indexed:await indexRetained(root)}
+    : option === '--catalog' ? lessons : await memorySummary(root,option);
+  console.log(JSON.stringify(output));
+}
