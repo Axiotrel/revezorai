@@ -115,8 +115,8 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/supervisor/README.md` | `7f376d3de7acbf7ee5a7be3899d8be4f093e35b9f30e8e30a3caef21ec40296c` |
 | `src/localworker/AGENTS.md` | `6a27d457247aeb78c2a0f05e481d81c3dbdff490e5b453ee62fed8d2da0f7adb` |
 | `src/localworker/governance.mjs` | `a5026d5a9e0ce4d5f4e321f0b7cac1e8f689686534600abf936594b1c51cdde1` |
-| `src/localworker/governance.lock.json` | `6c8282b69c5ab0ac1ec0fe0bf30c99b11bcfc912d00d5ed22bdb0a475e7441a2` |
-| `src/localworker/install-governance.ps1` | `93e35026066251acdca1757e3e34bc3946479d0b1c6ba2684689fea586d3f328` |
+| `src/localworker/governance.lock.json` | `57d4e0f6c2daafccb369fa9264fafb23f2e2021f65bb4df261ff0e612d2a7125` |
+| `src/localworker/install-governance.ps1` | `5e84edd2314f66b7b179feffa78fbb8ce8a5c39fdb6b592dea73f86a5ece2321` |
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `4c75aca3fdd2850e9e3c73ed0e4e42f9636fabff777db72c83ffb3d556adf452` |
 | `src/localworker/package-lock.json` | `55e70aca5313cf73e19f790bc0b030357b31d9d9453e7613d0fc4c9c6a2f868d` |
@@ -135,14 +135,14 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/continuity.ps1` | `9958a446711009af73c4841eaa73829e445d86cf44bf4be1e9961bbe08e27e17` |
 | `src/localworker/thread-check.mjs` | `83683a14a1f451f20d2761eac851522241e870366b1b25be2582ccfeacddbb79` |
 | `src/localworker/job-store.mjs` | `92272a67291612d6a2425948fa964860f6fb74fe0896fccb646b586d0110a69e` |
-| `src/localworker/operational-memory.mjs` | `57e15902a000f0bfa7fb20675e92f169e378202aba03d48a2567c3503e439c26` |
+| `src/localworker/operational-memory.mjs` | `c76357584396bfdfa3a3f57233433c6174c47fcc18600baf05bde6ab0da77c5a` |
 | `src/localworker/queue-page.mjs` | `4470e5345ef2f72ff3261cb7f0cbe6ff490f973e178e64c4a1bc0c5191f14966` |
 | `src/localworker/serial-queue.mjs` | `efcd0ebf9e4710248ebf64b7adb5eba5901b04a78eec1355222490af440d90f3` |
 | `src/localworker/job-control.mjs` | `c4d440319b2cc7e73bae5159c08596f71655614de593a0aaac4144039afa00b7` |
 | `src/localworker/context-manager.mjs` | `3be8fa0449cd8d70d848e09a45953962d691a13df72880daffe432c378d53715` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `44c36e7e16dabe47946e9b89964718b1b0326fb581f0e7430cc21f8e8b2a77dc` |
-| `src/localworker/worker-core.mjs` | `42debe88eebe5ba92636fc1e46b5593a3e3957bd9406cb22f5f6a758284b014d` |
+| `src/localworker/worker-core.mts` | `245eb961d0f4da21bc671fad910b5b86c90aa0742773215392d0f73f6abcd4aa` |
+| `src/localworker/worker-core.mjs` | `38f278cb4b52d218e593b44664427d625c9177928ca2529e6247d5125370c011` |
 | `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
 | `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
 | `src/localworker/worker-runner.mjs` | `8d5d1b8c6a8c01ac1c3c8d4ebe565b8d6df67c2be36f375e69e3cdf76df3196c` |
@@ -155,10 +155,11 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/mcp-call.mjs` | `2f1e2823a4b05a741997f3b345b0da40303e06ed71747635e14c6edc881fe01e` |
 | `src/localworker/notify.ps1` | `013280cd736de251f2e687f61fb3a83bbb6c9ee83a08eeec67cc22b9adef66cc` |
 | `src/localworker/install.ps1` | `0c1449f0e8046912443182a631bd16bffb8eadae7467c17f0b075a1b7a4d73c1` |
-| `src/localworker/update-installed.ps1` | `786b5786b0706281b28546e314ebda861436a194d98aaa22d5bd046a99802ef7` |
+| `src/localworker/update-installed.ps1` | `8ed5c73aa3ce78a1ac9aa4b42e1cffa426b2074436b56319b8fc31acf66263ca` |
+| `src/localworker/wait-install-window.ps1` | `30c4d0f190eb810cecd4233081aa17a53fa401025a9cb772be2efbf2484499d0` |
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |
-| `src/install.ps1` | `5f78032f22c5cd7d7ca713da87cd01bd88ddd2f997d924ee2f9c4cc83e3a1f77` |
+| `src/install.ps1` | `6bbc85f3c031d1964dbbdcd1b39b59f17846859b6af3b007abef30d17b14d736` |
 | `src/agents.supervisor.md` | `6701d16640be608a8146fb4ae053a3f3ec40b515fe979c4e9979bf63d6921684` |
 <!-- LOCALWORKER_GENERATED_END -->
 

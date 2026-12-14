@@ -1,4 +1,4 @@
-param([string]$Target, [string]$NodePath, [string]$CodexCommand, [string]$CodexConfig, [string]$MaintenanceRepo, [string]$MaintenanceId, [string]$WorkerModel, [ValidateRange(4096,262144)][int]$ContextTokens, [switch]$EnableHybridMaintenance, [string]$GovernanceSource)
+param([string]$Target, [string]$NodePath, [string]$CodexCommand, [string]$CodexConfig, [string]$MaintenanceRepo, [string]$MaintenanceId, [string]$WorkerModel, [ValidateRange(4096,262144)][int]$ContextTokens, [switch]$EnableHybridMaintenance, [string]$GovernanceSource, [DateTime]$IdleDeadline)
 $ErrorActionPreference = 'Stop'
 Import-Module ([IO.Path]::Combine($PSHOME,'Modules/Microsoft.PowerShell.Utility/Microsoft.PowerShell.Utility.psd1')) -ErrorAction Stop
 $null = Get-Command Microsoft.PowerShell.Utility\Get-FileHash -ErrorAction Stop
@@ -15,6 +15,9 @@ if (-not $CodexCommand) {
 if (-not $CodexCommand -or -not (Test-Path -LiteralPath $CodexCommand -PathType Leaf)) { throw 'codex.exe ausente; informe -CodexCommand.' }
 $targetItem = Get-Item -LiteralPath $target -Force
 if (-not $targetItem.PSIsContainer -or ($targetItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Raiz inválida.' }
+if ($PSBoundParameters.ContainsKey('IdleDeadline')) {
+  & (Join-Path $source 'wait-install-window.ps1') -Root $target -Deadline $IdleDeadline
+}
 try {
   $lease = [IO.FileStream]::new((Join-Path $target 'create.lock'), [IO.FileMode]::CreateNew,
     [IO.FileAccess]::ReadWrite, [IO.FileShare]::Read, 4096, [IO.FileOptions]::DeleteOnClose)

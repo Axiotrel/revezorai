@@ -56,7 +56,7 @@ async function duplicateReadBytes(dir) {
   }
   return {repeated,bytes,archived_repeats:archivedRepeats,archived_bytes:archivedBytes};
 }
-const rows = [], seen = new Set();
+const rows = [], seen = new Set(), completionTimes = new Map(), origins = new Map();
 for (const root of roots) {
   const jobs = path.join(root,'jobs');
   for (const e of await fs.readdir(jobs,{withFileTypes:true})) {
@@ -66,9 +66,13 @@ for (const root of roots) {
     if (s.job_id !== e.name) throw Error('Identidade de estado divergente.');
     seen.add(e.name);
     const q = await read(path.join(dir,'request.json')), d = await read(path.join(dir,'delivery.json'));
+    if (q?.thread_id && q.continuity?.originTurnId) origins.set(e.name,JSON.stringify([q.thread_id,q.continuity.originTurnId]));
     const runtime = await read(path.join(dir,'runtime.json'));
     const started = Date.parse(s.started_at), ended = Date.parse(s.completed_at);
+    if (Number.isFinite(ended)) completionTimes.set(e.name,ended);
     rows.push({ref:createHash('sha256').update(e.name).digest('hex').slice(0,16),
+      completed_at:Number.isFinite(ended) ? new Date(ended).toISOString() : null,
+      failure_on_day:s.status==='FAILED' && onDay(s.completed_at),
       created:new Date(s.created_at).toISOString(),status:known(s.status,['FAILED','COMPLETED','RUNNING','QUEUED','CANCELLED']),
       failure:s.status==='FAILED' ? await failureKind(dir,s) : null,
       duplicate_read_payload:s.status==='FAILED' ? await duplicateReadBytes(dir) : null,
@@ -85,7 +89,7 @@ for (const root of roots) {
 // Include native MCP transport failures that never produced a job. Text from
 // other tools and historical messages is not used as evidence of an invocation.
 const db = new DatabaseSync(path.join(client,'thread_history_1.sqlite'),{readOnly:true});
-const mcp = {}, rejected = [], notices = new Map(), handoffs = {};
+const mcp = {}, rejected = [], notices = new Map(), handoffs = {}, handoffDifferences = [];
 try {
   const midnight = Date.parse(day+'T00:00:00Z');
   const query = db.prepare("SELECT thread_id,turn_id,created_at_ms,item_json FROM thread_items WHERE item_type='mcpToolCall' AND created_at_ms>=? AND created_at_ms<? ORDER BY created_at_ms,rollout_ordinal");
@@ -115,12 +119,25 @@ try {
       rejected.push({at:new Date(r.created_at_ms).toISOString(),cause});
     }
   }
-  const finalItem = db.prepare('SELECT i.item_json FROM thread_turns t JOIN thread_items i ON i.thread_id=t.thread_id AND i.item_id=t.final_agent_item_id WHERE t.thread_id=? AND t.turn_id=?');
+  const finalItem = db.prepare('SELECT i.item_json,i.created_at_ms,t.completed_at FROM thread_turns t JOIN thread_items i ON i.thread_id=t.thread_id AND i.item_id=t.final_agent_item_id WHERE t.thread_id=? AND t.turn_id=?');
   for (const [pair,notice] of notices) {
+    if (origins.get(notice.id)!==pair) {
+      const key=origins.has(notice.id)?'other_turn':'unverified_origin';
+      handoffs[key]=(handoffs[key]??0)+1;
+      continue;
+    }
     const final = finalItem.get(...JSON.parse(pair));
     const text = final && JSON.parse(final.item_json)?.text;
-    const state = typeof text !== 'string' ? 'final_unavailable' : text.startsWith(notice.text) ? 'exact_prefix' : 'different_prefix';
+    const ended=completionTimes.get(notice.id);
+    const state = typeof text !== 'string' ? 'final_unavailable' : text.startsWith(notice.text) ? 'exact_prefix'
+      : Number.isFinite(ended) && ended<=Math.max(final.created_at_ms,1000*(final.completed_at??0)) ? 'terminal_before_final' : 'different_prefix';
+    if (state==='different_prefix') handoffDifferences.push({
+      ref:createHash('sha256').update(notice.id).digest('hex').slice(0,16),
+      block_present:text.includes(notice.text), job_mentioned:text.includes(notice.id),
+      previous_heading:text.includes('Retomada anterior'),new_heading:text.includes('Novo repasse'),
+      monitor_urls_present:[...notice.text.matchAll(/\]\((https?:\/\/[^)]+)\)/g)].filter(m=>text.includes(m[1])).length,
+    });
     handoffs[state]=(handoffs[state]??0)+1;
   }
 } finally { db.close(); }
-console.log(JSON.stringify({day,timezone:'America/Sao_Paulo',captured_at:new Date().toISOString(),mcp,rejected,handoffs,jobs:rows.sort((a,b)=>a.created.localeCompare(b.created))},null,2));
+console.log(JSON.stringify({day,timezone:'America/Sao_Paulo',captured_at:new Date().toISOString(),mcp,rejected,handoffs,handoff_differences:handoffDifferences,jobs:rows.sort((a,b)=>a.created.localeCompare(b.created))},null,2));

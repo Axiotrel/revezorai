@@ -29,6 +29,28 @@ try{
     if(Test-Path -LiteralPath (Join-Path $fixtureP5N 'worker-core.mjs')){throw 'Runtime copiado sem precondicoes.'}
     if(-not(Test-Path -LiteralPath $activeP5N)){throw 'Indice valido removido.'}
   }
+  $expiredP5N=$false
+  try {
+    & $scriptP5N -Target $fixtureP5N -NodePath $NodeExe -CodexCommand $CodexExe -IdleDeadline ([DateTime]::UtcNow.AddSeconds(-1))
+  } catch { $expiredP5N=$_.Exception.Message -like 'Tempo de espera*' }
+  if (-not $expiredP5N -or (Test-Path -LiteralPath (Join-Path $fixtureP5N 'create.lock'))) { throw 'Limite de espera ou liberacao do lock incorreto.' }
+  & (Join-Path $rootP5N 'localworker/wait-install-window.ps1') -Root $fixtureP5N -Deadline ([DateTime]::UtcNow.AddSeconds(5))
+  [IO.File]::WriteAllText($stateP5N,(@{job_id=$jobP5N;status='RUNNING'}|ConvertTo-Json))
+  $waitingP5N=Start-Job -ArgumentList $scriptP5N,$fixtureP5N,$NodeExe,$CodexExe -ScriptBlock {
+    param($script,$root,$node,$codex)
+    try { & $script -Target $root -NodePath $node -CodexCommand $codex -IdleDeadline ([DateTime]::UtcNow.AddSeconds(30)) }
+    catch { $_.Exception.Message }
+  }
+  try {
+    $limitP5N=[DateTime]::UtcNow.AddSeconds(30)
+    while (-not ($waitingP5N.ChildJobs[0].Output -like '*aguardando*') -and $waitingP5N.State -in @('Running','NotStarted') -and [DateTime]::UtcNow -lt $limitP5N) { Start-Sleep -Milliseconds 100 }
+    if (-not ($waitingP5N.ChildJobs[0].Output -like '*aguardando*')) { throw 'Espera pelo job ativo nao confirmada.' }
+    if (Test-Path -LiteralPath (Join-Path $fixtureP5N 'create.lock')) { throw 'Espera ocupou o lock de admissao.' }
+    [IO.File]::WriteAllText("$stateP5N.next",(@{job_id=$jobP5N;status='COMPLETED'}|ConvertTo-Json))
+    [IO.File]::Replace("$stateP5N.next",$stateP5N,"$stateP5N.bak")
+    if (-not (Wait-Job $waitingP5N -Timeout 30)) { throw 'Transicao terminal nao liberou a espera.' }
+    if (-not ((Receive-Job $waitingP5N) -contains 'config.json instalado ausente.')) { throw 'A janela segura nao chegou a verificacao da instalacao.' }
+  } finally { Remove-Job $waitingP5N -Force }
   # Descoberta e probe usam o mesmo transporte, sem cliente real/autenticacao.
   $supervisorP5N=Get-Content -LiteralPath (Join-Path $rootP5N 'supervisor/install.ps1') -Raw
   if($supervisorP5N -match '--input-type=module -e'){throw 'Transporte legado remanescente no instalador SR-001.'}

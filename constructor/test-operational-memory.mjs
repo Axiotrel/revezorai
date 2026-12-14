@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { indexRetained, recordFailure, memorySummary } from '../localworker/operational-memory.mjs';
+import { indexRetained, recordFailure, memorySummary, exportMemory } from '../localworker/operational-memory.mjs';
 import { deferBulkRead } from '../localworker/context-manager.mjs';
 
 test('falhas distintas, reindexação, privacidade e persistência após retenção', async t => {
@@ -31,8 +31,12 @@ test('falhas distintas, reindexação, privacidade e persistência após retenç
     await fs.writeFile(path.join(dir,'error.txt'),error+secret);
     await recordFailure(root,id,state);
   }
+  const first = await exportMemory(root);
+  assert.equal(first.schema,'revezorai-operational-memory/v1');
+  assert.equal(first.occurrences.length,5);
   assert.equal(await indexRetained(root),5);
   await fs.rm(jobs,{recursive:true});
+  assert.deepEqual(await exportMemory(root),first);
   const read = await memorySummary(root,'read-only');
   assert.deepEqual(read.map(row=>[row.kind,row.occurrences]),[['CONTEXT_CAPACITY',2],['UNCLASSIFIED',1]]);
   assert.deepEqual((await memorySummary(root,'write')).map(row=>row.kind),['NO_PROGRESS','VERIFIER_FAILED']);

@@ -63,16 +63,25 @@ export async function recordFailure(root, id, state) {
   } finally { db.close(); }
 }
 
-export async function memorySummary(root, mode) {
-  if (!['read-only','write'].includes(mode)) throw Error('Selecione read-only ou write.');
+async function readIndex(root, query, ...args) {
   try { await fs.access(memoryFile(root)); }
   catch (error) { if (error.code === 'ENOENT') return []; throw error; }
   const db = new DatabaseSync(memoryFile(root), {readOnly:true});
   try {
     db.exec('PRAGMA busy_timeout=3000');
-    return db.prepare('SELECT kind,COUNT(*) AS occurrences FROM failures_v1 WHERE mode=? GROUP BY kind ORDER BY kind')
-      .all(mode).map(({kind,occurrences}) => ({kind,occurrences,action:lessons[kind][1]}));
+    return db.prepare(query).all(...args);
   } finally { db.close(); }
+}
+
+export async function memorySummary(root, mode) {
+  if (!['read-only','write'].includes(mode)) throw Error('Selecione read-only ou write.');
+  const rows = await readIndex(root,'SELECT kind,COUNT(*) AS occurrences FROM failures_v1 WHERE mode=? GROUP BY kind ORDER BY kind',mode);
+  return rows.map(({kind,occurrences}) => ({kind,occurrences,action:lessons[kind][1]}));
+}
+
+export async function exportMemory(root) {
+  const occurrences = await readIndex(root,'SELECT ref,kind,mode,completed,tools,failed_tools,compactions FROM failures_v1 ORDER BY completed,ref');
+  return {schema:'revezorai-operational-memory/v1',occurrences};
 }
 
 // Backfill is explicit on upgrade and safe to repeat after interrupted indexing.
@@ -94,6 +103,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === filename) {
   const root = path.dirname(filename);
   const option = process.argv[2];
   const output = option === '--index' ? {indexed:await indexRetained(root)}
-    : option === '--catalog' ? lessons : await memorySummary(root,option);
-  console.log(JSON.stringify(output));
+    : option === '--catalog' ? lessons : option === '--export' ? await exportMemory(root) : await memorySummary(root,option);
+  console.log(JSON.stringify(output,null,option === '--export' ? 2 : undefined));
 }

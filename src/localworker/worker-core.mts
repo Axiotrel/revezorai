@@ -1176,9 +1176,9 @@ const TOOL_DEFINITIONS = [
     type: "function",
     function: {
       name: "run_command",
-      description: "Executa node, npm ou git no workspace para build, teste ou revisão. Argumentos separados.",
+      description: "Use git status ou diff, node --check <arquivo> ou --test, npm test ou run. Passe program e args separados. Para outra operação, use um comando exato previamente autorizado.",
       parameters: { type: "object", required: ["program", "args"], properties: {
-        program: { type: "string" }, args: { type: "array", items: { type: "string" } },
+        program: { type: "string", enum: ["git","node","npm"] }, args: { type: "array", items: { type: "string" } },
       } },
     },
   },

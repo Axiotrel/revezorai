@@ -1,11 +1,13 @@
 {
-  "repository": "jcempro/agents.md",
-  "revision": "812e150d46aeac7fd240e05566c978f344bf82ac",
+  "repository": "Axiotrel/agents.md",
+  "revision": "ce2ef51c1ba07f354b375814b0f65b719a0b2fea",
+  "release": "v0.1.21",
+  "archive_sha256": "d63ea01019fba462cbab1baaa907e76d2f2ad55212007f93f5cb30c9f2a2d94e",
   "files": {
     "route.js": "10f2f1693c2d418d7e57c622d8761ef7cc4566ee575adea116d6b4a8f30475ea",
     "operations.js": "491291e5bf777623ba22ac472e2dab4f60570ce0cfc9e94499d2f3bae598c1c8",
     "shared.md": "345364913549730c78ef0b3172b842c3b9f9f8c5865671922a4bf12eecd68736",
-    "supervisor.md": "d6103b86d24c1e0c5d50d4af2ae04a1a44b2d34fa1a83b6fc38dea826bbd19dd",
+    "supervisor.md": "632b20925056d07312cc51ca7a9cc7c4ae700940c4a493065ad0f9a637ae41bd",
     "worker.md": "27531339da7cd543c9ba4b288dbc0aa6ed1aa01540568d97939185284b9ea4ac"
   }
 }

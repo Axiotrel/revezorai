@@ -40,6 +40,7 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   const badge = 'actions/workflows/qualidade.yml/badge.svg';
   const digest = 'e'.repeat(64);
   let samples = 0;
+  let sawGenericCommand = false;
   const server = createServer(async (req, res) => {
     try {
     if (req.url === '/api/ps') {
@@ -51,6 +52,13 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
     for await (const chunk of req) chunks.push(chunk);
     const payload = JSON.parse(Buffer.concat(chunks).toString());
     const system = payload.messages[0].content;
+    const generic = payload.tools?.find(tool=>tool.function.name==='run_command')?.function;
+    if (generic) {
+      sawGenericCommand = true;
+      assert.deepEqual([...generic.parameters.properties.program.enum].sort(),['git','node','npm']);
+      for (const term of ['git status ou diff','node --check','--test','npm test ou run'])
+        assert.ok(generic.description.includes(term));
+    }
     assert.equal(system.split('MARCADOR_LOCAL_RAIZ').length, 2);
     assert.equal(system.includes('MARCADOR_LOCAL_INTERNO'), !mechanical);
     if (mechanical) {
@@ -218,5 +226,6 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   assert.match(resultDoc,/exit_code=0/);
   assert.deepEqual(eventsDoc.filter(e=>e.phase==='tool_result').map(e=>[e.tool,e.outcome]),
     [['read_file','ok'],['write_file','rejected'],['edit_file','ok'],['run_authorized_command','ok']]);
+  assert.ok(sawGenericCommand);
   assert.equal(await sampleLoadedModel('https://invalid.example/', () => assert.fail()), null);
 });

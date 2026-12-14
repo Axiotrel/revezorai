@@ -8,6 +8,8 @@ Para análise, indique a pergunta e as fontes locais; estime o material a ler. P
 
 ### Fila entre conversas
 
+Para versionar uma captura sanitizada do histórico da instalação, use `node operational-memory.mjs --export`. A saída JSON tem schema explícito, campos permitidos e ordem estável. A consulta MCP continua enviando somente o resumo por modo.
+
 Para obter a chave no preparo, envie `prepare_queue_id:true` a `local_monitor`. Use o `queue_id` retornado em `queue.id`; ele ainda não reserva nem inicia trabalho. Também é possível gerá-lo localmente com `crypto.randomUUID()`. Conserve o UUID enquanto reconciliar o mesmo pedido. Outra unidade recebe outro UUID.
 
 Em `local_analyze`, envie `queue.id` com um UUID estável da atribuição. Uma repetição do mesmo pedido recupera seu job. Conserve os argumentos e o turno ao reconciliar. `QUEUED` registra o aceite durável. A execução começa quando o runner assume a reserva. Clientes que omitem `queue` mantêm o contrato anterior de início imediato ou `WORKER_BUSY`.
