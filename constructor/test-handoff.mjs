@@ -113,6 +113,45 @@ test('recibo MCP e mensagem final Stop no mesmo job, chat e turno', async t => {
   const inventory=await (await fetch(api)).json();
   assert.equal(inventory.active.id,expectedJob);
   assert.equal(inventory.waiting[0].id,queued.job_id);
+  // O mesmo cabeçalho deve levar do detalhe e da fila aos estados persistidos.
+  const navRoutes = ['/', '/history', '/running', '/queue'];
+  for (const route of [...navRoutes, '/job/'+expectedJob]) {
+    const url = new URL(queued.monitor_index_url);
+    url.pathname = route;
+    const response = await fetch(url);
+    assert.equal(response.status,200);
+    const html = await response.text();
+    const nav = html.match(/<nav aria-label="Navegação dos jobs"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+    assert.ok(nav,route);
+    const links = [...nav.matchAll(/<a href="([^"]+)"([^>]*)><span aria-hidden="true">[^<]+<\/span>([^<]+)<\/a>/g)];
+    assert.deepEqual(links.map(link=>link[3]),['Todos os jobs','Histórico','Em andamento','Enfileirados']);
+    assert.deepEqual(links.map(link=>new URL(link[1],url).pathname),navRoutes);
+    for (const link of links) {
+      const dest = new URL(link[1],url);
+      assert.equal(dest.search,url.search);
+      assert.equal(link[2].includes('aria-current="page"'),dest.pathname===route);
+    }
+    assert.doesNotMatch(html,/<(?:link|script|img)\b[^>]*(?:src|href)=["']https?:/i);
+    url.search='';
+    assert.equal((await fetch(url)).status,403);
+  }
+  api.pathname='/api/jobs';
+  const store = await load('job-store.mjs');
+  // O runner da fixture é inerte. O recibo de despacho não substitui o estado do processo.
+  await store.setState(expectedJob,{...await store.getState(expectedJob),status:'RUNNING'});
+  for (const [area, status] of [['history','CANCELLED'],['running','RUNNING']]) {
+    api.searchParams.set('area',area);
+    api.searchParams.set('limit','1');
+    const scoped = await (await fetch(api)).json();
+    assert.equal(scoped.total,1,area);
+    assert.deepEqual(scoped.jobs.map(job=>job.status),[status]);
+    assert.deepEqual(scoped.statuses,[status]);
+    api.searchParams.set('status','QUEUED');
+    assert.equal((await (await fetch(api)).json()).total,0);
+    api.searchParams.delete('status');
+  }
+  api.searchParams.delete('area');
+  api.searchParams.delete('limit');
   api.pathname='/queue';
   assert.match(await (await fetch(api)).text(),/Aguardando execução/);
   api.pathname='/api/job/'+queued.job_id+'/cancel';
@@ -120,7 +159,6 @@ test('recibo MCP e mensagem final Stop no mesmo job, chat e turno', async t => {
 
   // Migração de dois jobs antigos; um erro com o mesmo texto em outra raiz
   // ou uma consulta read-only nunca deve alterar o saldo da escrita.
-  const store = await load('job-store.mjs');
   await store.setState(expectedJob,{...await store.getState(expectedJob),status:'COMPLETED'});
   const write = {...args,mode:'write',expect_changes:true,required_change_paths:['soma.cjs']};
   const markStagnant = async id => {

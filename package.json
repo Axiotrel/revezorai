@@ -22,15 +22,16 @@
   },
   "agentsUpstream": {
     "schema": 1,
-    "upstreamRepository": "jcempro/agents.md",
+    "upstreamRepository": "Axiotrel/agents.md",
     "predecessorRepositories": [
+      "jcempro/agents.md",
       "JeanCarloEM/agents.md"
     ]
   },
   "scripts": {
     "check:package": "node scripts/check-package.mjs",
     "check:package:upstream": "node scripts/check-package.mjs --upstream",
-    "build": "npm run agent:build",
+    "build": "node scripts/sync-src.mjs --write",
     "clean": "npm run agent:clean",
     "check": "npm run agent:verify",
     "lint": "npm run agent:lint",

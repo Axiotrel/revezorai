@@ -1,16 +1,15 @@
 export const QUEUE_PAGE = `<!doctype html>
 <html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fila de execução · RevezorAÍ</title>
-<style>:root{color-scheme:dark}body{font:1rem/1.5 system-ui;background:#101723;color:#eef3fa;margin:2rem auto;padding:0 1rem;max-width:65rem}
+<style>/*monitor-nav*/:root{color-scheme:dark}body{font:1rem/1.5 system-ui;background:#101723;color:#eef3fa;margin:2rem auto;padding:0 1rem;max-width:65rem}
 a{color:#92caff}li,article{padding:1rem;border-bottom:1px solid #50617a;overflow-wrap:anywhere}button{padding:.4rem;margin-right:.4rem}p{margin:.3rem 0}small{display:block}</style>
-<main><nav><a id="home">Monitor de jobs</a></nav><h1>Fila de execução</h1>
+<main><header><strong>RevezorAÍ</strong><!--monitor-nav--></header><h1>Fila de execução</h1>
 <h2>Worker</h2><article id="active">Consultando…</article>
 <h2>Aguardando execução</h2><p>As setas movem um pedido entre conversas. A ordem de cada conversa e as dependências precisam ser preservadas.</p>
 <p id="feedback" role="status"></p><ol id="waiting"></ol></main>
 <script>
 const el=id=>document.getElementById(id);
 const link=route=>route+location.search;
-el('home').href=link('/');
 let updating=false;
 function renderJob(node,job){
   const a=document.createElement('a');a.href=link('/job/'+job.id);a.textContent=job.task;node.append(a);

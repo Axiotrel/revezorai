@@ -7,7 +7,7 @@ import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { JOBS, jobDir, getState, listJobs, readJson, atomicJson, alive } from "./job-store.mjs";
-import { PAGE_M7Q } from "./monitor-page.mjs";
+import { PAGE_M7Q, renderMonitorPage } from "./monitor-page.mjs";
 import { queueSnapshot, swapPending } from './serial-queue.mjs';
 import { QUEUE_PAGE } from './queue-page.mjs';
 import { cancelJob, deleteJob } from "./job-control.mjs";
@@ -266,8 +266,8 @@ async function repoGroupM7Q(request) {
   gitRootCacheM7Q.set(repo, root);
   return root;
 }
-export async function inventorySnapshot({ repo = "", status = "", sort = "time", direction = "desc", offset = 0, limit = 50 } = {}) {
-  if (!["time", "status"].includes(sort) || !["asc", "desc"].includes(direction) ||
+export async function inventorySnapshot({ area = "all", repo = "", status = "", sort = "time", direction = "desc", offset = 0, limit = 50 } = {}) {
+  if (!["all", "running", "history"].includes(area) || !["time", "status"].includes(sort) || !["asc", "desc"].includes(direction) ||
       !Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIST_LIMIT_M7Q) {
     throw new Error("Parâmetros de inventário inválidos");
   }
@@ -306,9 +306,11 @@ export async function inventorySnapshot({ repo = "", status = "", sort = "time",
       completed_at: null, duration_ms: null, repo: "(limpeza pendente)", project_id: null,
       task: "Exclusão incompleta; tente novamente.", mode: null, delivery: "SUPPRESSED" });
   }
-  const repositories = [...new Set(rows.map(row => row.repo))].sort((a, b) => a.localeCompare(b));
-  const statuses = [...new Set(rows.map(row => row.status))].sort();
-  const filtered = rows.filter(row => (!repo || row.repo === repo) && (!status || row.status === status));
+  const visible = area === "all" ? rows : rows.filter(row => area === "running"
+    ? row.status === "RUNNING" : ["COMPLETED", "FAILED", "CANCELLED"].includes(row.status));
+  const repositories = [...new Set(visible.map(row => row.repo))].sort((a, b) => a.localeCompare(b));
+  const statuses = [...new Set(visible.map(row => row.status))].sort();
+  const filtered = visible.filter(row => (!repo || row.repo === repo) && (!status || row.status === status));
   filtered.sort((a, b) => {
     const first = sort === "status" ? a.status.localeCompare(b.status) : (Date.parse(a.created_at) || 0) - (Date.parse(b.created_at) || 0);
     const value = first || (Date.parse(a.created_at) || 0) - (Date.parse(b.created_at) || 0) || a.job_id.localeCompare(b.job_id);
@@ -330,7 +332,7 @@ async function serve() {
       if (url.searchParams.get("token") !== token) { res.writeHead(403).end("Acesso negado"); return; }
       if (url.pathname === "/health") { res.writeHead(200, { "Content-Type": "text/plain" }).end("ok"); return; }
       if (url.pathname==='/queue' && req.method==='GET') {
-        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(QUEUE_PAGE); return;
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(renderMonitorPage(QUEUE_PAGE, url.pathname, token)); return;
       }
       if (url.pathname==='/api/queue' && req.method==='GET') {
         const snapshot = await queueSnapshot();
@@ -345,7 +347,7 @@ async function serve() {
       }
       if (url.pathname === "/shutdown" && req.method === "POST") { res.writeHead(200).end("ok"); server.close(); return; }
       if (url.pathname === "/api/jobs" && req.method === "GET") {
-        const body = JSON.stringify(await inventorySnapshot({ repo: url.searchParams.get("repo") ?? "",
+        const body = JSON.stringify(await inventorySnapshot({ area: url.searchParams.get("area") ?? "all", repo: url.searchParams.get("repo") ?? "",
           status: url.searchParams.get("status") ?? "", sort: url.searchParams.get("sort") ?? "time",
           direction: url.searchParams.get("direction") ?? "desc", offset: Number(url.searchParams.get("offset") ?? 0),
           limit: Number(url.searchParams.get("limit") ?? 50) }));
@@ -363,8 +365,8 @@ async function serve() {
         }
         return;
       }
-      if (url.pathname === "/" && req.method === "GET") {
-        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(PAGE_M7Q);
+      if (["/", "/history", "/running"].includes(url.pathname) && req.method === "GET") {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(renderMonitorPage(PAGE_M7Q, url.pathname, token));
         return;
       }
       const match = /^\/(api\/)?job\/([0-9a-f-]{36})$/i.exec(url.pathname);
@@ -377,7 +379,7 @@ async function serve() {
           if (error?.code !== "ENOENT") throw error;
           await fs.stat(path.join(JOBS, `.deleting-${match[2]}`));
         });
-        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(PAGE_M7Q);
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(renderMonitorPage(PAGE_M7Q, url.pathname, token));
       }
     } catch (error) { res.writeHead(500).end(String(error?.message ?? error)); }
   });

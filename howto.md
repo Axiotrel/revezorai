@@ -454,7 +454,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/continuity.ps1` | `9958a446711009af73c4841eaa73829e445d86cf44bf4be1e9961bbe08e27e17` |
 | `src/localworker/thread-check.mjs` | `83683a14a1f451f20d2761eac851522241e870366b1b25be2582ccfeacddbb79` |
 | `src/localworker/job-store.mjs` | `57f4185c6cdea494c1cf5e5f864e0cecacb0420ace7390a186fdf37d6eae5226` |
-| `src/localworker/queue-page.mjs` | `308b7ab2104590ac64ace7168bdb77069a088951c834aaa65aa136da72f65e4e` |
+| `src/localworker/queue-page.mjs` | `4470e5345ef2f72ff3261cb7f0cbe6ff490f973e178e64c4a1bc0c5191f14966` |
 | `src/localworker/serial-queue.mjs` | `efcd0ebf9e4710248ebf64b7adb5eba5901b04a78eec1355222490af440d90f3` |
 | `src/localworker/job-control.mjs` | `c4d440319b2cc7e73bae5159c08596f71655614de593a0aaac4144039afa00b7` |
 | `src/localworker/context-manager.mjs` | `9d2aed5ff820a6433e16d84f0e089647debd3dfa8758d722f421e84fda38b44a` |
@@ -467,8 +467,8 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/delivery.mts` | `11c9ad8ffcfe73031f970b0e91214c70f827855fd93c77014cd8f1f9b269022b` |
 | `src/localworker/delivery.mjs` | `11c9ad8ffcfe73031f970b0e91214c70f827855fd93c77014cd8f1f9b269022b` |
 | `src/localworker/watchdog.mjs` | `f77329d6380d7ef04f80df311e03cb5e7bc88df8ea3cecf9d05cbe50107d903b` |
-| `src/localworker/monitor.mjs` | `8c1a8d518e525e160904aea8f6423e95ee6dd5f8a7cfd94d67e44290cf2074e9` |
-| `src/localworker/monitor-page.mjs` | `90667e54ec4a16cc35fa69a88f17cf29a8e5a6e1a502bfc4eb62cb852f2ec2dc` |
+| `src/localworker/monitor.mjs` | `b22a35fbd8d0d32377b8a410c6c4c9bba386b68c9a49c37d32409feb12656161` |
+| `src/localworker/monitor-page.mjs` | `41200e2a5c73568c3b2362d8cb93a4f99655ab2c2bd52f307e4cca24a551ce9a` |
 | `src/localworker/mcp-config.mjs` | `7fa6b853c9eb57b5fc3aa2c7ffeeb95818653874d6498955c98e0711906d1cdb` |
 | `src/localworker/mcp-call.mjs` | `2f1e2823a4b05a741997f3b345b0da40303e06ed71747635e14c6edc881fe01e` |
 | `src/localworker/notify.ps1` | `013280cd736de251f2e687f61fb3a83bbb6c9ee83a08eeec67cc22b9adef66cc` |
