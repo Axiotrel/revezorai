@@ -41,7 +41,7 @@ const server = new McpServer({ name: "local-codex-worker", title: "RevezorAÍ", 
 server.registerTool("local_analyze", {
   description: "Atribui trabalho ao Worker local. Prefira queue.id para obter um job_id durável em QUEUED e acompanhar sua promoção. Clientes legados recebem RUNNING no despacho imediato ou WORKER_BUSY sem nova atribuição. Consulte o ID da conversa Codex que faz ESTA chamada (não reutilize ID citado no prompt ou de outro chat) e informe-o em thread_id: a conclusão retomará esse chat na UI. O ID é validado contra o estado local do Codex antes de iniciar. read-only é o padrão; modo write exige autorização na tarefa. Em implementação solicitada, use expect_changes=true e, para arquivos conhecidos, required_change_paths.",
   inputSchema: z.object({
-    repoPath: z.string().min(1).describe("Workspace absoluto"),
+    repoPath: z.string().min(1).describe("Raiz absoluta da conversa atual. O despacho MCP dispensa cadastro do consumidor, hook SessionStart e descritor 3."),
     task: z.string().min(1).describe("Uma decisão ou entrega verificável, fontes locais, limites e aceite. Dimensione também o conteúdo recuperável. Para falhas recorrentes, consulte local_monitor com memory_mode do próximo pedido."),
     queue: z.object({id:z.string().uuid("Use um UUID gerado por randomUUID() ou por local_monitor com prepare_queue_id=true. Reuse a chave somente com o mesmo pedido.").describe("UUID gerado localmente, estável nos retries deste pedido."),after:z.array(z.string().uuid()).max(32).optional(),replaces:z.array(z.string().uuid()).max(32).optional(),
       independence:z.string().trim().min(12).max(1200).optional()}).strict().optional()

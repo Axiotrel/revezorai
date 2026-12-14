@@ -51,12 +51,16 @@ export function openGovernance(directory = defaultDirectory()) {
 
 function runClient([mode, ...args]) {
   if (mode === '--load' && args.length === 1) {
-    let launch;
+    let descriptor;
     try {
-      launch = JSON.parse(readFileSync(3, 'utf8'));
-    } catch {
-      throw Error('Atribuição de lançamento ausente ou ilegível no descritor 3 do anfitrião. Especialização suspensa.');
+      descriptor = readFileSync(3, 'utf8');
+    } catch (cause) {
+      if (cause.code !== 'EBADF') throw new Error('Falha na leitura do descritor 3 do anfitrião. Confira o lançamento antes de usar a integração.', { cause });
+      throw Error('Este processo não recebeu o descritor 3 do anfitrião. O despacho pelo MCP nativo usa local_analyze com o chat e a raiz atuais, sem pedir vinculação. Aplique os módulos já entregues pelo cliente, se houver.');
     }
+    let launch;
+    try { launch = JSON.parse(descriptor); }
+    catch { throw Error('JSON inválido no descritor 3 do anfitrião. Confira o lançamento antes de usar a integração.'); }
     const result = openGovernance(args[0]).rules(launch, process.cwd());
     console.log(JSON.stringify(result));
     return;

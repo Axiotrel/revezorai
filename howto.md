@@ -375,6 +375,8 @@ Para migrar somente o ponto de entrada do Supervisor, execute `src/install.ps1 -
 
 ## 6. Identificação na execução
 
+Para despachar em um chat novo, use o MCP nativo com o ID da conversa obtido do cliente e a raiz em que ela trabalha. O provedor valida a origem do pedido a cada chamada. A pasta do consumidor permanece sob a governança daquele repositório. Nenhum cadastro da pasta, vínculo manual ou alteração de hook é necessário. Se o cliente já entregou os módulos oficiais, aplique-os diretamente. O comando `--load` requer um lançamento fornecido pelo anfitrião no descritor 3. Executá-lo em um terminal comum não verifica o que o Desktop entregou.
+
 O arquivo global indica como localizar o seletor. O anfitrião fornece a atribuição vinculada à execução e ao alvo. Sem vínculo válido, a especialização fica suspensa. O runner usa os IDs da conversa e do job aceito para obter os módulos do Worker. O agente soberano carrega zero módulos de integração. As regras próprias de cada repositório permanecem no alvo.
 
 Para ativar a verificação do repasse no Desktop, acrescente `-InstallHandoffHook` à instalação do Worker e revise o novo `Stop` em **Settings → Hooks**. O instalador preserva os demais hooks. O encerramento com job delegado exige que o Supervisor confira o resultado anterior e todas as pendências, envie `handoff` em `local_analyze` e reproduza `handoff.final_message` na resposta final. Use `previous: null` no primeiro despacho. Nas retomadas, preencha `previous.action`, `result`, `status` e `remaining`. Para o novo despacho, forneça `goal`, `objective`, `action`, `unit_pending` e `global_pending`. As listas discriminam, respectivamente, o saldo anterior, os próximos passos da unidade e os passos restantes do objetivo global.
@@ -433,14 +435,14 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/supervisor/install.ps1` | `c9e49570a76558ee4d8f460dbc1a6235b0726212e41f90900d5ceae6aa4d9b0b` |
 | `src/supervisor/README.md` | `7f376d3de7acbf7ee5a7be3899d8be4f093e35b9f30e8e30a3caef21ec40296c` |
 | `src/localworker/AGENTS.md` | `6a27d457247aeb78c2a0f05e481d81c3dbdff490e5b453ee62fed8d2da0f7adb` |
-| `src/localworker/governance.mjs` | `a5026d5a9e0ce4d5f4e321f0b7cac1e8f689686534600abf936594b1c51cdde1` |
+| `src/localworker/governance.mjs` | `e4af6dc91011548f05e417ec479e8d4d896a83883cab5445d28ab4a1929da705` |
 | `src/localworker/governance.lock.json` | `57d4e0f6c2daafccb369fa9264fafb23f2e2021f65bb4df261ff0e612d2a7125` |
 | `src/localworker/install-governance.ps1` | `5e84edd2314f66b7b179feffa78fbb8ce8a5c39fdb6b592dea73f86a5ece2321` |
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `4c75aca3fdd2850e9e3c73ed0e4e42f9636fabff777db72c83ffb3d556adf452` |
 | `src/localworker/package-lock.json` | `55e70aca5313cf73e19f790bc0b030357b31d9d9453e7613d0fc4c9c6a2f868d` |
-| `src/localworker/server.mts` | `ac39cd5bf8d30b9700d23dfc4f32aa547034c587e8361a7d27cf9db1343ae942` |
-| `src/localworker/server.mjs` | `32e6e37a37ec771c7cd938868d5d44a9c770d4a4becdc8bb911abd57a348756e` |
+| `src/localworker/server.mts` | `f82e0f49da28b6fc59f393498ed086423a46e41da1e5c0dca34a1f32e1ee2aec` |
+| `src/localworker/server.mjs` | `bd4418c124526b409f18020a37dc6cda330071ebb34ab9b9196d7dce1f855ad6` |
 | `src/localworker/handoff.mts` | `4442330421579a1b45c84d362c9845d8f0af0a9911805ef1caae005144882a67` |
 | `src/localworker/handoff.mjs` | `7fb0912284a28d9cd9b40145e830fc7057b358373560271c1b11562e646815e9` |
 | `src/localworker/response-contract.mts` | `27bc1ffbf52e32b5758e30922aa400f6e15480db8f50adfc937f770ad226c19e` |
@@ -479,7 +481,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |
 | `src/install.ps1` | `6bbc85f3c031d1964dbbdcd1b39b59f17846859b6af3b007abef30d17b14d736` |
-| `src/agents.supervisor.md` | `6701d16640be608a8146fb4ae053a3f3ec40b515fe979c4e9979bf63d6921684` |
+| `src/agents.supervisor.md` | `866b01d9adc4b38e8c3210cb9063370360af93ce55ff75ce75e80b4cf167b514` |
 <!-- LOCALWORKER_GENERATED_END -->
 
 ## Modelo, esforço e limite da UI

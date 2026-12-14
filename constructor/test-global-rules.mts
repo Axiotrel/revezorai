@@ -25,6 +25,9 @@ try{
  await fs.writeFile(path.join(resources,'worker.md'),original);
  const first=run();assert.equal(first.status,0,first.stderr);assert.equal(JSON.parse(first.stdout).status,'GLOBAL_RULES_INSTALLED');
  const text=await fs.readFile(base,'utf8');assert.ok(text.startsWith('Prefixo preservado\n'));assert.ok(text.endsWith('\nSufixo preservado\n'));
+ assert.match(text,/local_analyze.*thread_id.*repoPath/);
+ assert.match(text,/Não peça vinculação/);
+ assert.match(text,/Não a execute como sondagem no terminal do chat/);
  assert.ok(text.includes('--load') && !text.includes('authorized_commands[].program'));assert.ok(!text.includes('Norma antiga'));
  const lock=JSON.parse(await fs.readFile(new URL('../localworker/governance.lock.json',import.meta.url),'utf8'));
  const installed=path.join(root,'governance','jcempro-agents',lock.revision);
@@ -36,6 +39,7 @@ try{
  assert.equal(JSON.parse(first.stdout).loader,loader);assert.equal(JSON.parse(first.stdout).governance_dir,installed);
  const withoutHost=spawnSync(process.execPath,[loader,'--load',installed],{cwd:root,encoding:'utf8'});
  assert.equal(withoutHost.status,2);assert.equal(withoutHost.stdout,'');assert.match(withoutHost.stderr,/descritor 3 do anfitrião/);
+ assert.match(withoutHost.stderr,/sem pedir vinculação/);
  const runId=randomUUID(), metadata=path.join(root,'launch.json');
  await fs.writeFile(metadata,JSON.stringify({version:1,runId,repoPath:root,autonomous:false,supervisor:{runId,threadId:randomUUID()}}));
  const fd=openSync(metadata,'r');
@@ -45,6 +49,12 @@ try{
    const loaded=JSON.parse(selected.stdout);assert.equal(loaded.role,'SUPERVISOR');
    assert.deepEqual(loaded.modules,['shared.md','supervisor.md']);
  }finally{closeSync(fd);}
+ await fs.writeFile(metadata,'{');
+ const malformedFd=openSync(metadata,'r');
+ try{
+   const invalid=spawnSync(process.execPath,[loader,'--load',installed],{cwd:root,stdio:['ignore','pipe','pipe',malformedFd],encoding:'utf8'});
+   assert.equal(invalid.status,2);assert.equal(invalid.stdout,'');assert.match(invalid.stderr,/JSON inválido/);
+ }finally{closeSync(malformedFd);}
  const threadId=randomUUID();
  const event={hook_event_name:'SessionStart',source:'startup',session_id:threadId,cwd:root};
  const hook=(change:object={},args=[threadId,root,installed])=>spawnSync(process.execPath,
@@ -55,7 +65,7 @@ try{
    const reply=hook({source});assert.equal(reply.status,0,reply.stderr);
    assert.deepEqual(JSON.parse(reply.stdout),{hookSpecificOutput:{hookEventName:'SessionStart',additionalContext:expectedContext}});
  }
- for(const other of [{session_id:randomUUID()},{source:'fork'}]){
+ for(const other of [{session_id:randomUUID()},{session_id:randomUUID(),cwd:os.tmpdir()},{source:'fork'}]){
    const reply=hook(other);assert.equal(reply.status,0);assert.equal(reply.stdout,'');
  }
  for(const invalid of [{hook_event_name:'SubagentStart'},{agent_id:'subagent'},{source:'unknown'},{cwd:os.tmpdir()},{dispatch:{}},{session_id:null}]){
