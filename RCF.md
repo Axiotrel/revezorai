@@ -206,6 +206,12 @@ O teto padrão de 40 ciclos por job é configurável e não limita o tempo total
 
 ## Continuidade sob pressão de contexto e memória
 
+### Memória operacional da instalação (FT-MEMORIA-OPERACIONAL)
+
+Cada falha terminal DEVE produzir uma ocorrência idempotente, distinguível após a retenção do job. O índice local DEVE guardar somente classe, modo, referência opaca, instante e contadores técnicos. O catálogo versionado vincula a classe ao sintoma demonstrável, à ação preventiva e ao teste. Texto livre, caminhos, argumentos, credenciais, mensagens e saídas de comandos ficam fora do índice. Falha sem classificação comprovável permanece indeterminada.
+
+O Supervisor DEVE poder descobrir pelo MCP uma síntese por tipo de unidade antes do despacho. O tamanho do resumo depende das classes pertinentes, independentemente do número de jobs. O diagnóstico completo permanece na instalação. A preparação de unidades considera leituras locais, margem da janela, dependências e um resultado verificável. A execução deve dimensionar o lote de consultas sem descartar evidência nova ou dar por satisfeita uma leitura adiada. Na edição validada o modelo decide a alteração e o runtime conduz o teste independente.
+
 - Retornos do último lote de ferramentas ainda não observados pelo modelo permanecem ativos, inclusive código e saída de comandos; compactação não pode removê-los antes da inferência seguinte. Se esse lote for irredutível, preserve evidências e diagnostique capacidade em vez de induzir releitura em loop. Recibos de comandos autorizados e commits permanecem no estado preservado. Inspeção obrigatória deve obter evidência pertinente ao objetivo: `git_status` isolado não comprova revisão de conteúdo.
 
 - Atualização durante job ativo permanece bloqueada. A opção `-WaitForIdle` do instalador permite aguardar término por evento local de filesystem, com verificação gratuita de recuperação a cada minuto, sem cancelar ou limitar duração do job nem consumir inferência. Identidade inválida ou estado ilegível impede instalação.
