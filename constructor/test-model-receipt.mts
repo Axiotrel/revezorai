@@ -34,6 +34,7 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   let partial = false;
   let editingCalls = 0;
   let creationCase = '';
+  let literalCalls = 0;
   let documentCalls = 0;
   let testingDocument = false;
   const badge = 'actions/workflows/qualidade.yml/badge.svg';
@@ -70,6 +71,17 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
         assert.deepEqual(payload.tools, []);
         assert.deepEqual(payload.format.properties.action.enum, ['create','blocked']);
         assert.match(payload.messages.at(-1).content, /novo\.cjs/);
+        if (creationCase.startsWith('literal-')) {
+          const instruction = payload.messages.at(-1).content;
+          literalCalls++;
+          if (literalCalls === 2) {
+            assert.ok(instruction.includes(badge));
+            assert.match(instruction, /strings literais/);
+          }
+          const corrected = creationCase === 'literal-repair' && literalCalls === 2;
+          const text = corrected ? 'module.exports = '+JSON.stringify(badge) : 'module.exports = /qualidade/;';
+          return res.end(JSON.stringify({model:'fixture:latest',message:{role:'assistant',content:JSON.stringify({action:'create',text})}}));
+        }
         if (creationCase === 'race') await fs.writeFile(path.join(repo,'novo.cjs'),'concurrent', {flag:'wx'});
         const proposal = creationCase === 'blocked' ? {action:'blocked',text:'Falta a assinatura.'}
           : {action:'create',text:'module.exports = 42;\n'};
@@ -174,6 +186,21 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
   assert.deepEqual(creationEvents.filter(e=>e.phase==='tool_result').map(e=>[e.tool,e.outcome]),
     [['read_file','ok'],['write_file','ok'],['run_authorized_command','ok']]);
   assert.equal(creationEvents.filter(e=>e.phase==='ollama_request').length,1);
+  await fs.unlink(path.join(repo,'novo.cjs'));
+  const createBadge = () => runWorkerFixture(runLocalAnalysis,repo,'Criar módulo com a rota de CI.','write',async e=>creationEvents.push(e),
+    [{...command,required_text:[badge],args:['-e', "require('node:assert/strict').equal(require('./novo.cjs'),'actions/workflows/qualidade.yml/badge.svg')"]}],
+    true,['novo.cjs'],false,0,5,contract);
+  creationCase = 'literal-repeat';
+  creationEvents.length = 0;
+  await assert.rejects(createBadge(), /mesmos literais após correção dirigida/);
+  assert.equal(literalCalls,2);
+  await assert.rejects(fs.stat(path.join(repo,'novo.cjs')),{code:'ENOENT'});
+  creationCase = 'literal-repair';
+  literalCalls = 0;
+  creationEvents.length = 0;
+  assert.match(await createBadge(), /exit_code=0/);
+  assert.deepEqual(creationEvents.filter(e=>e.phase==='tool_result').map(e=>[e.tool,e.outcome]),
+    [['read_file','ok'],['write_file','rejected'],['write_file','ok'],['run_authorized_command','ok']]);
   await fs.unlink(path.join(repo,'novo.cjs'));
   creationCase = 'race';
   await assert.rejects(create());

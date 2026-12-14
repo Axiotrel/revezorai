@@ -7,3 +7,5 @@ FT-DETERMINISTIC-DIAGNOSTIC-D4S, FT-INSTALL-STDIN-P5N e FT-CONTEXT-DRAFT-C7M. Im
 FT-COMPARTIMENTACAO. Autoridade, extensão local e distribuição avulsa validadas. Ver state/requests/FT-COMPARTIMENTACAO/evidencia.md. Worker em uso atualizado pelo instalador oficial. Houve despacho real sem releituras; o teste falhou por edição parcial. A Issue #1 aguarda edição e teste bem-sucedidos no mesmo despacho.
 FT-MARCA-REVEZORAI. Identidade pública, assinatura, distinção entre integração e normativos e compatibilidade definidas no RCF. Fonte em state/requests/FT-MARCA-REVEZORAI/prompt.md.
 FT-FILA-SERIAL. Fila e edição validadas na fonte. Governança v0.1.18 adotada. Ver state/requests/FT-FILA-SERIAL/verificacao.md para rastreio da instalação e do aceite no consumidor.
+
+FT-PAINEL-NAVEGACAO, Axiotrel/revezorai#1. Contrato 7c55f80 e implementação 43fd6b4, instalada. A FT de recorrência reaproveita apenas evidências do consumidor. O acervo local de 453 registros continua reconciliado; medição paga pareada e autonomia representativa permanecem sem aceite. Ver a fila da raiz e state/requests/FT-PAINEL-NAVEGACAO/plano.md.

@@ -179,6 +179,13 @@ async function awaitResourceBudgetR8N(deadline, onProgress) {
   }
 }
 class ToolRejected extends Error {}
+class MissingAcceptanceText extends ToolRejected {
+           missing          ;
+  constructor(missing          ) {
+    super("Proposta incompleta. Inclua os literais de aceite ausentes: " + JSON.stringify(missing));
+    this.missing = missing;
+  }
+}
 
 const SKIP_DIRS = new Set([
   ".git",
@@ -252,7 +259,7 @@ async function writeTextFile(repo, relativePath, content, createOnly = false, re
   const target = await safeRepoPath(repo, relativePath);
   if (typeof content !== "string") throw new Error("Conteúdo textual obrigatório");
   const missing = requiredText.filter(literal => !content.includes(literal));
-  if (missing.length) throw new ToolRejected("Proposta incompleta. Inclua os literais de aceite ausentes: " + JSON.stringify(missing));
+  if (missing.length) throw new MissingAcceptanceText(missing);
   const existing = await fs.readFile(target, "utf8").catch(error => error?.code === "ENOENT" ? null : Promise.reject(error));
   if (existing === content) throw new ToolRejected(`Arquivo já contém o texto solicitado: ${relativePath}`);
   if (createOnly && existing !== null) throw new SupervisorCheckpointError("NEEDS_SUPERVISOR: o alvo de criação já existe; reconcilie a alteração concorrente.");
@@ -1719,6 +1726,7 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
   let evidenceBytes = 0;
   const requiredHashes = new Map();
   for (const requiredPath of requiredChangePaths) requiredHashes.set(requiredPath, await fileFingerprint(repo, requiredPath));
+  let missingInCreation           = [];
   const creationTarget = validatedEdit && requiredHashes.get(requiredChangePaths[0]) === null ? requiredChangePaths[0] : null;
   if (creationTarget) {
     commitContext.createOnly = true;
@@ -1821,7 +1829,11 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
     }};
     for (let recovery = 0; !response; recovery++) {
       try {
-        const input = proposeCreation ? [...messages,{role:"user",content:`O alvo ${JSON.stringify(creationTarget)} é novo. As leituras desta unidade estão entregues. Produza JSON com action=create e text contendo o arquivo completo, ou action=blocked e text com o impedimento exato. A gravação e o teste cabem ao runtime.`}] : messages;
+        const correction = missingInCreation.length
+          ? " Corrija o conteúdo usando como strings literais do arquivo: " + JSON.stringify(missingInCreation)
+            + ". Escapes de regex ou concatenação não contêm o literal no fonte. Use essas strings na implementação. A leitura já foi entregue."
+          : "";
+        const input = proposeCreation ? [...messages,{role:"user",content:`O alvo ${JSON.stringify(creationTarget)} é novo. As leituras desta unidade estão entregues. Produza JSON com action=create e text contendo o arquivo completo, ou action=blocked e text com o impedimento exato. A gravação e o teste cabem ao runtime.${correction}`}] : messages;
         response = await ollamaChat(input, proposeCreation ? [] : availableTools, remaining, onProgress, gpuPolicy, contextManager.contextTokens,proposeCreation ? creationFormat : responseContract?.format??null);
         break;
       } catch (error) {
@@ -2096,6 +2108,13 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
           Number.isSafeInteger(args.entry_index) ? { checkpoint_id: args.checkpoint_id, entry_index: args.entry_index } : {}),
         diagnostic, failure_class: actionError ? assessment.kind : null, progress: assessment.progress,
         stagnant_actions: assessment.stagnant_actions });
+      if (proposeCreation && (actionError instanceof MissingAcceptanceText || (blockedReason && missingInCreation.length))) {
+        const missing = requiredText.filter(literal => !args.content.includes(literal));
+        if (missingInCreation.length && missingInCreation.every(literal => missing.includes(literal))) {
+          throw Object.assign(new WorkerIncompleteError("WORKER_INCOMPLETE: proposta de criação ainda omite os mesmos literais após correção dirigida: " + JSON.stringify(missing)), {failure_code:"NO_PROGRESS"});
+        }
+        missingInCreation = missing;
+      }
       if (scriptedCalls && actionError) throw new WorkerIncompleteError(`WORKER_INCOMPLETE: etapa obrigatória ${toolName} falhou. ${compact(result,4000)}`);
       if (verifyingEdit) {
         if (!beforeAction || beforeAction !== afterAction || candidateFingerprint !== await fileFingerprint(repo,requiredChangePaths[0])) {
