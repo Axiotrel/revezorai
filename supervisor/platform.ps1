@@ -71,12 +71,7 @@ if ($Action -eq 'Register') {
   if($controlS8R.mode -ne 'ACTIVE' -or -not $observationS8R.desktopInstance -or $controlS8R.session.bootId -ne $observationS8R.bootId -or $controlS8R.session.desktopInstance -ne $observationS8R.desktopInstance){throw 'CONTINUITY_PAUSED: ativacao recusada.'}
   if($cfgS8R.threadId -notmatch '^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$'){throw 'THREAD_ID_INVALID'}
   $familyS8R=([string]$cfgS8R.desktopAppId).Split('!')[0]
-  $packageS8R=@(Get-AppxPackage|Where-Object PackageFamilyName -EQ $familyS8R)
-  if($packageS8R.Count -ne 1){throw 'DESKTOP_PROTOCOL_PACKAGE_UNAVAILABLE'}
-  [xml]$manifestS8R=Get-Content -LiteralPath (Join-Path $packageS8R[0].InstallLocation 'AppxManifest.xml') -Raw
-  if(-not $manifestS8R.SelectNodes("//*[local-name()='Protocol' and @Name='codex']").Count){throw 'DESKTOP_THREAD_PROTOCOL_UNAVAILABLE'}
-  # Somente navega; sem prompt, novo chat ou novo envio. Rota comprovada no Desktop.
-  Start-Process -FilePath ('codex://threads/'+$cfgS8R.threadId) -WindowStyle Hidden
+  & (Join-Path $rootS8R 'continuity.ps1') -ActivateThread $cfgS8R.threadId -ExpectedBoot $controlS8R.session.bootId -ExpectedInstance $controlS8R.session.desktopInstance -ExpectedFamily $familyS8R
 } elseif ($Action -eq 'Ollama') {
   try { $null = Invoke-RestMethod -Uri $cfgS8R.ollamaUrl -TimeoutSec 3; return } catch {}
   if (-not (Test-Path -LiteralPath $cfgS8R.ollama -PathType Leaf)) { throw 'OLLAMA_NOT_INSTALLED' }

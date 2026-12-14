@@ -9,6 +9,13 @@ const execU6C = promisify(execFile);
 const ROOT_U6C = path.dirname(fileURLToPath(import.meta.url));
 const WINDOWS_ROOT_U6C = process.env.SystemRoot ?? process.env.WINDIR;
 const CAUSAL_CODES_C9R=Object.freeze({usageLimitExceeded:'QUOTA',serverOverloaded:'SERVICE_OVERLOAD'});
+export async function activateQueuedThread(threadId       , lease    ) {
+  if(process.platform !== 'win32' || !WINDOWS_ROOT_U6C) throw Error('PLATFORM_ACTIVATION_UNAVAILABLE');
+  const exe = path.join(WINDOWS_ROOT_U6C,'System32','WindowsPowerShell','v1.0','powershell.exe');
+  await execU6C(exe,['-NoProfile','-NonInteractive','-File',path.join(ROOT_U6C,'continuity.ps1'),
+    '-ActivateThread',threadId,'-ExpectedBoot',lease.bootId,'-ExpectedInstance',lease.desktopInstance],
+    {windowsHide:true,timeout:15_000,maxBuffer:16_384});
+}
 export async function observeContinuityU6C() {
   if (process.platform !== 'win32') return {schema:1,bootId:null,desktopInstance:null,reason:'PLATFORM_OBSERVATION_UNAVAILABLE'};
   if(!WINDOWS_ROOT_U6C)throw Error('WINDOWS_ROOT_UNAVAILABLE');

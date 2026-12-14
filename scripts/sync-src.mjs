@@ -12,7 +12,7 @@ const END_A3C = '<!-- LOCALWORKER_GENERATED_END -->';
 const RUNTIME_A3C = [
   'AGENTS.md', 'governance.mjs', 'governance.lock.json', 'install-governance.ps1', 'config.json', 'package.json', 'package-lock.json',
   'server.mts','server.mjs', 'handoff.mts','handoff.mjs', 'response-contract.mts', 'response-contract.mjs', 'supervisor-review.mts', 'supervisor-review.mjs', 'delegation-policy.mts', 'delegation-policy.mjs', 'continuity.mts', 'continuity.mjs', 'continuity.ps1', 'thread-check.mjs', 'job-store.mjs','operational-memory.mjs','queue-page.mjs','serial-queue.mjs', 'job-control.mjs', 'context-manager.mjs','progress-guard.mjs', 'worker-core.mts','worker-core.mjs','evidence-rendering.mts','evidence-rendering.mjs',
-  'worker-runner.mjs', 'delivery.mts','delivery.mjs', 'watchdog.mjs', 'monitor.mjs', 'monitor-page.mjs', 'mcp-config.mjs', 'mcp-call.mjs', 'notify.ps1',
+  'worker-runner.mjs', 'delivery.mts','delivery.mjs', 'receipts.mjs', 'watchdog.mjs', 'monitor.mjs', 'monitor-page.mjs', 'mcp-config.mjs', 'mcp-call.mjs', 'notify.ps1',
   'install.ps1', 'update-installed.ps1', 'wait-install-window.ps1', 'register-watchdog.ps1', 'watchdog-launch.vbs.template',
 ];
 const PRIVATE_A3C = [/C:\\auto-local/i, /C:\\Users\\admin/i, /D:\\trampo/i,
@@ -97,6 +97,7 @@ for (const name of ['core.mts', 'identity.mts', 'rpc.mts', 'receipts.mts', 'run.
   inventory.push({ target, sha256: createHash('sha256').update(canonical(bytes)).digest('hex') });
   if (!name.endsWith('.mts')) continue;
   const compiled = stripTypeScriptTypes(bytes.toString('utf8'), { mode: 'strip' }).replaceAll(".mts'", ".mjs'");
+  if (name === 'receipts.mts') await putOrCompare('localworker/receipts.mjs', Buffer.from(compiled));
   const output = target.replace(/\.mts$/, '.mjs');
   await putOrCompare(output, Buffer.from(compiled));
   inventory.push({ target: output, sha256: createHash('sha256').update(canonical(Buffer.from(compiled))).digest('hex') });

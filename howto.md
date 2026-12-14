@@ -79,6 +79,8 @@ $ConfigU6C = Join-Path $DestinoU6C 'config.json'
 
 Reboot, fechamento/reabertura do Desktop, turno interrompido/substituído ou observação incerta pausam a autorização; abrir o aplicativo novamente não rearma eventos antigos. O script nunca abre Desktop fechado. Em Windows, `continuity.ps1` observa boot e janela/PID/início; outras plataformas ficam bloqueadas por falta de observação implementada. Sem prova da causa de fechamento não se presume crash. `PAUSED_USER` preserva resultados/recibos, sem falso sucesso; uma nova autorização humana permite recuperação compatível. Mensagens já aceitas na fila nativa não têm revogação disponível no CLI verificado; não se altera SQLite para apagá-las.
 
+Cada conclusão do Worker pede a retomada do chat de origem por `codex queue --resume`. O recibo `QUEUED_TO_CHAT` confirma o enfileiramento. Se a mensagem continuar pendente, o watchdog confere o ID da fila, a identidade da mensagem, o chat, o projeto e o turno antes de selecionar a conversa no Desktop aberto. Essa recuperação também reconhece recibos anteriores à atualização e pode mudar o chat visível.
+
 Callbacks de jobs novos vinculam sessão, Desktop e turno originador, sem depender de SR-001. Para reaproveitar resultado após pausa, consulte-o no chat original; não reinicie inferência. Somente para callback comprovadamente não enviado (`PAUSED_USER`, `not_sent=true`), existe retomada explícita, sem replay de envio aceito/ambíguo:
 
 ```powershell
@@ -418,21 +420,21 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 
 | Artefato portável | SHA-256 |
 | --- | --- |
-| `src/supervisor/continuity.mts` | `8863572d25d32a632dc1fde2dd91836edb6c061c81c37ee0891d53ecfd11b258` |
-| `src/supervisor/continuity.mjs` | `739301ccb005e09927875cfdd4ca0199099978895ecdbf6abfbf9d39968e682c` |
-| `src/supervisor/continuity.ps1` | `9958a446711009af73c4841eaa73829e445d86cf44bf4be1e9961bbe08e27e17` |
+| `src/supervisor/continuity.mts` | `890f9d82c18f3b158285526683027d1b3ea879934f8345fcc03c52344dcc5f2b` |
+| `src/supervisor/continuity.mjs` | `245d7a3fb2a336eb699bbd393dbca7838960c9dbef10fc9e0d73de6f4e136c66` |
+| `src/supervisor/continuity.ps1` | `8d94c3829c8bf9e5452d2231282479583802fb68038af1697897faefdf81910d` |
 | `src/supervisor/core.mts` | `08aa52f224acdfa92206f0f5792a600be79debae7a3c7034cf680167bf352769` |
 | `src/supervisor/core.mjs` | `95a30716e050eaae40fa2dec77e06c29bdbadf762f36dd4d2aedfb6a88b61ed9` |
 | `src/supervisor/identity.mts` | `2135401a2cf81900075a50d90ccec7144bb70dfb28b5d0da208d8048b373af1d` |
 | `src/supervisor/identity.mjs` | `587ae47d55977144c3375dae527aff7f8f700bc7f934be0c3d95e752e36159ff` |
 | `src/supervisor/rpc.mts` | `8cc5b9e550bf068a60d7383a9fb46894cc13ec8c2503b8b3601e3049c6b39709` |
 | `src/supervisor/rpc.mjs` | `6745f678c8c2c629c9cc27f42f0a162ad26b7608310a84a7676924d6dbe23fe0` |
-| `src/supervisor/receipts.mts` | `fda754fe4058f2ef35ed513958fe7f46f12a7269593c7815bf4482216dd354e3` |
-| `src/supervisor/receipts.mjs` | `9ae5ed4a69248385ababcafc8c53c0d08963c54e000bbd8b662c5a57621a7955` |
+| `src/supervisor/receipts.mts` | `79911dc3009644aae2a09281007058125fac29076a3f4e63a890b3ded013849a` |
+| `src/supervisor/receipts.mjs` | `41603547ac45e2ff10fcc80dbb855bb251a695dd66bbd939fb5bb6cdd08bcba1` |
 | `src/supervisor/run.mts` | `c861bbefaff7bde83ae7fb8cada6fa00170879353651c4f81cc13e5f2bbb53d3` |
 | `src/supervisor/run.mjs` | `fc81cf844f50340b88839d697bc6a2e1db9746bb33509f8cda3fe1970baa8c75` |
-| `src/supervisor/platform.ps1` | `56f059a445107bff10e54463934382040eaa4e0fc944175819c5a7b0db1c51e6` |
-| `src/supervisor/install.ps1` | `c9e49570a76558ee4d8f460dbc1a6235b0726212e41f90900d5ceae6aa4d9b0b` |
+| `src/supervisor/platform.ps1` | `082c6caa7fb9292fa8cbb11d9d9583ce2bf8db167f97106aaebfd91bed3bdd46` |
+| `src/supervisor/install.ps1` | `3874eb266fddef5f68a62c97aa122ee43fd905f9a0c0d4a6647ae8947b9f7b6d` |
 | `src/supervisor/README.md` | `7f376d3de7acbf7ee5a7be3899d8be4f093e35b9f30e8e30a3caef21ec40296c` |
 | `src/localworker/AGENTS.md` | `6a27d457247aeb78c2a0f05e481d81c3dbdff490e5b453ee62fed8d2da0f7adb` |
 | `src/localworker/governance.mjs` | `e4af6dc91011548f05e417ec479e8d4d896a83883cab5445d28ab4a1929da705` |
@@ -451,9 +453,9 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/supervisor-review.mjs` | `53210647454bd3b062f1425749ee19054cd9ede5cdcb2446410cf8fc55988576` |
 | `src/localworker/delegation-policy.mts` | `8c6b87f4a57717d384efe093eabe5212df75b794a3e4e812ec3f310256fdcbe1` |
 | `src/localworker/delegation-policy.mjs` | `4d499d6ab6bd06cc8590fb93cfc4f092e169b4480d5b538249054ffd1bee90c3` |
-| `src/localworker/continuity.mts` | `8863572d25d32a632dc1fde2dd91836edb6c061c81c37ee0891d53ecfd11b258` |
-| `src/localworker/continuity.mjs` | `739301ccb005e09927875cfdd4ca0199099978895ecdbf6abfbf9d39968e682c` |
-| `src/localworker/continuity.ps1` | `9958a446711009af73c4841eaa73829e445d86cf44bf4be1e9961bbe08e27e17` |
+| `src/localworker/continuity.mts` | `890f9d82c18f3b158285526683027d1b3ea879934f8345fcc03c52344dcc5f2b` |
+| `src/localworker/continuity.mjs` | `245d7a3fb2a336eb699bbd393dbca7838960c9dbef10fc9e0d73de6f4e136c66` |
+| `src/localworker/continuity.ps1` | `8d94c3829c8bf9e5452d2231282479583802fb68038af1697897faefdf81910d` |
 | `src/localworker/thread-check.mjs` | `83683a14a1f451f20d2761eac851522241e870366b1b25be2582ccfeacddbb79` |
 | `src/localworker/job-store.mjs` | `92272a67291612d6a2425948fa964860f6fb74fe0896fccb646b586d0110a69e` |
 | `src/localworker/operational-memory.mjs` | `c76357584396bfdfa3a3f57233433c6174c47fcc18600baf05bde6ab0da77c5a` |
@@ -467,16 +469,17 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
 | `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
 | `src/localworker/worker-runner.mjs` | `8d5d1b8c6a8c01ac1c3c8d4ebe565b8d6df67c2be36f375e69e3cdf76df3196c` |
-| `src/localworker/delivery.mts` | `11c9ad8ffcfe73031f970b0e91214c70f827855fd93c77014cd8f1f9b269022b` |
-| `src/localworker/delivery.mjs` | `11c9ad8ffcfe73031f970b0e91214c70f827855fd93c77014cd8f1f9b269022b` |
-| `src/localworker/watchdog.mjs` | `f77329d6380d7ef04f80df311e03cb5e7bc88df8ea3cecf9d05cbe50107d903b` |
+| `src/localworker/delivery.mts` | `32aada9acdaf4afb786dacea2be35e71a392c8f897367ab36509336ad654ff91` |
+| `src/localworker/delivery.mjs` | `ee69d33209dedc5d57c90bf53d356dd09214a646e3941731deee54e799296ac6` |
+| `src/localworker/receipts.mjs` | `41603547ac45e2ff10fcc80dbb855bb251a695dd66bbd939fb5bb6cdd08bcba1` |
+| `src/localworker/watchdog.mjs` | `d7f6c7daa0dcb436d29ddf24215c43df538fd3e54aacf4632890bac11a5940c3` |
 | `src/localworker/monitor.mjs` | `b22a35fbd8d0d32377b8a410c6c4c9bba386b68c9a49c37d32409feb12656161` |
 | `src/localworker/monitor-page.mjs` | `41200e2a5c73568c3b2362d8cb93a4f99655ab2c2bd52f307e4cca24a551ce9a` |
 | `src/localworker/mcp-config.mjs` | `7fa6b853c9eb57b5fc3aa2c7ffeeb95818653874d6498955c98e0711906d1cdb` |
 | `src/localworker/mcp-call.mjs` | `2f1e2823a4b05a741997f3b345b0da40303e06ed71747635e14c6edc881fe01e` |
 | `src/localworker/notify.ps1` | `013280cd736de251f2e687f61fb3a83bbb6c9ee83a08eeec67cc22b9adef66cc` |
-| `src/localworker/install.ps1` | `0c1449f0e8046912443182a631bd16bffb8eadae7467c17f0b075a1b7a4d73c1` |
-| `src/localworker/update-installed.ps1` | `8ed5c73aa3ce78a1ac9aa4b42e1cffa426b2074436b56319b8fc31acf66263ca` |
+| `src/localworker/install.ps1` | `00a746ea5377f24f7c850db5e35cad26fb07f3aed03ce73003b3a688b605be3c` |
+| `src/localworker/update-installed.ps1` | `06c63dc23efb792544ff4092b6d8690383823e8fb42dc00f80e65d6fa115882f` |
 | `src/localworker/wait-install-window.ps1` | `30c4d0f190eb810cecd4233081aa17a53fa401025a9cb772be2efbf2484499d0` |
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |

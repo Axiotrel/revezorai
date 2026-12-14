@@ -27,15 +27,26 @@ export function clientIds(payload         )           {
 }
 
 // Ativar UI so para a mensagem exata ainda pendente, nunca por texto/horario.
-export function pendingQueue(config     , event     ) {
-  if(!UUID_R8S.test(event.queueId??'')||!UUID_R8S.test(event.messageClientId??''))return false;
+export function pendingReceipts(codexHome        ) {
+  const db = new DatabaseSync(path.join(codexHome,'queue_1.sqlite'),{readOnly:true});
+  try {
+    return new Map(db.prepare('SELECT id,thread_id FROM queued_items').all().map(row=>[row.id,row.thread_id]));
+  } finally { db.close(); }
+}
+
+export function pendingClientId(config     , queueId        ) {
+  if(!UUID_R8S.test(queueId??''))return null;
   const db=new DatabaseSync(path.join(config.codexHome,'queue_1.sqlite'),{readOnly:true});
   try{
-    const row    =db.prepare('SELECT payload_json FROM queued_items WHERE id=? AND thread_id=?').get(event.queueId,config.threadId);
-    if(!row)return false;
+    const row    =db.prepare('SELECT payload_json FROM queued_items WHERE id=? AND thread_id=?').get(queueId,config.threadId);
+    if(!row)return null;
     const ids=clientIds(JSON.parse(row.payload_json));
-    return ids.length===1&&ids[0]===event.messageClientId;
+    return ids.length===1?ids[0]:null;
   }finally{db.close();}
+}
+
+export function pendingQueue(config     , event     ) {
+  return UUID_R8S.test(event.messageClientId??'') && pendingClientId(config,event.queueId)===event.messageClientId;
 }
 
 // Observador read-only de schema efetivamente inspecionado. Ausencia/migracao

@@ -1,10 +1,12 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { listJobs, jobDir, getState, setState, alive, readJson, readDelivery, atomicText, atomicJson, pruneJobHistory } from "./job-store.mjs";
-import { deliver, notify, causalDeliveryCandidateC9R } from "./delivery.mjs";
+import { deliver, notify, causalDeliveryCandidateC9R, restoreQueuedCallback } from "./delivery.mjs";
+import { pendingReceipts, parseQueueReceipt } from "./receipts.mjs";
 import { ensureMonitor } from "./monitor.mjs";
 import { ensureMcpRegistration } from "./mcp-config.mjs";
 
@@ -39,7 +41,7 @@ async function captureGitEvidence(dir) {
   return `ESTADO GIT DETERMINÍSTICO (${checkedAt}; alterações parciais preservadas):\n${status}\n`;
 }
 
-export async function reconcileJob(id) {
+export async function reconcileJob(id, pending) {
     const now = Date.now();
     const dir = jobDir(id);
     const state = await getState(id);
@@ -73,6 +75,11 @@ export async function reconcileJob(id) {
       } else return { status: state.status, reconciled: false };
     }
     const delivery = await readDelivery(id);
+    if (pending?.size && delivery.status === "QUEUED_TO_CHAT" && !delivery.activation &&
+        pending.has(parseQueueReceipt(delivery.acknowledgement ?? "",delivery.thread_id))) {
+      await restoreQueuedCallback(id,pending);
+      return { status:delivery.status, reconciled:true };
+    }
     if (delivery.status === "STARTED" && !alive(delivery.pid)) {
       await atomicText(path.join(dir, "delivery-error.txt"), "Envio ao chat iniciado; processo de entrega ausente. Estado ambíguo: sem retry automático.\n");
       await atomicJson(path.join(dir, "delivery.json"), { status: "AMBIGUOUS", reason: "entrega interrompida após início do envio ao chat" });
@@ -106,8 +113,11 @@ async function main() {
     } catch (error) { console.error(`MCP localworker: ${error?.message ?? error}`); }
   }
   try { await ensureMonitor(); } catch (error) { console.error(`monitor: ${error?.message ?? error}`); }
+  let pending;
+  try { pending = pendingReceipts(process.env.LOCAL_CODEX_HOME ?? process.env.CODEX_HOME ?? path.join(os.homedir(),".codex")); }
+  catch (error) { console.error("Fila do Desktop indisponível para confirmar retomadas: "+error.message); }
   for (const id of await listJobs()) {
-    try { await reconcileJob(id); }
+    try { await reconcileJob(id,pending); }
     catch (error) { console.error(`watchdog ${id}: ${error?.stack ?? error}`); }
   }
   try { const {promoteNext} = await import('./serial-queue.mjs'); await promoteNext(); }

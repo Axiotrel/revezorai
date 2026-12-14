@@ -55,31 +55,88 @@ export function queueMessage(id, state) {
 const codexHomeU6C = () => process.env.LOCAL_CODEX_HOME ?? process.env.CODEX_HOME ?? path.join(os.homedir(),".codex");
 async function assertCallbackU6C(request,id) {
   let reason;
+  let lease;
   try {
     const authorization = await readJson(path.join(jobDir(id),"delivery-authorization.json")).catch(error=>{if(error.code==="ENOENT")return null;throw error;});
     if(authorization && (authorization.job_id!==id || authorization.thread_id!==request.thread_id || authorization.repoPath!==request.repoPath))throw Error("CALLBACK_AUTHORIZATION_TARGET_MISMATCH");
-    const lease=authorization?.continuity ?? request.continuity;
+    lease=authorization?.continuity ?? request.continuity;
     reason=callbackReasonU6C(lease,await observeContinuityU6C(),latestContinuityTurnU6C(codexHomeU6C(),request.thread_id,request.repoPath));
   } catch { reason="CALLBACK_AUTHORIZATION_UNVERIFIABLE"; }
   if(reason)throw Object.assign(new Error(reason),{code:"USER_PAUSED"});
+  return lease;
+}
+
+// O watchdog correlaciona a fila que já foi aceita, inclusive recibos anteriores à atualização.
+export async function restoreQueuedCallback(id, pending) {
+  const {parseQueueReceipt,pendingClientId,pendingQueue} = await import("./receipts.mjs");
+  return withJobControl(id,async () => {
+    const dir = jobDir(id);
+    const receipt = await readDelivery(id);
+    if (receipt.status !== "QUEUED_TO_CHAT" || receipt.activation) return;
+    const queueId = parseQueueReceipt(receipt.acknowledgement ?? "",receipt.thread_id);
+    const threadId = pending.get(queueId);
+    if (!threadId || threadId !== receipt.thread_id) return;
+    const request = await readJson(path.join(dir,"request.json"));
+    if (request.thread_id !== threadId || !["COMPLETED","FAILED"].includes((await getState(id)).status)) return;
+    if (await fs.stat(path.join(dir,"cancel-request.json")).then(()=>true).catch(error=>{if(error.code==="ENOENT")return false;throw error;})) return;
+    const config = {codexHome:codexHomeU6C(),threadId};
+    const messageClientId = pendingClientId(config,queueId);
+    if (!messageClientId) return;
+    const event = {queueId,messageClientId};
+    const file = path.join(dir,"delivery.json");
+    let lease;
+    try { lease = await assertCallbackU6C(request,id); }
+    catch (error) {
+      if (error.code !== "USER_PAUSED") throw error;
+      await atomicJson(file,{...receipt,activation:{status:"PAUSED_USER",reason:error.message}});
+      return;
+    }
+    if (!pendingQueue(config,event)) return;
+    // Uma interrupção depois da reserva jamais repete a navegação ou o envio.
+    const activation = {...event,desktopInstance:lease.desktopInstance,at:new Date().toISOString()};
+    await atomicJson(file,{...receipt,activation:{...activation,status:"STARTED"}});
+    try {
+      const {activateQueuedThread} = await import("./continuity.mjs");
+      await activateQueuedThread(threadId,lease);
+    } catch (error) {
+      await atomicJson(file,{...receipt,activation:{...activation,status:"UNCONFIRMED",reason:String(error.message).slice(-600)}});
+      return;
+    }
+    await atomicJson(file,{...receipt,activation:{...activation,status:"REQUESTED"}});
+    // A próxima navegação cede tempo ao Desktop para consumir a entrada deste chat.
+    const deadline = Date.now() + 5000;
+    while (pendingQueue(config,event) && Date.now() < deadline) await new Promise(done=>setTimeout(done,200));
+  });
 }
 
 async function queueInChat(request, id, state) {
   const preArgs = process.env.LOCAL_CODEX_PREARGS_JSON ? JSON.parse(process.env.LOCAL_CODEX_PREARGS_JSON) : [];
   if (!Array.isArray(preArgs) || preArgs.some(value => typeof value !== "string")) throw new Error("LOCAL_CODEX_PREARGS_JSON inválido");
-  const codexHome = process.env.LOCAL_CODEX_HOME ?? process.env.CODEX_HOME ?? path.join(os.homedir(), ".codex");
+  const codexHome = codexHomeU6C();
   const command = await codexCommand();
-  await assertCallbackU6C(request,id); // Recheck immediately before queue; no launch on refusal.
-  return new Promise((resolve, reject) => {
-    const child = spawn(command, [...preArgs,
-      "queue", "-C", request.repoPath, "--thread", request.thread_id, "--message", queueMessage(id, state),
-    ], { windowsHide: true, cwd: request.repoPath, env: { ...process.env, CODEX_HOME: codexHome }, stdio: ["ignore", "pipe", "pipe"] });
-    let stdout = "", stderr = "";
-    child.stdout.on("data", chunk => { stdout = (stdout + chunk).slice(-2000); });
-    child.stderr.on("data", chunk => { stderr = (stderr + chunk).slice(-6000); });
-    child.on("error", reject);
-    child.on("exit", code => code === 0 ? resolve(stdout.trim()) : reject(new Error(`codex queue exit ${code}: ${stderr}`)));
-  });
+  async function send(resume         ) {
+    await assertCallbackU6C(request,id);
+    return new Promise                                                       ((resolve, reject) => {
+      const child = spawn(command, [...preArgs,
+        "queue", ...(resume ? ["--resume"] : []), "-C", request.repoPath, "--thread", request.thread_id, "--message", queueMessage(id, state),
+      ], { windowsHide: true, cwd: request.repoPath, env: { ...process.env, CODEX_HOME: codexHome }, stdio: ["ignore", "pipe", "pipe"] });
+      let stdout = "", stderr = "";
+      child.stdout.on("data", chunk => { stdout = (stdout + chunk).slice(-2000); });
+      child.stderr.on("data", chunk => { stderr = (stderr + chunk).slice(-6000); });
+      child.on("error", reject);
+      child.on("close", code => resolve({code, stdout: stdout.trim(), stderr: stderr.trim()}));
+    });
+  }
+  let result = await send(true);
+  let resume = "REQUESTED";
+  // Clap rejeitou a sintaxe antes do despacho. Nenhum outro erro permite segundo envio.
+  if (result.code === 2 && !result.stdout && /^error: unexpected argument '--resume' found\s*$/m.test(result.stderr)) {
+    result = await send(false);
+    resume = "UNSUPPORTED";
+  }
+  if (result.code !== 0) throw new Error(`codex queue exit ${result.code}: ${result.stderr}`);
+  if (/message was queued, but could not resume thread/i.test(result.stderr)) resume = "UNAVAILABLE";
+  return {acknowledgement: result.stdout, resume};
 }
 
 export async function deliver(id) {
@@ -137,9 +194,9 @@ async function deliverLocked(id) {
     }
     await atomicJson(deliveryFile, { status: "STARTED", causal_recovery:causalRecovery,started_at: new Date().toISOString(), pid: process.pid, thread_id: request.thread_id });
     try {
-      const acknowledgement = await queueInChat(request, id, state);
-      await atomicJson(deliveryFile, { status: "QUEUED_TO_CHAT", causal_recovery:causalRecovery,queued_at: new Date().toISOString(), thread_id: request.thread_id, acknowledgement });
-      await notify("RevezorAÍ · Retomada enviada", `Job ${id}: retomada enviada ao chat de origem.`);
+      const receipt = await queueInChat(request, id, state);
+      await atomicJson(deliveryFile, { status: "QUEUED_TO_CHAT", causal_recovery:causalRecovery,queued_at: new Date().toISOString(), thread_id: request.thread_id, ...receipt });
+      await notify("RevezorAÍ · Conclusão enfileirada", `Job ${id}: conclusão na fila do chat de origem.`);
       return { status: "QUEUED_TO_CHAT" };
     } catch (error) {
       if(error.code==="USER_PAUSED") {
