@@ -712,6 +712,7 @@ function buildDist(options = {}) {
       notesSha256: crypto.createHash("sha256").update(releaseNotes, "utf8").digest("hex"),
       previousRelease: preservedRelease.previousRelease || preservedRelease.baseTag || "",
       issues: releaseIssueLinks(releaseVersion),
+      ...((options.documentation || preservedRelease.documentation) ? { documentation: options.documentation || preservedRelease.documentation } : {}),
       tag: `v${releaseVersion}`,
       version: releaseVersion,
     };
@@ -836,9 +837,19 @@ function transpileTypeScript(sourcePath, options = {}) {
     target: "node24",
     treeShaking: true,
   };
-  const code = options.bundle
-    ? esbuild.buildSync({ ...common, bundle: true, entryPoints: [sourcePath], write: false }).outputFiles[0].text
-    : esbuild.transformSync(source, { ...common, loader: "ts" }).code;
+  let code;
+  if (options.bundle) {
+    const build = esbuild.buildSync({ ...common, bundle: true, entryPoints: [sourcePath], metafile: true, write: false });
+    code = build.outputFiles[0].text;
+    const dependencies = new Set(Object.keys(build.metafile.inputs).map(file =>
+      file.replace(/\\/gu, "/").match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)/u)?.[1]).filter(Boolean));
+    for (const name of [...dependencies].sort()) {
+      const dir = path.join(ROOT_DIR, "node_modules", name);
+      const license = fs.readdirSync(dir).find(file => /^licen[sc]e(?:[.-].*)?$/iu.test(file));
+      if (!license) throw new Error("LICENCA_DEPENDENCIA_AUSENTE:" + name);
+      code += "\n/*! " + name + "\n" + fs.readFileSync(path.join(dir, license), "utf8").replace(/\r\n/gu, "\n").replace(/\*\//gu, "* /") + "\n*/";
+    }
+  } else code = esbuild.transformSync(source, { ...common, loader: "ts" }).code;
   return `${distributionBanner()}\n// Gerado de: ${toPosix(options.sourceLabel || path.relative(ROOT_DIR, sourcePath))}; TypeScript 7.0.2 + esbuild 0.28.1; Node 24+.\n\n${code.trim()}\n`;
 }
 
@@ -852,6 +863,7 @@ function syncActiveRuntime() {
     guardTarget(targetPath, { allowHardlink: true });
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     replaceRepositoryFile(REPOSITORY_BOUNDARY, targetPath, transpileTypeScript(sourcePath, {
+      bundle: Boolean(entry.artifact.bundle),
       minify: true,
       sourceLabel: toPosix(path.join("src", entry.path)),
     }));
@@ -1003,6 +1015,7 @@ function buildDistributionPackage() {
     files: [".ia.rules/", "AGENTS.md", "INIT-REPO.md", "release.json"],
     license: source.license || "MPL-2.0",
     description: source.description || "Governanca operacional portavel para agentes IA.",
+    ...Object.fromEntries(["repository", "homepage", "bugs", "author"].filter((key) => source[key]).map((key) => [key, source[key]])),
     main: source.main || "AGENTS.md",
     ...(source["agentsUpstream"] ? { agentsUpstream: source["agentsUpstream"] } : {}),
     scripts,
@@ -1186,7 +1199,8 @@ function testAll() {
   runProcess(process.execPath, [path.join(ROOT_DIR, "test", "context-session-cache.test.js")]);
   runProcess(process.execPath, [path.join(ROOT_DIR, "test", "context-command-cache.test.js")]);
   runProcess(process.execPath, [path.join(ROOT_DIR, "test", "state-request.test.js")]);
-  return ok("TEST_OK", { suites: 33 });
+  runProcess(process.execPath, [path.join(ROOT_DIR, "test", "documentation-consumer.test.js")]);
+  return ok("TEST_OK", { suites: 34 });
 }
 
 /** Executa validateIndex no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
@@ -1628,19 +1642,24 @@ function workspace() {
 }
 
 /** Executa docs no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
-function docs() {
+function docs(args = []) {
+  if (args[0] === "portal") {
+    const portal = require("../../../scenarios/content-publication/scripts/documentation-portal");
+    commandBoundary("agent:docs", args);
+    return ok("PORTAL_OK", portal.buildPublishedPortal(ROOT_DIR));
+  }
   const docsFiles = ["README.md", "RCF.md", "AGENTS.md", "handoff.md"].filter((entry) => fs.existsSync(path.join(ROOT_DIR, entry)));
   return ok("DOCS_OK", { files: docsFiles });
 }
 
 /** Executa rcf no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function rcf() {
-  const rcfPath = path.join(ROOT_DIR, "RCF.md");
-  assertFile(rcfPath, "RCF.md ausente.");
-  const content = fs.readFileSync(rcfPath, "utf8");
+  const structure = require("../../../scenarios/content-publication/scripts/documentation-portal").workingRcf(ROOT_DIR);
+  const content = structure.files.map(file => fs.readFileSync(path.join(ROOT_DIR, file), "utf8")).join("\n");
   const trace = validateRcfTraceIfPresent();
-  return ok(content.includes("## 13.") && content.includes("## 20.") ? "RCF_OK" : "RCF_DEGRADED", {
-    path: "RCF.md",
+  const complete = repositoryProfile() === "consumer" || (content.includes("## 13.") && content.includes("## 20."));
+  return ok(complete ? "RCF_OK" : "RCF_DEGRADED", {
+    path: structure.entry, modules: structure.files.slice(1),
     bytes: Buffer.byteLength(content),
     trace,
   });
@@ -1763,11 +1782,12 @@ function gitReleaseNotes() {
 function releaseLocal(args = []) {
   const release = resolveRelease(args[0] || "");
   const prepare = runReleaseHook("prepare", release);
+  const documentation = require("../../../scenarios/release/scripts/release-workflow").documentationAsset(ROOT_DIR, release.version, release.commit);
   const notes = buildReleaseNotes(release.version);
-  const result = buildDist({ releaseMetadata: release, releaseNotes: notes, version: release.version });
+  const result = buildDist({ releaseMetadata: release, releaseNotes: notes, version: release.version, documentation });
   const packageRegistry = runPackageRegistryLifecycle("release", { ...release, ...result, packageRegistry: CONFIGURATION.packageRegistry || {} }, { rootDir: ROOT_DIR });
-  const verify = runReleaseHook("verify", { ...release, ...result });
-  return ok("RELEASE_OK", { ...result, inference: release.inference, packageRegistry, prepare, verify });
+  const verify = runReleaseHook("verify", { ...release, ...result, documentation });
+  return ok("RELEASE_OK", { ...result, documentation, inference: release.inference, packageRegistry, prepare, verify });
 }
 
 /** Executa releaseTrigger no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */

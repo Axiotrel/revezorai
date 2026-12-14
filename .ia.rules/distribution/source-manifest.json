@@ -1639,6 +1639,108 @@
       ]
     },
     {
+      "path": ".ia.rules/scenarios/governance/readme/scenario.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/scenarios/governance/readme/scenario.md",
+      "purpose": "manutenção permanente do README",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "README authoring",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/scenarios/governance/rcf/scenario.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/scenarios/governance/rcf/scenario.md",
+      "purpose": "organização e manutenção do RCF modular",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "RCF planning",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/scenarios/governance/repository-layout/scenario.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/scenarios/governance/repository-layout/scenario.md",
+      "purpose": "destinos, reservas e organização de componentes",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "repository layout decision",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/scenarios/web/institutional-site/scenario.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/scenarios/web/institutional-site/scenario.md",
+      "purpose": "requisitos condicionais de site institucional",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "institutional site creation",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/scenarios/content-publication/documentation-portal/scenario.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/scenarios/content-publication/documentation-portal/scenario.md",
+      "purpose": "geração e histórico do portal documental",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "documentation portal generation",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
+      "path": ".ia.rules/scenarios/governance/multiple-targets/scenario.md",
+      "profile": "consumer-scenario",
+      "destination": ".ia.rules/scenarios/governance/multiple-targets/scenario.md",
+      "purpose": "organização e verificação de múltiplos targets",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "multiple build targets",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ]
+    },
+    {
       "path": ".ia.rules/scenarios/governance/normative-editing/scenario.md",
       "profile": "consumer-scenario",
       "destination": ".ia.rules/scenarios/governance/normative-editing/scenario.md",
@@ -2377,6 +2479,55 @@
         "destination-unique",
         "integrity-at-build"
       ]
+    },
+    {
+      "path": ".ia.rules/core/runtime/scripts/document-markdown.ts",
+      "profile": "consumer-runtime",
+      "destination": ".ia.rules/core/runtime/scripts/document-markdown.ts",
+      "purpose": "runtime reutilizavel no destino",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "managed-command-or-scenario-runtime",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ],
+      "language": "typescript",
+      "artifact": {
+        "destination": ".ia.rules/core/runtime/scripts/document-markdown.js",
+        "format": "commonjs",
+        "target": "node24",
+        "builder": "typescript@7.0.2+esbuild@0.28.1",
+        "bundle": true
+      }
+    },
+    {
+      "path": ".ia.rules/scenarios/content-publication/scripts/documentation-portal.ts",
+      "profile": "consumer-runtime",
+      "destination": ".ia.rules/scenarios/content-publication/scripts/documentation-portal.ts",
+      "purpose": "runtime reutilizavel no destino",
+      "roles": [
+        "final",
+        "constructor"
+      ],
+      "condition": "managed-command-or-scenario-runtime",
+      "ownership": "managed",
+      "validation": [
+        "source-exists",
+        "destination-unique",
+        "integrity-at-build"
+      ],
+      "language": "typescript",
+      "artifact": {
+        "destination": ".ia.rules/scenarios/content-publication/scripts/documentation-portal.js",
+        "format": "commonjs",
+        "target": "node24",
+        "builder": "typescript@7.0.2+esbuild@0.28.1"
+      }
     }
   ],
   "integrity": {

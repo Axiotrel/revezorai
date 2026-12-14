@@ -1,7 +1,7 @@
 {
 "schema":"agents-normative-discovery/v1",
 "source":"../normative-index.json",
-"indexSha256":"58e89b23ed23c87a9e80a857cf934e6fb30f02c6a423589b74cf05a1d3ba63dd",
+"indexSha256":"4dc84334aae434137abdeaf1fbc1f56061be7b0f62ccc9aa944da51c664fb3ac",
 "authority":"AGENTS.md",
 "root":"core.agents",
 "nodes":[
@@ -51,7 +51,13 @@
 {"id":"meta.upstream","path":".ia.rules/meta/upstream.md","class":"meta","type":"leaf","roles":["final","constructor"],"triggers":["upstream","issue-inbox"],"inputs":["upstream-context"],"outputs":[]},
 {"id":"meta.validation","path":".ia.rules/meta/validation.md","class":"meta","type":"leaf","roles":["final","constructor"],"triggers":["test","lint","verify","validation"],"inputs":["validation-context"],"outputs":[]},
 {"id":"bootstrap.init-repo","path":"INIT-REPO.md","class":"bootstrap","type":"leaf","roles":["final"],"triggers":["repository-initialization","normative-bootstrap"],"inputs":["new-repository"],"outputs":[]},
-{"id":"scenario.normative-editing","path":".ia.rules/scenarios/governance/normative-editing/scenario.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["normative-editing","AGENTS.md change","RCF change","adopted normative RFC change"],"inputs":["authorized-normative-change","approved-baseline"],"outputs":["validated-normative-change"]}
+{"id":"scenario.normative-editing","path":".ia.rules/scenarios/governance/normative-editing/scenario.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["normative-editing","AGENTS.md change","RCF change","adopted normative RFC change"],"inputs":["authorized-normative-change","approved-baseline"],"outputs":["validated-normative-change"]},
+{"id":"scenario.readme","path":".ia.rules/scenarios/governance/readme/scenario.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["README authoring","README revisão","README maintenance"],"inputs":["repository-state","README-task"],"outputs":["verified-README"]},
+{"id":"scenario.rcf-lifecycle","path":".ia.rules/scenarios/governance/rcf/scenario.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["RCF planning","RCF modularization","RCF maintenance","RCF reference verification"],"inputs":["RCF-task","existing-contracts"],"outputs":["indexed-RCF"]},
+{"id":"scenario.repository-layout","path":".ia.rules/scenarios/governance/repository-layout/scenario.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["repository layout decision","reserved paths","component placement","documentation layout"],"inputs":["reserved-paths","component-contracts"],"outputs":["component-destinations"]},
+{"id":"scenario.institutional-site","path":".ia.rules/scenarios/web/institutional-site/scenario.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["institutional site creation","institutional site maintenance"],"inputs":["site-scope","web-capabilities"],"outputs":["verified-institutional-site"]},
+{"id":"scenario.documentation-portal","path":".ia.rules/scenarios/content-publication/documentation-portal/scenario.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["documentation portal generation","documentation state history","documentation portal publication"],"inputs":["documentation-sources","RCF-sources","release-history"],"outputs":["published-documentation-states"]},
+{"id":"scenario.multiple-targets","path":".ia.rules/scenarios/governance/multiple-targets/scenario.md","class":"scenario","type":"leaf","roles":["final","constructor"],"triggers":["multiple build targets","cross-language product","cross-platform build matrix"],"inputs":["supported-targets","toolchains"],"outputs":["validated-target-matrix"]}
 ],
 "edges":[
 {"from":"core.agents","to":"core.authority","mode":"passive","condition":"always","order":1},
@@ -99,7 +105,13 @@
 {"from":"core.agents","to":"resource.editorial-review","mode":"passive","condition":"changed-document editorial review, diff selection, editorial package or read-only review findings","order":37},
 {"from":"core.agents","to":"resource.spoken-normalization","mode":"passive","condition":"spoken representation, TTS normalization, pronunciation, editorial delimiter or biblical reference","order":35},
 {"from":"core.agents","to":"resource.context-cost-audit","mode":"passive","condition":"context token, route, memory, status, recovery or resume cost audit","order":36},
-{"from":"core.agents","to":"scenario.normative-editing","mode":"passive","condition":"creation or revision of AGENTS, associated rules, RCF or adopted normative RFC","order":38}
+{"from":"core.agents","to":"scenario.normative-editing","mode":"passive","condition":"creation or revision of AGENTS, associated rules, RCF or adopted normative RFC","order":38},
+{"from":"core.agents","to":"scenario.readme","mode":"passive","condition":"README creation, revision or maintenance","order":39},
+{"from":"core.agents","to":"scenario.rcf-lifecycle","mode":"passive","condition":"planning, editing, reorganizing or verifying the RCF and its modules","order":40},
+{"from":"core.agents","to":"scenario.repository-layout","mode":"passive","condition":"deciding repository destinations, reservations or component layout","order":41},
+{"from":"core.agents","to":"scenario.institutional-site","mode":"passive","condition":"creating or changing an institutional site","order":42},
+{"from":"core.agents","to":"scenario.documentation-portal","mode":"passive","condition":"generating, publishing or validating a documentation portal and its history","order":43},
+{"from":"core.agents","to":"scenario.multiple-targets","mode":"passive","condition":"working on multiple targets, languages or operating systems","order":44}
 ],
 "fallback":{"on":["missing-route","conflict","low-confidence","fragmentation","invalid-cache","ambiguous-scope"],"action":"read-all-normative-nodes-by-precedence"}
 }

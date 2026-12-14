@@ -14,4 +14,6 @@ Resolver na ordem da tabela. Evidência válida é declaração do RCF, configur
 
 ## Precedência e registro
 
+Se a tarefa tratar de site institucional, aplique também a rota `../institutional-site/scenario.md` para apresentação, autoria e vínculos com repositório, release e portal. Outras entregas web dispensam esse procedimento.
+
 Módulo selecionado aplica integralmente após suas dependências. Regra comum permanece em AGENTS/microconceito/contrato; regra do produto permanece no RCF. Memória DEVE registrar ID, resultado, evidência e dispensa. Contradição usa o formato de `../../../agents.inc.md` §17.

@@ -540,10 +540,14 @@ function githubCliJsonResponse(url) {
 /** Executa selectReleaseZipAsset no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
 function selectReleaseZipAsset(release) {
   const assets = Array.isArray(release && release.assets) ? release.assets : [];
-  const candidates = assets.filter((asset) => {
-    const name = String(asset.name || "").toLocaleLowerCase("en-US");
-    return name.endsWith(".zip") && asset.browser_download_url;
-  });
+  const canonicalName = `agents-${release.tag_name}.zip`;
+  const canonical = assets.filter(asset => asset.name === canonicalName);
+  if (canonical.length === 1 && canonical[0].browser_download_url) return canonical[0];
+  if (canonical.length) throw new Error("Anexo normativo da tag duplicado ou sem URL.");
+
+  const documents = assets.filter(asset => /^documentation-v.+\.(?:zip|pkzip)$/iu.test(asset.name));
+  const candidates = assets.filter(asset => /\.zip$/iu.test(asset.name) && asset.browser_download_url && !documents.includes(asset));
+  if (!candidates.length && documents.length) throw new Error("Release contém documentação sem ZIP normativo.");
 
   if (candidates.length > 1) {
     throw new Error("Release latest possui múltiplos ZIPs normativos possíveis.");

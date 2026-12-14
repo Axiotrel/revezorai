@@ -7,4 +7,4 @@
 // Disclaimer: fornecido AS IS, sem garantias de qualquer tipo.
 // Gerado de: src/.ia.rules/core/runtime/scripts/release-trigger-policy.ts; TypeScript 7.0.2 + esbuild 0.28.1; Node 24+.
 
-function i(r,e,t){return r===e?"preserve":t?"replace":"conflict"}function s(r,e,t="ASSETS_RELEASE_INCOMPLETOS"){for(const o of[`agents-v${r}.zip`,"release-note.txt"])if(!Array.isArray(e)||!e.some(n=>n.name===o&&n.size>0&&String(n.state).toLowerCase()==="uploaded"))throw new Error(`${t}:${o}`)}module.exports={assertReleaseAssets:s,resolveExistingReleaseTrigger:i};
+function a(e,r,t){return e===r?"preserve":t?"replace":"conflict"}function o(e){return`documentation-v${e}.pkzip`}function f(e,r,t="ASSETS_RELEASE_INCOMPLETOS"){for(const n of[`agents-v${e}.zip`,"release-note.txt",o(e)])if(!Array.isArray(r)||!r.some(i=>i.name===n&&i.size>0&&String(i.state).toLowerCase()==="uploaded"))throw new Error(`${t}:${n}`);if(r.filter(n=>/\.zip$/iu.test(n.name)).length!==1)throw new Error(`${t}:ZIP_NORMATIVO_AMBIGUO`)}module.exports={assertReleaseAssets:f,documentationArchiveName:o,resolveExistingReleaseTrigger:a};

@@ -8,6 +8,8 @@ Extensão de `../../agents.inc.md` §17; aplicar `MN-2119`, `MN-DENS`, `MN-PRES`
 
 ## 2. Integração e extensão
 
+Para gerar ou publicar portal de documentação e RCF, aplique `./documentation-portal/scenario.md`. A geração identifica a revisão da fonte e os estados documentais das releases. A publicação do portal conserva a autoridade exclusiva da release sobre seus anexos e tags.
+
 Fluxo DEVE compor somente mecanismos já aplicáveis do repositório: build, hospedagem, CI, cache, SEO, feed, índice, agendamento, distribuição e validação de disponibilidade. Cada especialização DEVE ocorrer por hook formal e manter idempotência, estado auditável, retry limitado e fallback seguro. Sinalizador temporário, quando adotado, pertence exclusivamente ao fluxo de conteúdo, tem ciclo de vida documentado e NÃO DEVE ser confundido com gatilho de release.
 
 ## 3. Segurança, privacidade e validação
