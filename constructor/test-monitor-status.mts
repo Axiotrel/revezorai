@@ -8,7 +8,7 @@ const sourceS6D=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../lo
 const fixtureS6D=await fs.mkdtemp(path.join(sourceS6D,'.s6d-fixture-'));
 const canonicalS6D=await fs.realpath(fixtureS6D);
 try{
-  for(const name of await fs.readdir(sourceS6D))if((name.endsWith('.mjs')&&!name.startsWith('test-'))||name==='config.json')
+  for(const name of await fs.readdir(sourceS6D))if((name.endsWith('.mjs')&&!name.startsWith('test-'))||name==='config.json'||name==='governance.lock.json')
     await fs.copyFile(path.join(sourceS6D,name),path.join(fixtureS6D,name));
   const monitorPathS6D=path.join(fixtureS6D,'monitor.mjs');
   const monitorS6D=await fs.readFile(monitorPathS6D,'utf8');

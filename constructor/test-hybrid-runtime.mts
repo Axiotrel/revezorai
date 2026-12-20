@@ -11,12 +11,14 @@ import assert from 'node:assert/strict';
 import { scopeHashS4W } from '../localworker/delegation-policy.mjs';
 
 const workspace = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const repo = process.env.TEST_REPO_PATH;
-if (!repo || path.basename(path.resolve(repo)).toLowerCase() !== 'jeancarloem.com.blog') throw Error('TEST_REPO_PATH deve apontar ao único alvo autorizado');
+// O runtime isolado resolve as dependências instaladas do Worker. O alvo
+// também é descartável, sem depender de um checkout de consumidor.
+const parent = await fs.realpath(path.join(workspace,'localworker'));
+const fixture = await fs.mkdtemp(path.join(parent,'.hybrid-runtime-'));
+const repo = path.join(fixture,'target');
+await promisify(execFile)('git',['init','--quiet',repo],{windowsHide:true});
 const git = async () => (await promisify(execFile)('git',['-C',repo,'status','--porcelain=v1','-uall'],{windowsHide:true})).stdout;
 const baseline = await git();
-const fixture = path.join(workspace,'constructor','audit-private','hybrid-runtime-'+randomUUID());
-await fs.mkdir(fixture,{recursive:true});
 for (const name of ['worker-core.mjs','delegation-policy.mjs','job-store.mjs','context-manager.mjs','progress-guard.mjs','governance.lock.json','governance.mjs','response-contract.mjs','evidence-rendering.mjs','AGENTS.md'])
   await fs.copyFile(path.join(workspace,'localworker',name),path.join(fixture,name));
 const id = randomUUID();
@@ -76,6 +78,7 @@ try {
   else if(leftover!==null)throw Error('Arquivo inesperado preservado para revisão');
   assert.equal(await git(),baseline);
   const real=await fs.realpath(fixture);
-  assert.equal(path.dirname(real),await fs.realpath(path.join(workspace,'constructor','audit-private')));
+  assert.equal(path.dirname(real),parent);
+  assert.equal(real,fixture);
   await fs.rm(real,{recursive:true,force:true});
 }

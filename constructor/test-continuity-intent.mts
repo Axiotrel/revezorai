@@ -50,8 +50,8 @@ try{
   await fs.writeFile(path.join(root,'invoke.mjs'),`import{deliver,resumeDelivery}from'./delivery.mjs';console.log(JSON.stringify(await(process.argv[3]==='resume'?resumeDelivery:deliver)(process.argv[2])));`);
   await fs.writeFile(path.join(root,'config.json'),JSON.stringify({codex_command:process.execPath}));
   const home=path.join(root,'home');await fs.mkdir(home);
-  const thread=randomUUID(),repo=process.env.TEST_REPO_PATH;
-  if(!repo||path.basename(repo)!=='jeancarloem.com.blog')throw Error('TEST_REPO_PATH required for the authorized target; no target edits');
+  const thread=randomUUID(),repo=path.join(root,'target');
+  await fs.mkdir(repo);
   const db=new DatabaseSync(path.join(home,'state_5.sqlite'));
   db.exec('CREATE TABLE threads(id TEXT,cwd TEXT,archived INTEGER)');db.prepare('INSERT INTO threads VALUES(?,?,0)').run(thread,repo);db.close();
   history=new DatabaseSync(path.join(home,'thread_history_1.sqlite'));
