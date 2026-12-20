@@ -56,12 +56,24 @@ async function repairWorker(config: any) {
     await fs.writeFile(dst,bytes,{flag:'wx'});
   }
   // Dependências ausentes são restauradas pelo lockfile, sem scripts de pacote.
-  if (!await fs.stat(path.join(config.workerHome,'node_modules','@modelcontextprotocol','server')).catch(()=>null)) await platform(config,'WorkerDependencies');
-  await platform(config,'Ollama');
+  const modules=path.join(config.workerHome,'node_modules');
+  for (const dependency of ['@modelcontextprotocol/server','zod']) {
+    if (!await fs.stat(path.join(modules,dependency,'package.json')).catch(()=>null)) {
+      const store=await import(pathToFileURL(path.join(config.workerHome,'job-store.mjs')).href);
+      if (await store.activeJob()) throw new Error('WORKER_DEPENDENCIES_WAIT_FOR_IDLE');
+      await platform(config,'WorkerDependencies');
+      break;
+    }
+  }
   const workerConfig = await readJson(path.join(config.workerHome,'config.json'));
   const endpoint = new URL(workerConfig.ollama_url);
   if (!['127.0.0.1','localhost','[::1]'].includes(endpoint.hostname)) throw new Error('NONLOCAL_OLLAMA_REQUIRES_EXPLICIT_ADAPTER');
-  const tags = await fetch(new URL('/api/tags',endpoint),{signal:AbortSignal.timeout(10_000)}).then(r=>{if(!r.ok)throw new Error('OLLAMA_HTTP');return r.json();}) as any;
+  if (new URL(config.ollamaUrl).origin!==endpoint.origin) throw new Error('OLLAMA_ENDPOINT_MISMATCH');
+  const worker=await import(pathToFileURL(path.join(config.workerHome,'worker-core.mjs')).href);
+  if (!await worker.recoverLocalOllama(endpoint.href,Date.now()+120000,async()=>{})) {
+    await platform(config,'Ollama');
+  }
+  const tags = await fetch(new URL('/api/tags',endpoint),{redirect:'error',signal:AbortSignal.timeout(10_000)}).then(r=>{if(!r.ok)throw new Error('OLLAMA_HTTP');return r.json();}) as any;
   if (!tags.models?.some((m: any)=>m.name===workerConfig.model || m.name===`${workerConfig.model}:latest`)) throw new Error('WORKER_MODEL_MISSING_REINSTALL_REQUIRED');
   const registration = await import(pathToFileURL(path.join(config.workerHome,'mcp-config.mjs')).href);
   await registration.ensureMcpRegistration({configPath:path.join(config.codexHome,'config.toml'),command:config.codex});

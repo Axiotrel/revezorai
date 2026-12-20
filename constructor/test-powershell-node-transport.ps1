@@ -46,8 +46,15 @@ try{
     while (-not ($waitingP5N.ChildJobs[0].Output -like '*aguardando*') -and $waitingP5N.State -in @('Running','NotStarted') -and [DateTime]::UtcNow -lt $limitP5N) { Start-Sleep -Milliseconds 100 }
     if (-not ($waitingP5N.ChildJobs[0].Output -like '*aguardando*')) { throw 'Espera pelo job ativo nao confirmada.' }
     if (Test-Path -LiteralPath (Join-Path $fixtureP5N 'create.lock')) { throw 'Espera ocupou o lock de admissao.' }
-    [IO.File]::WriteAllText("$stateP5N.next",(@{job_id=$jobP5N;status='COMPLETED'}|ConvertTo-Json))
-    [IO.File]::Replace("$stateP5N.next",$stateP5N,"$stateP5N.bak")
+    $writerP5N=[IO.File]::Open($stateP5N,[IO.FileMode]::Open,[IO.FileAccess]::Write,[IO.FileShare]::None)
+    try {
+      $bytesP5N=[Text.Encoding]::UTF8.GetBytes((@{job_id=$jobP5N;status='COMPLETED'}|ConvertTo-Json))
+      $writerP5N.SetLength(0)
+      $writerP5N.Write($bytesP5N,0,$bytesP5N.Length)
+      $writerP5N.Flush($true)
+      Start-Sleep -Milliseconds 600
+      if ($waitingP5N.State -ne 'Running') { throw 'Bloqueio de compartilhamento interrompeu a espera.' }
+    } finally { $writerP5N.Dispose() }
     if (-not (Wait-Job $waitingP5N -Timeout 30)) { throw 'Transicao terminal nao liberou a espera.' }
     if (-not ((Receive-Job $waitingP5N) -contains 'config.json instalado ausente.')) { throw 'A janela segura nao chegou a verificacao da instalacao.' }
   } finally { Remove-Job $waitingP5N -Force }

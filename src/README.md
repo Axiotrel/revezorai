@@ -108,10 +108,10 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/supervisor/rpc.mjs` | `6745f678c8c2c629c9cc27f42f0a162ad26b7608310a84a7676924d6dbe23fe0` |
 | `src/supervisor/receipts.mts` | `79911dc3009644aae2a09281007058125fac29076a3f4e63a890b3ded013849a` |
 | `src/supervisor/receipts.mjs` | `41603547ac45e2ff10fcc80dbb855bb251a695dd66bbd939fb5bb6cdd08bcba1` |
-| `src/supervisor/run.mts` | `c861bbefaff7bde83ae7fb8cada6fa00170879353651c4f81cc13e5f2bbb53d3` |
-| `src/supervisor/run.mjs` | `fc81cf844f50340b88839d697bc6a2e1db9746bb33509f8cda3fe1970baa8c75` |
+| `src/supervisor/run.mts` | `77970dd36e616a1d046bf29846edb6579894a876e45908b1f8854369a524973f` |
+| `src/supervisor/run.mjs` | `937e8c1ca0662429c416646f9628c997e6f05a16957466912f0c872020e93666` |
 | `src/supervisor/platform.ps1` | `082c6caa7fb9292fa8cbb11d9d9583ce2bf8db167f97106aaebfd91bed3bdd46` |
-| `src/supervisor/install.ps1` | `3874eb266fddef5f68a62c97aa122ee43fd905f9a0c0d4a6647ae8947b9f7b6d` |
+| `src/supervisor/install.ps1` | `cb1fa7f0ae696b4612654c462d883001d4a43bf768e5671772fddbadcde0bf46` |
 | `src/supervisor/README.md` | `7f376d3de7acbf7ee5a7be3899d8be4f093e35b9f30e8e30a3caef21ec40296c` |
 | `src/localworker/AGENTS.md` | `6a27d457247aeb78c2a0f05e481d81c3dbdff490e5b453ee62fed8d2da0f7adb` |
 | `src/localworker/governance.mjs` | `e4af6dc91011548f05e417ec479e8d4d896a83883cab5445d28ab4a1929da705` |
@@ -157,7 +157,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/notify.ps1` | `013280cd736de251f2e687f61fb3a83bbb6c9ee83a08eeec67cc22b9adef66cc` |
 | `src/localworker/install.ps1` | `00a746ea5377f24f7c850db5e35cad26fb07f3aed03ce73003b3a688b605be3c` |
 | `src/localworker/update-installed.ps1` | `06c63dc23efb792544ff4092b6d8690383823e8fb42dc00f80e65d6fa115882f` |
-| `src/localworker/wait-install-window.ps1` | `30c4d0f190eb810cecd4233081aa17a53fa401025a9cb772be2efbf2484499d0` |
+| `src/localworker/wait-install-window.ps1` | `8e72d3c1a5fb424e441befe969cf1dc1995ad4b62096de8078017dd102f86bdb` |
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |
 | `src/install.ps1` | `6bbc85f3c031d1964dbbdcd1b39b59f17846859b6af3b007abef30d17b14d736` |

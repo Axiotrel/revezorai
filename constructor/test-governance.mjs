@@ -14,6 +14,24 @@ const repo = fileURLToPath(new URL('../', import.meta.url));
 const distribution = path.join(repo, '.ia.rules/resources/execution-role');
 const exec = promisify(execFile);
 
+test('o Supervisor guarda todos os módulos restauráveis do Worker',async()=>{
+  const files=async (script,variable)=>{
+    const source=await readFile(path.join(repo,'src',script),'utf8');
+    const line=source.split(/\r?\n/).find(item=>item.trimStart().startsWith(variable));
+    assert.ok(line);
+    return [...line.matchAll(/'([^']+)'/g)].map(match=>match[1]).sort();
+  };
+  const install=await files('localworker/install.ps1','$files =');
+  const recovery=await files('supervisor/install.ps1','$workerFilesS8R=');
+  assert.ok(install.includes('worker-runner.mjs'));
+  assert.deepEqual(recovery,install);
+  for(const name of recovery.filter(f=>f.endsWith('.mjs'))){
+    const code=await readFile(path.join(repo,'src/localworker',name),'utf8');
+    for (const [,dependency] of code.matchAll(/(?:from\s+|import\(\s*)['"]\.\/([^'"]+\.mjs)['"]/g))
+      assert.ok(recovery.includes(dependency),name+' depende de '+dependency);
+  }
+});
+
 test('instalação dos módulos e contrato SessionStart do Desktop', { skip: process.platform !== 'win32' }, async () => {
   await exec(process.execPath, ['constructor/test-global-rules.mts'], { cwd: repo, windowsHide: true });
 });
