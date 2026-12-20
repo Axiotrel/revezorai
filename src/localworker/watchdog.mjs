@@ -88,6 +88,23 @@ export async function reconcileJob(id, pending) {
     if (await fs.stat(path.join(dir, "cancel-request.json")).then(() => true).catch(() => false)) return { status: "CANCEL_REQUESTED", reconciled: false };
     if (["QUEUED", "RUNNING"].includes(state.status)) {
       const last = Date.parse(state.heartbeat_at ?? state.created_at);
+      // Um travamento depois de invalidar o checkpoint não pode prender a
+      // fila inteira. Encerrar só o runner identificado e reler os recibos
+      // depois da saída. Nunca reiniciar uma ferramenta em trânsito.
+      if (state.status==="RUNNING" && !state.checkpoint && now-last>ORPHAN_GRACE_MS_W8K && alive(state.pid)) {
+        const {verifyReservation}=await import("./serial-queue.mjs");
+        await verifyReservation(id,await readJson(path.join(dir,"request.json")));
+        const stopped=await withJobControl(id,async()=>{
+          const current=await getState(id);
+          if (current.job_id!==id || current.status!=="RUNNING" || current.pid!==state.pid ||
+              current.heartbeat_at!==state.heartbeat_at || current.last_event_at!==state.last_event_at ||
+              current.checkpoint || (await readDelivery(id)).status!=="PENDING" ||
+              (await fs.readdir(dir)).includes("cancel-request.json")) return false;
+          return terminateRunner(id,current);
+        });
+        if (!stopped) return {status:"RECHECK",reconciled:false};
+        return reconcileJob(id,pending);
+      }
       if (state.status==="RUNNING" && !alive(state.pid) && await fs.stat(path.join(dir,"result.pending")).then(()=>true,()=>false)) {
         await withJobControl(id,async()=>{
           const fresh=await getState(id);

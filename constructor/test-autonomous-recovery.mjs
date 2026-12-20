@@ -35,7 +35,13 @@ async function fixture(t,freeze=false,extra={},original=null) {
   const core=path.join(home,'worker-core.mjs');
   await fs.writeFile(core,(await fs.readFile(core,'utf8')).replaceAll('os.freemem()', 'os.totalmem()')
     .replace('async function gpuMemoryBudgetR8N() {','async function gpuMemoryBudgetR8N() { return null;'));
-  if (freeze) {
+  if (freeze==='result') {
+    const runner=path.join(home,'worker-runner.mjs');
+    const marker='await atomicText(path.join(dir,"result.pending"),result);';
+    const source=await fs.readFile(runner,'utf8');
+    assert.ok(source.includes(marker));
+    await fs.writeFile(runner,source.replace(marker,marker+' Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,60000);'));
+  } else if (freeze) {
     // Bloqueia de fato o event loop só no primeiro runner após o envio HTTP.
     await fs.writeFile(path.join(home,'freeze.mjs'),`
       import http from 'node:http';
@@ -170,6 +176,22 @@ test('morte durante comando com efeito não autoriza repetir a escrita',async t=
   assert.equal(await fs.readFile(file,'utf8'),'X');
   assert.equal(f.calls.length,0);
   await sleep(1600);
+});
+
+test('travamento após a conclusão preserva o resultado e libera a reserva sem repetir o comando',async t=>{
+  const f=await fixture(t,'result',{authorized_commands:[{id:'escrever',mode:'write',program:process.execPath,
+    args:['-e',"require('fs').appendFileSync('prova.txt','X');console.log('unico')"]}],command_sequence:['escrever']});
+  await f.waitFor(()=>fs.stat(path.join(f.dir,'result.pending')).then(()=>true,()=>false));
+  const s=await f.state();
+  assert.equal(s.checkpoint,null);
+  assert.ok(f.store.alive(s.pid));
+  await f.store.setState(f.id,{...s,heartbeat_at:new Date(Date.now()-130000).toISOString()});
+  await f.watch.reconcileJob(f.id);
+  assert.equal(f.store.alive(s.pid),false);
+  assert.equal((await f.state()).status,'COMPLETED');
+  assert.match(await fs.readFile(path.join(f.dir,'result.md'),'utf8'),/unico/);
+  assert.equal(await fs.readFile(path.join(f.repo,'prova.txt'),'utf8'),'X');
+  assert.equal(f.calls.length,0);
 });
 
 test('resultado persistido precede nova chamada após interrupção',async t=>{

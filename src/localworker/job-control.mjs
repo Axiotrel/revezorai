@@ -72,7 +72,7 @@ export async function terminateRunner(id, state) {
   if (process.platform === "win32") {
     try { await execFileAsync("taskkill.exe", ["/PID", String(pid), "/T", "/F"], { windowsHide: true, timeout: 5000 }); }
     catch (error) {
-      if (state.phase === "tool_call") throw new Error(`Não foi possível confirmar o encerramento da árvore de processos desta ação: ${String(error?.message ?? error).slice(0, 180)}`);
+      if (["tool","tool_call"].includes(state.phase)) throw new Error(`Não foi possível confirmar o encerramento da árvore de processos desta ação: ${String(error?.message ?? error).slice(0, 180)}`);
       process.kill(pid);
     }
   } else process.kill(pid, "SIGTERM");

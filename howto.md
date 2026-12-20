@@ -469,7 +469,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/operational-memory.mjs` | `38e8413118f452f8e69232a233c5d4886ba8d4d830e553b6d661e1f1c6087f39` |
 | `src/localworker/queue-page.mjs` | `4470e5345ef2f72ff3261cb7f0cbe6ff490f973e178e64c4a1bc0c5191f14966` |
 | `src/localworker/serial-queue.mjs` | `df135122833fe62317565a9b087679db67c90ca81e06356d3cf171282f4f70b2` |
-| `src/localworker/job-control.mjs` | `c5240f5da7f84efe785ebeac5bdda4f664afd006fd2ffeaa53a6da27417d593c` |
+| `src/localworker/job-control.mjs` | `43da7a898745f49f3103d09bcc1c8e9b31642f58576af7d2b7692ba919bf0c29` |
 | `src/localworker/context-manager.mjs` | `3be8fa0449cd8d70d848e09a45953962d691a13df72880daffe432c378d53715` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
 | `src/localworker/worker-core.mts` | `5e15a2cc9a3c200ce4465cd97d224b9b3f8ea78bb50f0ca8460902ebf4f029b6` |
@@ -480,7 +480,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/delivery.mts` | `68a1e06a74b91810dacdf0bda0a8f8f4a2d5455c5d4fdf348f4be0cd299d99d4` |
 | `src/localworker/delivery.mjs` | `d13408be900df1cf4d4948b0f52c4ad6ae506f3b5200f989ed571c5c1193cce5` |
 | `src/localworker/receipts.mjs` | `41603547ac45e2ff10fcc80dbb855bb251a695dd66bbd939fb5bb6cdd08bcba1` |
-| `src/localworker/watchdog.mjs` | `f9bd08cd0bf724dcaa38c2743ebcde0c8c4496ad97b31bfb7901a693bda659c8` |
+| `src/localworker/watchdog.mjs` | `443a24b7bfaaf1719752b843ce747d1efad605350e2629ae630643a86ecd8caf` |
 | `src/localworker/monitor.mjs` | `10e2fe82facddbc78a962b1714df78278b1850f07e242ab7064b4a65cd1cbcb3` |
 | `src/localworker/monitor-page.mjs` | `41200e2a5c73568c3b2362d8cb93a4f99655ab2c2bd52f307e4cca24a551ce9a` |
 | `src/localworker/mcp-config.mjs` | `7fa6b853c9eb57b5fc3aa2c7ffeeb95818653874d6498955c98e0711906d1cdb` |
