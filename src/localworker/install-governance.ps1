@@ -2,11 +2,11 @@
 param([string]$CodexHome, [string]$ResourceSource, [switch]$VerifyOnly, [switch]$CheckQueueContract)
 $ErrorActionPreference = 'Stop'
 $lock = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'governance.lock.json') | ConvertFrom-Json
-# Contratos da fila e da memória conferidos no ZIP oficial da v0.1.21.
-if ($lock.repository -ne 'Axiotrel/agents.md' -or $lock.release -ne 'v0.1.21' -or
-    $lock.archive_sha256 -ne 'd63ea01019fba462cbab1baaa907e76d2f2ad55212007f93f5cb30c9f2a2d94e' -or
+# Contratos da fila e da memória conferidos no ZIP oficial da v0.1.22.
+if ($lock.repository -ne 'Axiotrel/agents.md' -or $lock.release -ne 'v0.1.22' -or
+    $lock.archive_sha256 -ne '8224026cd1082ca1e8ec3abcc34351c91c006f739a7d77a234eb35b52b8736b1' -or
     $lock.files.'shared.md' -ne '345364913549730c78ef0b3172b842c3b9f9f8c5865671922a4bf12eecd68736' -or
-    $lock.files.'supervisor.md' -ne '632b20925056d07312cc51ca7a9cc7c4ae700940c4a493065ad0f9a637ae41bd') {
+    $lock.files.'supervisor.md' -ne '4625868f333ab7e3e00c6a9a82246626b0caaf8af185d9adc98d63a5aff52225') {
   throw 'Instalacao da fila bloqueada: contrato de aceite, ordem e continuidade sem release normativo qualificado.'
 }
 if ($CheckQueueContract) { return }

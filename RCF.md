@@ -289,8 +289,8 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/supervisor/README.md` | `7f376d3de7acbf7ee5a7be3899d8be4f093e35b9f30e8e30a3caef21ec40296c` |
 | `src/localworker/AGENTS.md` | `6a27d457247aeb78c2a0f05e481d81c3dbdff490e5b453ee62fed8d2da0f7adb` |
 | `src/localworker/governance.mjs` | `e4af6dc91011548f05e417ec479e8d4d896a83883cab5445d28ab4a1929da705` |
-| `src/localworker/governance.lock.json` | `57d4e0f6c2daafccb369fa9264fafb23f2e2021f65bb4df261ff0e612d2a7125` |
-| `src/localworker/install-governance.ps1` | `5e84edd2314f66b7b179feffa78fbb8ce8a5c39fdb6b592dea73f86a5ece2321` |
+| `src/localworker/governance.lock.json` | `25b7cac5528e1c444d1da645d98bb289f61010b506d56bdafbf9a13e034688dd` |
+| `src/localworker/install-governance.ps1` | `df9fa1d5b7847ec717e4e1ba0766bb85a822be04e65df1b659d5ba4d1d71f781` |
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `4c75aca3fdd2850e9e3c73ed0e4e42f9636fabff777db72c83ffb3d556adf452` |
 | `src/localworker/package-lock.json` | `55e70aca5313cf73e19f790bc0b030357b31d9d9453e7613d0fc4c9c6a2f868d` |
