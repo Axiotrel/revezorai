@@ -119,7 +119,7 @@ async function queueInChat(request, id, state) {
     return new Promise                                                       ((resolve, reject) => {
       const child = spawn(command, [...preArgs,
         "queue", ...(resume ? ["--resume"] : []), "-C", request.repoPath, "--thread", request.thread_id, "--message", queueMessage(id, state),
-      ], { windowsHide: true, cwd: request.repoPath, env: { ...process.env, CODEX_HOME: codexHome }, stdio: ["ignore", "pipe", "pipe"] });
+      ], { windowsHide: true, timeout: 60_000, cwd: request.repoPath, env: { ...process.env, CODEX_HOME: codexHome }, stdio: ["ignore", "pipe", "pipe"] });
       let stdout = "", stderr = "";
       child.stdout.on("data", chunk => { stdout = (stdout + chunk).slice(-2000); });
       child.stderr.on("data", chunk => { stderr = (stderr + chunk).slice(-6000); });

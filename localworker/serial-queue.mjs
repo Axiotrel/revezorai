@@ -227,6 +227,10 @@ export async function promoteNext() {
       }));
   });
   if (typeof selected !== 'string') return;
+  return launchReserved(selected);
+}
+
+export async function launchReserved(selected) {
   let log;
   try {
     log = await fs.open(path.join(jobDir(selected),'runner-stderr.log'),'a');

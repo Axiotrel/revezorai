@@ -2,7 +2,7 @@ import {openGovernance} from "./governance.mjs";
 import {renderProvidedEvidenceE4J} from "./evidence-rendering.mjs";
 import { promises as fs } from "node:fs";
 import { createReadStream } from "node:fs";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import os from "node:os";
 import path from "node:path";
@@ -46,6 +46,9 @@ const MAX_TOOL_CHARS = 24_000;
 const MAX_OLLAMA_RESPONSE_BYTES = 32 * 1024 * 1024;
 const MAX_FILE_LINES = 600;
 const MAX_SEARCH_FILE_BYTES = 2 * 1024 * 1024;
+const ATTEMPT_TIMEOUT = Number(process.env.LOCAL_OLLAMA_ATTEMPT_TIMEOUT_MS ?? config.ollama_attempt_timeout_ms ?? 900_000);
+if (!Number.isSafeInteger(ATTEMPT_TIMEOUT) || ATTEMPT_TIMEOUT < 1000 || ATTEMPT_TIMEOUT > 2_147_483_647)
+  throw new Error("Limite por tentativa do Ollama inválido.");
 const OLLAMA_ATTEMPTS = Math.max(1, Math.min(10, Number(process.env.LOCAL_OLLAMA_ATTEMPTS ?? config.ollama_attempts ?? 4)));
 const CPU_RESERVE_FRACTION_R8N = 0.25;
 const RAM_RESERVE_FRACTION_R8N = 0.10;
@@ -421,13 +424,16 @@ async function runCheckedCommand(repo, program, args) {
 async function gitChangeFingerprint(repo) {
   try {
     const [status, diff, head] = await Promise.all([
-      execFileAsync("git", ["-C", repo, "status", "--porcelain=v1", "-uall"], { windowsHide: true, maxBuffer: 4 * 1024 * 1024 }),
-      execFileAsync("git", ["-C", repo, "diff", "--no-ext-diff", "--binary", "HEAD", "--"], { windowsHide: true, maxBuffer: 16 * 1024 * 1024 }),
-      execFileAsync("git", ["-C", repo, "rev-parse", "HEAD"], { windowsHide: true, maxBuffer: 1024 }),
+      execFileAsync("git", ["-C", repo, "status", "--porcelain=v1", "-uall", "-z"], { windowsHide: true, timeout:15000, maxBuffer: 4 * 1024 * 1024 }),
+      execFileAsync("git", ["-C", repo, "diff", "--no-ext-diff", "--binary", "HEAD", "--"], { windowsHide: true, timeout:15000, maxBuffer: 16 * 1024 * 1024 }),
+      execFileAsync("git", ["-C", repo, "rev-parse", "HEAD"], { windowsHide: true, timeout:15000, maxBuffer: 1024 }),
     ]);
     const hash = createHash("sha256").update(head.stdout).update("\0").update(status.stdout).update("\0").update(diff.stdout);
     // git diff HEAD não inclui conteúdo de arquivos ainda não rastreados.
-    for (const line of status.stdout.split(/\r?\n/)) {
+    const entries=status.stdout.split("\0");
+    for (let i=0;i<entries.length;i++) {
+      const line=entries[i];
+      if (/[RC]/.test(line.slice(0,2))) { i++; continue; }
       if (!line.startsWith("?? ")) continue;
       const relative = line.slice(3);
       const file = await safeRepoPath(repo, relative);
@@ -1450,6 +1456,63 @@ export async function updateModelReceipt(receipt, event) {
   return false;
 }
 
+// A fila tem um único executor. Não iniciar binários encontrados via PATH,
+// substituir serviços de terceiros ou enviar o contexto para outro host.
+export async function recoverLocalOllama(url, deadline, onProgress, managedPort=11434) {
+  if (process.platform !== "win32" || !Number.isSafeInteger(managedPort) || managedPort<1024 || managedPort>65535 ||
+      ![`http://127.0.0.1:${managedPort}`,`http://127.0.0.1:${managedPort}/`].includes(url) ||
+      !process.env.LOCALAPPDATA || deadline-Date.now()<1000) return false;
+  const program = path.join(process.env.LOCALAPPDATA,"Programs","Ollama","ollama.exe");
+  const endpoint = new URL("/api/version",url);
+  const probe = async () => {
+    const remaining=Math.min(5000,deadline-Date.now());
+    if (remaining<=0) throw Error("Prazo de recuperação esgotado");
+    const response = await fetch(endpoint,{redirect:"error",signal:AbortSignal.timeout(remaining)});
+    if (!response.ok || typeof (await response.json()).version !== "string") throw Error("API inesperada");
+  };
+  if (!path.isAbsolute(program) || !(await fs.lstat(program).catch(()=>null))?.isFile() ||
+      (await fs.realpath(program)).toLowerCase()!==program.toLowerCase()) return false;
+  const owner = path.join(installRoot,"jobs","ollama-"+managedPort+".json");
+  try { await probe(); return true; }
+  catch (error) {
+    if (error.cause?.code !== "ECONNREFUSED") {
+      if (error.name !== "TimeoutError") return false;
+      // Uma falha de saúde isolada não permite desligar nenhum processo.
+      const prior = await fs.readFile(owner,"utf8").then(JSON.parse).catch(()=>null);
+      if (!Number.isSafeInteger(prior?.pid) || prior.pid<=0 || !Number.isSafeInteger(prior.started)) return false;
+      try { await probe(); return true; }
+      catch (second) { if (second.name!=="TimeoutError") return false; }
+      const check = `$ErrorActionPreference='Stop'
+$p = Get-Process -Id ${prior.pid}
+if ($p.Path -ine $env:EXPECTED_OLLAMA -or [Math]::Abs(([DateTimeOffset]$p.StartTime).ToUnixTimeMilliseconds()-${prior.started}) -gt 2000) { exit 2 }
+$listener = Get-NetTCPConnection -LocalPort ${managedPort} -LocalAddress 127.0.0.1 -State Listen
+if ($listener.OwningProcess -ne $p.Id) { exit 3 }
+$p.Kill()
+if (-not $p.WaitForExit(5000)) { exit 4 }`;
+      await execFileAsync("powershell.exe",["-NoProfile","-NonInteractive","-Command",check],
+        {windowsHide:true,timeout:12000,env:{...process.env,EXPECTED_OLLAMA:program}});
+      await onProgress({phase:"ollama_unresponsive",pid:prior.pid});
+    }
+  }
+  const started=Date.now();
+  const env=Object.fromEntries(Object.entries(process.env).filter(([key])=>
+    /^(?:systemroot|windir|path|temp|tmp|userprofile|home|localappdata|appdata|programdata|programfiles|cuda_visible_devices|ollama_.*)$/i.test(key)));
+  const child = spawn(program,["serve"],{cwd:path.dirname(program),windowsHide:true,detached:true,
+    stdio:"ignore",env:{...env,OLLAMA_HOST:endpoint.host}});
+  await new Promise((resolve,reject)=>{child.once("spawn",resolve);child.once("error",reject);});
+  child.unref();
+  await onProgress({phase:"ollama_start",pid:child.pid});
+  await atomicJson(owner,{pid:child.pid,started});
+  const readyBy=Math.min(deadline,started+120000);
+  for (let delay=200; Date.now()+delay<readyBy; delay=Math.min(5000,delay*2)) {
+    await new Promise(resolve=>setTimeout(resolve,delay));
+    try { await probe(); await onProgress({phase:"ollama_ready"}); return true; }
+    catch (error) { if (child.exitCode!==null) break; }
+  }
+  await onProgress({phase:"ollama_start_failed",exit_code:child.exitCode,elapsed_ms:Date.now()-started});
+  return false;
+}
+
 async function ollamaChat(messages, tools, timeoutMs, onProgress = async () => {}, gpuPolicy = { layers: null }, contextTokens = CONTEXT_TOKENS_C7M, responseFormat = null) {
   const deadline = Number.isFinite(timeoutMs) ? Date.now() + timeoutMs : Infinity;
   for (let attempt = 1; attempt <= OLLAMA_ATTEMPTS; attempt++) {
@@ -1467,7 +1530,7 @@ async function ollamaChat(messages, tools, timeoutMs, onProgress = async () => {
     const remaining = deadline - Date.now();
     if (remaining <= 0) throw new Error("Ollama: timeout total esgotado.");
     const controller = new AbortController();
-    const timer = Number.isFinite(remaining) ? setTimeout(() => controller.abort(), remaining) : null;
+    const timer = setTimeout(() => controller.abort(), Math.min(remaining,ATTEMPT_TIMEOUT));
     try {
       await onProgress({ phase: "ollama_request", attempt, requested_model: receiptModelName(MODEL),
         options_sent: options, active_messages: messages.length,
@@ -1503,6 +1566,10 @@ async function ollamaChat(messages, tools, timeoutMs, onProgress = async () => {
       if (!retryable || attempt >= OLLAMA_ATTEMPTS || deadline - Date.now() <= 0) {
         throw new Error(`Ollama /api/chat falhou após ${attempt} tentativa(s): ${errorChain(error)}`, { cause: error });
       }
+      if (["ECONNREFUSED","ECONNRESET","EPIPE"].includes(error?.code) || error?.name==="AbortError") {
+        try { if (await recoverLocalOllama(OLLAMA_URL,deadline,onProgress)) continue; }
+        catch (failure) { await onProgress({phase:"ollama_start_error",error:safeToolDiagnostic(failure)}); }
+      }
       const delay = Math.min([0, 5_000, 15_000, 45_000][attempt] ?? 45_000, Math.max(0, deadline - Date.now()));
       await new Promise(resolve => setTimeout(resolve, delay));
     } finally {
@@ -1514,7 +1581,7 @@ async function ollamaChat(messages, tools, timeoutMs, onProgress = async () => {
 export class WorkerIncompleteError extends Error {}
 export class SupervisorCheckpointError extends WorkerIncompleteError {}
 
-export async function runLocalAnalysis(repoPath, task, mode = "read-only", onProgress = async () => {}, authorizedCommands = [], expectChanges = false, requiredChangePaths = [], requireCommits = false, subagentDepth = 0, stepLimit = MAX_STEPS, contract = {}, inheritedSupervision = null, launch = null) {
+export async function runLocalAnalysis(repoPath, task, mode = "read-only", onProgress = async () => {}, authorizedCommands = [], expectChanges = false, requiredChangePaths = [], requireCommits = false, subagentDepth = 0, stepLimit = MAX_STEPS, contract = {}, inheritedSupervision = null, launch = null, persistence = null) {
   if (![0, 1].includes(subagentDepth) || !Number.isSafeInteger(stepLimit) || stepLimit < 1 || stepLimit > MAX_STEPS) {
     throw new Error("Limites de subagente inválidos");
   }
@@ -1696,7 +1763,7 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
   const contextManager = new ContextManagerC7M(contextDirectory, CONTEXT_TOKENS_C7M, MIN_CONTEXT_TOKENS_C7M);
   contextManager.preserveReadEvidence = validatedEdit;
 
-  const startedAt = Date.now();
+  const startedAt = persistence?.saved?.startedAt ?? Date.now();
   const gpuPolicy = { layers: commandSequence.length ? null : await loadGpuPolicyR8N() };
   if (gpuPolicy.layers !== null) await onProgress({ phase: "gpu_policy_loaded", gpu_layers: gpuPolicy.layers });
   let toolExecutions = 0;
@@ -1728,7 +1795,7 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
   const requiredHashes = new Map();
   for (const requiredPath of requiredChangePaths) requiredHashes.set(requiredPath, await fileFingerprint(repo, requiredPath));
   let missingInCreation: string[] = [];
-  const creationTarget = validatedEdit && requiredHashes.get(requiredChangePaths[0]) === null ? requiredChangePaths[0] : null;
+  let creationTarget = validatedEdit && requiredHashes.get(requiredChangePaths[0]) === null ? requiredChangePaths[0] : null;
   if (creationTarget) {
     commitContext.createOnly = true;
     editReads.delete(ownedPath(creationTarget));
@@ -1736,9 +1803,10 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
     const instructions = await attachInstructions(repo, directory, deliveredInstructions, "");
     if (instructions) messages.push({role:"user",content:instructions});
   }
-  const startingGitFingerprint = expectChanges ? await gitChangeFingerprint(repo) : null;
-  const actionStateFingerprint = async () => {
+  let startingGitFingerprint = expectChanges ? await gitChangeFingerprint(repo) : null;
+  const actionStateFingerprint = async (strict=false) => {
     const git = await gitChangeFingerprint(repo);
+    if (strict && !git) return null;
     if (!expectChanges || !requiredHashes.size) return git;
     const targets = await Promise.all([...requiredHashes.keys()].map(async p => [p, await fileFingerprint(repo, p)]));
     return createHash("sha256").update(JSON.stringify({git, targets})).digest("hex");
@@ -1753,7 +1821,56 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
 
   const executionSteps = commandSequence.length ? commandSequence.length + 1 : stepLimit + (validatedEdit ? 2 + Number(requiredReads.length > 0) : 0);
   let cognitiveSteps = 0;
-  for (let step = 0; step < executionSteps; step++) {
+  let emptyCorrection = false;
+  // Não serializar código nem WeakMap. Os índices ligam os metadados às
+  // mesmas mensagens após a restauração do grafo de Maps, Sets e recibos.
+  const saved = persistence?.saved;
+  if (saved) {
+    if (saved.system !== system || saved.model !== MODEL || saved.url !== OLLAMA_URL ||
+        !saved.fingerprint || saved.fingerprint !== await actionStateFingerprint(true) ||
+        saved.context.directory !== contextDirectory || saved.context.contextTokens !== contextManager.contextTokens)
+      throw new SupervisorCheckpointError("NEEDS_SUPERVISOR: raiz, instruções, modelo ou conteúdo mudou desde o checkpoint.");
+    for (const {id,sha256} of saved.context.checkpoints) {
+      if (!/^c\d{4}$/.test(id) || createHash("sha256").update(await fs.readFile(path.join(contextDirectory,"context",id+".json"))).digest("hex") !== sha256)
+        throw new SupervisorCheckpointError("NEEDS_SUPERVISOR: contexto arquivado divergente.");
+    }
+    messages.splice(0,messages.length,...saved.messages);
+    Object.assign(contextManager,saved.context);
+    saved.annotations.forEach(({rejected,records},i) => {
+      if (rejected) contextManager.rejectedDrafts.add(messages[i]);
+      if (records) contextManager.preservedRecords.set(messages[i],records);
+    });
+    Object.assign(progressGuard,saved.progress);
+    Object.assign(gpuPolicy,saved.gpuPolicy);
+    Object.assign(commitContext,saved.commitContext,{failedValidations,editReads});
+    for (const [name,target] of Object.entries({requiredHashes,successfulCommandCache,editReads})) {
+      if (target) {
+        target.clear();
+        for (const [key,value] of saved[name]) target.set(key,value);
+      }
+    }
+    for (const [name,target] of Object.entries({completedReads,completedCommands,failedValidations,deliveredInstructions})) {
+      target.clear();
+      for (const value of saved[name]) target.add(value);
+    }
+    commandReceipts.push(...saved.commandReceipts);
+    responseRejectionsR8V.push(...saved.responseRejectionsR8V);
+    ({toolExecutions,forcedInspection,successfulMutations,supervisedEffectAttempts,forcedImplementation,
+      forcedValidation,contractReminder,focusNextEdit,validatedFingerprint,evidenceBytes,missingInCreation,
+      creationTarget,startingGitFingerprint,cognitiveSteps,emptyCorrection}=saved);
+    await onProgress({phase:"checkpoint_restored",step:saved.step+1});
+  }
+  for (let step = saved?.step ?? 0; step < executionSteps; step++) {
+    if (persistence) {
+      const {rejectedDrafts,preservedRecords,...context} = contextManager;
+      const annotations = messages.map(item=>({rejected:rejectedDrafts.has(item),records:preservedRecords.get(item)}));
+      await persistence.save({step,startedAt,system,model:MODEL,url:OLLAMA_URL,fingerprint:await actionStateFingerprint(true),
+        context,annotations,messages,progress:progressGuard,gpuPolicy,commitContext,requiredHashes,
+        successfulCommandCache,editReads,completedReads,completedCommands,failedValidations,deliveredInstructions,
+        commandReceipts,responseRejectionsR8V,toolExecutions,forcedInspection,successfulMutations,supervisedEffectAttempts,
+        forcedImplementation,forcedValidation,contractReminder,focusNextEdit,validatedFingerprint,evidenceBytes,
+        missingInCreation,creationTarget,startingGitFingerprint,cognitiveSteps,emptyCorrection});
+    }
     await onProgress({ phase: "step", step: step + 1 });
     if (expectChanges && successfulMutations === 0 && step + 1 === WRITE_NUDGE_STEP) {
       messages.push({ role: "user", content: "Orçamento de exploração em 25%. Identifique agora o menor arquivo a modificar e faça a primeira edição autorizada; leituras adicionais somente se indispensáveis para essa edição." });
@@ -1812,7 +1929,7 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
         !(forcedInspection && toolExecutions === 0) && !responseContract?.format) {
       availableTools.push(TOOL_DEFINITIONS.find(tool => tool.function.name === "context_recall"));
     }
-    if(responseContract?.format||responseRejectionsR8V.length)availableTools=[];
+    if(responseContract?.format||responseRejectionsR8V.length||emptyCorrection)availableTools=[];
     let response;
     const nextCommand = commandSequence.find(id => !completedCommands.has(id));
     if (scriptedCalls) {
@@ -1842,7 +1959,7 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
         const reduced = recovery < 2 && await contextManager.prepare(messages, availableTools,
           { forceCompaction: true }, onProgress);
         if (!reduced) throw new WorkerIncompleteError(`WORKER_INCOMPLETE: CONTEXT_CAPACITY: ${error.message}. Não há redução adicional segura; preserve checkpoints e segmente a continuação, sem repetir a exploração.`);
-        if (!validatedEdit && !responseContract?.format&&!availableTools.some(tool => tool.function.name === "context_recall")) availableTools.push(TOOL_DEFINITIONS.find(tool => tool.function.name === "context_recall"));
+        if (!emptyCorrection && !validatedEdit && !responseContract?.format&&!availableTools.some(tool => tool.function.name === "context_recall")) availableTools.push(TOOL_DEFINITIONS.find(tool => tool.function.name === "context_recall"));
         await onProgress({ phase: "context_recovery", reason: "recusa de contexto; histórico reduzido antes da nova chamada", attempt: recovery + 1 });
       }
     }
@@ -1875,6 +1992,8 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
       throw new WorkerIncompleteError('WORKER_INCOMPLETE: '+reason);
     }
 
+    if (emptyCorrection && calls.length)
+      throw new WorkerIncompleteError("WORKER_INCOMPLETE: correção da resposta vazia não autoriza novas ferramentas.");
     if (calls.length === 0) {
       const finalText = String(message.content ?? "").trim();
       if (editingDecision && /^NEEDS_SUPERVISOR\b/u.test(finalText)) {
@@ -1897,6 +2016,12 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
         continue;
       }
 
+      if (!finalText && !emptyCorrection && !commandSequence.length && step+1<executionSteps) {
+        emptyCorrection = true;
+        messages.push({role:"user",content:"A saída veio vazia. Conclua apenas com as evidências existentes, sem ferramentas. Declare as limitações."});
+        await onProgress({phase:"empty_response_correction",step:step+1});
+        continue;
+      }
       if (!finalText) {
         throw new Error(
           "WORKER_INFRA_ERROR: worker terminou sem resposta final.",
@@ -1981,7 +2106,7 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
       return (responseContract?finalText:commandSequence.length?deliveredTextD8O:compact(finalText, MAX_FINAL_CHARS)) + `\n\nEXECUÇÃO COMPROVADA PELO RUNTIME\nBase fornecida pelo supervisor: ${suppliedEvidence ? JSON.stringify(suppliedEvidence.source) : "não"}\nLeituras: ${JSON.stringify([...completedReads])}\nComandos com exit_code=0: ${JSON.stringify([...completedCommands])}\nCommits verificados: ${commitContext.commits}. Qualidade semântica sujeita ao aceite do supervisor.`;
     }
 
-    messages.push(message);
+    messages.push({role:"assistant",content:String(message.content??""),tool_calls:calls});
     let adaptation = null;
     let bulkObservations = 0;
     for (const call of calls) {

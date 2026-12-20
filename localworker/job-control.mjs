@@ -51,18 +51,21 @@ async function runnerIdentity(id, state) {
     const args = await fs.readFile(`/proc/${pid}/cmdline`, "utf8").catch(() => "");
     return args.includes("worker-runner.mjs") && args.includes(id);
   }
-  const script = `$p=Get-Process -Id ${pid} -ErrorAction Stop; [pscustomobject]@{path=$p.Path; started=$p.StartTime.ToUniversalTime().ToString('o')} | ConvertTo-Json -Compress`;
+  if (!Number.isSafeInteger(pid) || pid < 1) return false;
+  const script = `$p=Get-Process -Id ${pid} -ErrorAction Stop; $cmd=(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").CommandLine; [pscustomobject]@{path=$p.Path; command=$cmd; started=$p.StartTime.ToUniversalTime().ToString('o')} | ConvertTo-Json -Compress`;
   const { stdout } = await execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script],
     { windowsHide: true, timeout: 5000 });
   const identity = JSON.parse(stdout);
   const expected = path.resolve(process.execPath).toLowerCase();
-  const started = Date.parse(state.started_at);
+  const started = Date.parse(state.runner_started_at ?? state.started_at);
   const processStarted = Date.parse(identity.started);
-  return path.resolve(identity.path ?? "").toLowerCase() === expected && Number.isFinite(started) &&
+  const command = String(identity.command??"").replaceAll('"','').toLowerCase();
+  const runner = path.join(ROOT,"worker-runner.mjs").toLowerCase();
+  return command.endsWith(" "+runner+" "+id.toLowerCase()) && path.resolve(identity.path ?? "").toLowerCase() === expected && Number.isFinite(started) &&
     Number.isFinite(processStarted) && processStarted <= started + 2000 && started - processStarted < 30_000;
 }
 
-async function terminateRunner(id, state) {
+export async function terminateRunner(id, state) {
   const pid = state.pid;
   if (!alive(pid)) return true;
   if (!(await runnerIdentity(id, state))) throw new Error("PID, executável ou início não correspondem ao runner deste job; processo preservado.");

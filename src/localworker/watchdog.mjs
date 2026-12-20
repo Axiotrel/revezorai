@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { listJobs, jobDir, getState, setState, alive, readJson, readDelivery, atomicText, atomicJson, pruneJobHistory } from "./job-store.mjs";
 import { deliver, notify, causalDeliveryCandidateC9R, restoreQueuedCallback } from "./delivery.mjs";
 import { pendingReceipts, parseQueueReceipt } from "./receipts.mjs";
+import { withJobControl, terminateRunner } from "./job-control.mjs";
 import { ensureMonitor } from "./monitor.mjs";
 import { ensureMcpRegistration } from "./mcp-config.mjs";
 
@@ -41,6 +42,40 @@ async function captureGitEvidence(dir) {
   return `ESTADO GIT DETERMINÍSTICO (${checkedAt}; alterações parciais preservadas):\n${status}\n`;
 }
 
+// Manter a reserva SQLite. Só um reconciliador troca o dono do job.
+// Verificar a fila fora de withJobControl (a promoção adquire os locks nessa ordem).
+async function recoverRunner(id, observed) {
+  const dir = jobDir(id);
+  const {verifyReservation,launchReserved} = await import("./serial-queue.mjs");
+  await verifyReservation(id,await readJson(path.join(dir,"request.json")));
+  const launch = await withJobControl(id,async () => {
+    const current = await getState(id);
+    if (current.job_id !== id || current.status !== observed.status || current.pid !== observed.pid ||
+        current.heartbeat_at !== observed.heartbeat_at || current.checkpoint !== observed.checkpoint ||
+        current.last_event_at !== observed.last_event_at || !current.checkpoint ||
+        (await readDelivery(id)).status !== "PENDING") return false;
+    const files = await fs.readdir(dir);
+    if (files.some(f=>["result.md","result.pending","error.txt","cancel-request.json"].includes(f))) return false;
+    if (alive(current.pid)) {
+      if (Date.now()-Date.parse(current.heartbeat_at) <= ORPHAN_GRACE_MS_W8K || !await terminateRunner(id,current)) return false;
+    }
+    const fresh = await getState(id);
+    if (fresh.status !== current.status || fresh.checkpoint !== current.checkpoint ||
+        (await fs.readdir(dir)).some(f=>["result.md","result.pending","error.txt","cancel-request.json"].includes(f))) return false;
+    const now = new Date().toISOString();
+    if ((fresh.recovery_count??0)>=3) {
+      await atomicText(path.join(dir,"error.txt"),"WORKER_INFRA_ERROR: três recuperações interrompidas. Checkpoint preservado.\n"+await captureGitEvidence(dir));
+      await setState(id,{...fresh,status:"FAILED",phase:"failed",error_kind:"WORKER_INFRA_ERROR",completed_at:now,recovered_from:"recovery-limit"});
+      return false;
+    }
+    await setState(id,{...fresh,status:"QUEUED",phase:"recovering",pid:null,heartbeat_at:now,
+      recovery_count:(fresh.recovery_count??0)+1,previous_pid:fresh.pid,recovery_at:now});
+    return true;
+  });
+  if (launch) await launchReserved(id);
+  return {status:launch?"RECOVERING":"RECHECK",reconciled:launch};
+}
+
 export async function reconcileJob(id, pending) {
     const now = Date.now();
     const dir = jobDir(id);
@@ -53,7 +88,19 @@ export async function reconcileJob(id, pending) {
     if (await fs.stat(path.join(dir, "cancel-request.json")).then(() => true).catch(() => false)) return { status: "CANCEL_REQUESTED", reconciled: false };
     if (["QUEUED", "RUNNING"].includes(state.status)) {
       const last = Date.parse(state.heartbeat_at ?? state.created_at);
-      if (state.status === "RUNNING" && !alive(state.pid) && await fs.stat(path.join(dir, "result.md")).then(() => true).catch(() => false)) {
+      if (state.status==="RUNNING" && !alive(state.pid) && await fs.stat(path.join(dir,"result.pending")).then(()=>true,()=>false)) {
+        await withJobControl(id,async()=>{
+          const fresh=await getState(id);
+          if (fresh.status!=="RUNNING" || fresh.pid!==state.pid || (await fs.readdir(dir)).includes("cancel-request.json")) return;
+          if (!(await fs.readdir(dir)).includes("result.md")) {
+            const result=await fs.readFile(path.join(dir,"result.pending"),"utf8");
+            await atomicText(path.join(dir,"result.md"),result+"\n\n"+await captureGitEvidence(dir));
+          }
+          await setState(id,{...fresh,status:"COMPLETED",phase:"completed",completed_at:new Date().toISOString(),recovered_from:"result.pending"});
+          await fs.rm(path.join(dir,"result.pending"),{force:true});
+          await fs.rm(path.join(dir,"resume.json"),{force:true});
+        });
+      } else if (state.status === "RUNNING" && !alive(state.pid) && await fs.stat(path.join(dir, "result.md")).then(() => true).catch(() => false)) {
         if (!(await fs.stat(path.join(dir, "git-status.txt")).then(() => true).catch(() => false))) {
           const git = await captureGitEvidence(dir);
           await fs.appendFile(path.join(dir, "result.md"), `\n${git}`);
@@ -65,8 +112,11 @@ export async function reconcileJob(id, pending) {
           await fs.appendFile(path.join(dir, "error.txt"), `\n${git}`);
         }
         const error = await fs.readFile(path.join(dir, "error.txt"), "utf8");
-        const kind = error.startsWith("WORKER_INCOMPLETE") ? "WORKER_INCOMPLETE" : "WORKER_INFRA_ERROR";
+        const kind = error.startsWith("NEEDS_SUPERVISOR") ? "NEEDS_SUPERVISOR" : error.startsWith("WORKER_INCOMPLETE") ? "WORKER_INCOMPLETE" : "WORKER_INFRA_ERROR";
         await setState(id, { ...state, status: "FAILED", phase: "failed", error_kind: kind, completed_at: new Date().toISOString(), recovered_from: "error.txt" });
+      } else if (now - last > ORPHAN_GRACE_MS_W8K && state.checkpoint &&
+          (state.status==="RUNNING" || state.phase==="recovering")) {
+        return recoverRunner(id,state);
       } else if (now - last > ORPHAN_GRACE_MS_W8K && !alive(state.pid)) {
         const git = await captureGitEvidence(dir);
         const diagnostic = await runnerDiagnosticW8K(dir);

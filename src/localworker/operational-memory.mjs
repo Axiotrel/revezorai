@@ -11,6 +11,11 @@ export const lessons = Object.freeze({
   NO_PROGRESS: ['A guarda interrompeu ações sem progresso.', 'Retome a partir da evidência obtida; delimite a decisão restante.', 'test-progress-guard.mjs'],
   VERIFIER_FAILED: ['O verificador obrigatório falhou.', 'Inspecione a edição preservada e o critério independente antes de corrigir.', 'test-handoff.mjs'],
   NEEDS_SUPERVISOR: ['O runtime solicitou decisão.', 'Resolva o impedimento registrado antes de outro efeito.', 'test-hybrid-runtime.mts'],
+  RUNNER_LOST: ['Runner ausente sem retomada segura.', 'Concilie o checkpoint e qualquer efeito parcial antes de outra unidade.', 'test-autonomous-recovery.mjs'],
+  OLLAMA_OFFLINE: ['Conexão recusada pelo servidor local.', 'Verifique o recibo de recuperação do serviço e os limites de recurso.', 'test-ollama-restart-live.mjs'],
+  EMPTY: ['Modelo sem resposta final.', 'Reutilize as evidências e restrinja a decisão ao saldo.', 'test-autonomous-recovery.mjs'],
+  SEQUENCE: ['Comando determinístico falhou.', 'Inspecione o recibo da etapa e preserve comandos já concluídos.', 'test-deterministic-output-preservation.mjs'],
+  NO_DIFF: ['Mudança obrigatória ausente.', 'Confira a linha de base e os caminhos realmente alterados.', 'test-diff-facts.mts'],
   WORKER_INFRA_ERROR: ['O provedor registrou falha de infraestrutura.', 'Confira o estágio e o ambiente no diagnóstico local.', 'test-command-error.mjs'],
   UNCLASSIFIED: ['Falha terminal sem causa específica confirmada.', 'Consulte a evidência local antes de atribuir causa.', 'test-operational-memory.mjs'],
 });
@@ -32,10 +37,18 @@ async function prefix(file) {
 export async function failureKind(dir,state) {
   let kind = 'UNCLASSIFIED';
   if (['NEEDS_SUPERVISOR','WORKER_INFRA_ERROR'].includes(state.error_kind)) kind = state.error_kind;
+  if (state.error_kind === 'WORKER_INFRA_ERROR') {
+    const line=(await prefix(path.join(dir,'error.txt'))).split('\n')[0];
+    if (state.recovered_from==='runner-orphaned') kind='RUNNER_LOST';
+    else if (line.startsWith('WORKER_INFRA_ERROR: Error: Ollama /api/chat falhou após ') && /connect ECONNREFUSED 127\.0\.0\.1:11434\b/.test(line)) kind='OLLAMA_OFFLINE';
+    else if (line.startsWith('WORKER_INFRA_ERROR: Error: WORKER_INFRA_ERROR: worker terminou sem resposta final.')) kind='EMPTY';
+  }
   if (state.error_kind === 'WORKER_INCOMPLETE') {
     const message = await prefix(path.join(dir, 'error.txt'));
     const marker = 'WORKER_INCOMPLETE: Error: WORKER_INCOMPLETE: ';
     if (state.failure_code === 'NO_PROGRESS' || message.startsWith(marker+'ausência de progresso verificável em quatro ações;')) kind = 'NO_PROGRESS';
+    else if (message.startsWith(marker+'comando determinístico ')) kind='SEQUENCE';
+    else if (message.startsWith(marker+'alteração obrigatória não comprovada;')) kind='NO_DIFF';
     else if (message.startsWith(marker+'CONTEXT_CAPACITY:')) kind = 'CONTEXT_CAPACITY';
     else if (message.startsWith(marker+'etapa obrigatória run_authorized_command falhou. TOOL_ERROR')) kind = 'VERIFIER_FAILED';
   }
@@ -57,7 +70,8 @@ export async function recordFailure(root, id, state) {
         completed TEXT, tools INTEGER, failed_tools INTEGER, compactions INTEGER);
       CREATE INDEX IF NOT EXISTS by_mode_v1 ON failures_v1(mode,kind)`);
     db.prepare(`INSERT INTO failures_v1 VALUES(?,?,?,?,?,?,?) ON CONFLICT(ref) DO UPDATE SET
-      kind=excluded.kind WHERE failures_v1.kind='UNCLASSIFIED' AND excluded.kind!='UNCLASSIFIED'`)
+      kind=excluded.kind WHERE (failures_v1.kind='UNCLASSIFIED' AND excluded.kind!='UNCLASSIFIED')
+      OR (failures_v1.kind='WORKER_INFRA_ERROR' AND excluded.kind IN ('RUNNER_LOST','OLLAMA_OFFLINE','EMPTY'))`)
       .run(hash(id),kind,mode,Number.isFinite(date) ? new Date(date).toISOString() : null,
         count(state.completed_tools),count(state.failed_tools),count(state.context_compactions));
   } finally { db.close(); }

@@ -5,8 +5,26 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { indexRetained, recordFailure, memorySummary, exportMemory } from '../localworker/operational-memory.mjs';
+import { failureKind, indexRetained, recordFailure, memorySummary, exportMemory } from '../localworker/operational-memory.mjs';
 import { deferBulkRead } from '../localworker/context-manager.mjs';
+
+test('distingue interrupção, falha do serviço, saída vazia e recusas sem classificar prosa do modelo',async t=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'memory-causes-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const infra={error_kind:'WORKER_INFRA_ERROR'}, incomplete={error_kind:'WORKER_INCOMPLETE'};
+  const marker='WORKER_INCOMPLETE: Error: WORKER_INCOMPLETE: ';
+  for (const [state,message,kind] of [
+    [{...infra,recovered_from:'runner-orphaned'},'','RUNNER_LOST'],
+    [infra,'WORKER_INFRA_ERROR: Error: Ollama /api/chat falhou após 4 tentativa(s): Error: connect ECONNREFUSED 127.0.0.1:11434 [ECONNREFUSED]','OLLAMA_OFFLINE'],
+    [infra,'WORKER_INFRA_ERROR: Error: WORKER_INFRA_ERROR: worker terminou sem resposta final.','EMPTY'],
+    [infra,'model output: connect ECONNREFUSED 127.0.0.1:11434','WORKER_INFRA_ERROR'],
+    [incomplete,marker+'comando determinístico exemplo falhou','SEQUENCE'],
+    [incomplete,marker+'alteração obrigatória não comprovada;','NO_DIFF']
+  ]) {
+    await fs.writeFile(path.join(dir,'error.txt'),message);
+    assert.equal(await failureKind(dir,state),kind);
+  }
+});
 
 test('falhas distintas, reindexação, privacidade e persistência após retenção', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(),'memory-test-'));

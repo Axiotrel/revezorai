@@ -32,11 +32,30 @@ async function sourceHashM7Q() {
 }
 
 async function health(descriptor) {
-  if (!descriptor?.port || !descriptor?.token) return false;
+  if (!Number.isInteger(descriptor?.port) || descriptor.port<1 || descriptor.port>65535 ||
+      !/^[0-9a-f]{64}$/.test(descriptor?.token) || !alive(descriptor.pid)) return false;
   try {
-    const response = await fetch(`http://${HOST_M7Q}:${descriptor.port}/health?token=${descriptor.token}`, { signal: AbortSignal.timeout(1500) });
-    return response.ok;
+    const response = await fetch(`http://${HOST_M7Q}:${descriptor.port}/health?token=${descriptor.token}`, { redirect:"error", signal: AbortSignal.timeout(1500) });
+    return response.ok && await response.text()==="ok";
   } catch { return false; }
+}
+
+// Duas sondagens falharam sob o lock de inicialização. Só o processo do
+// monitor desta instalação pode ser substituído. Não encerrar sua árvore.
+async function stopUnresponsiveMonitor(old) {
+  if (process.platform!=="win32" || !alive(old?.pid) || !Number.isSafeInteger(old.pid) ||
+      !Number.isFinite(Date.parse(old.started_at))) return;
+  const check=`$ErrorActionPreference='Stop'
+$p=Get-Process -Id ${old.pid}
+$cmd=(Get-CimInstance Win32_Process -Filter "ProcessId=${old.pid}").CommandLine
+$delta=${Date.parse(old.started_at)}-([DateTimeOffset]$p.StartTime).ToUnixTimeMilliseconds()
+if ($p.Path -ine $env:MONITOR_NODE -or $delta -lt -2000 -or $delta -gt 30000) { exit 2 }
+if ($cmd.Replace('"','') -ine ($env:MONITOR_NODE+' '+$env:MONITOR_FILE+' serve')) { exit 3 }
+$p.Kill()
+if (-not $p.WaitForExit(5000)) { exit 4 }`;
+  await execFileAsync("powershell.exe",["-NoProfile","-NonInteractive","-Command",check],{
+    windowsHide:true,timeout:12000,env:{...process.env,MONITOR_NODE:process.execPath,MONITOR_FILE:fileURLToPath(import.meta.url)}
+  }).catch(()=>{});
 }
 
 export async function listenPreferredM7Q(server, host = HOST_M7Q, ports = [PRIMARY_PORT_M7Q, FALLBACK_PORT_M7Q]) {
@@ -76,10 +95,11 @@ export async function ensureMonitor() {
   try {
     await lock.writeFile(JSON.stringify({ pid: process.pid, started_at: new Date().toISOString() }));
     const old = await readJson(DESCRIPTOR_M7Q).catch(() => null);
-    if (old?.source_sha256 === sourceHash && await health(old)) return old;
-    if (await health(old)) {
-      await fetch(`http://${HOST_M7Q}:${old.port}/shutdown?token=${old.token}`, { method: "POST", signal: AbortSignal.timeout(1500) }).catch(() => {});
-    }
+    const ready = await health(old) || await health(old);
+    if (old?.source_sha256 === sourceHash && ready) return old;
+    if (ready) {
+      await fetch(`http://${HOST_M7Q}:${old.port}/shutdown?token=${old.token}`, { method: "POST", redirect:"error", signal: AbortSignal.timeout(1500) }).catch(() => {});
+    } else await stopUnresponsiveMonitor(old);
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "serve"], {
       cwd: ROOT_M7Q, detached: true, stdio: "ignore", windowsHide: true,
     });
@@ -391,7 +411,7 @@ async function serve() {
     if (watchdogRunning) return;
     watchdogRunning = true;
     const child = spawn(process.execPath, [path.join(ROOT_M7Q, "watchdog.mjs")], {
-      cwd: ROOT_M7Q, stdio: "ignore", windowsHide: true,
+      cwd: ROOT_M7Q, stdio: "ignore", windowsHide: true, timeout: 180_000,
     });
     child.on("error", () => { watchdogRunning = false; });
     child.on("exit", () => { watchdogRunning = false; });

@@ -39,7 +39,7 @@ async function gitRoot(repo) {
 function createServer() {
 const server = new McpServer({ name: "local-codex-worker", title: "RevezorAÍ", version: "3.0.0" });
 server.registerTool("local_analyze", {
-  description: "Atribui trabalho ao Worker local. Prefira queue.id para obter um job_id durável em QUEUED e acompanhar sua promoção. Clientes legados recebem RUNNING no despacho imediato ou WORKER_BUSY sem nova atribuição. Consulte o ID da conversa Codex que faz ESTA chamada (não reutilize ID citado no prompt ou de outro chat) e informe-o em thread_id: a conclusão retomará esse chat na UI. O ID é validado contra o estado local do Codex antes de iniciar. read-only é o padrão; modo write exige autorização na tarefa. Em implementação solicitada, use expect_changes=true e, para arquivos conhecidos, required_change_paths.",
+  description: "Atribui trabalho ao Worker local. Use queue.id UUID emitido por local_monitor(prepare_queue_id=true) ou randomUUID(). QUEUED persiste sem sondagem. Comandos exigem programa absoluto e timeout_ms de 1000 a 300000. provided_evidence é exclusivo de read-only. Critérios do verificador exigem finish_after_validation. Clientes legados recebem RUNNING no despacho imediato ou WORKER_BUSY sem nova atribuição. Consulte o ID da conversa Codex que faz ESTA chamada (não reutilize ID citado no prompt ou de outro chat) e informe-o em thread_id: a conclusão retomará esse chat na UI. O ID é validado contra o estado local do Codex antes de iniciar. read-only é o padrão; modo write exige autorização na tarefa. Em implementação solicitada, use expect_changes=true e, para arquivos conhecidos, required_change_paths.",
   inputSchema: z.object({
     repoPath: z.string().min(1).describe("Raiz absoluta da conversa atual. O despacho MCP dispensa cadastro do consumidor, hook SessionStart e descritor 3."),
     task: z.string().min(1).describe("Uma decisão ou entrega verificável, fontes locais, limites e aceite. Dimensione também o conteúdo recuperável. Para falhas recorrentes, consulte local_monitor com memory_mode do próximo pedido."),
@@ -156,7 +156,7 @@ server.registerTool("local_analyze", {
 });
 
 server.registerTool("local_status", {
-  description: "Lê estado persistido sem inferência. Para completar um aviso de suspensão ausente, o Supervisor originário pode anexar handoff e thread_id no mesmo turno, sem reiniciar o job.",
+  description: "Lê estado persistido sem inferência. Não use para aguardar, fazer polling nem permitir retomada. Após reconciliar, aguarde o evento de conclusão. Para completar um aviso de suspensão ausente, o Supervisor originário pode anexar handoff e thread_id no mesmo turno, sem reiniciar o job.",
   inputSchema: z.object({ job_id: z.string(), thread_id: z.string().uuid().optional(), handoff: handoffSchema.optional() }),
 }, async ({ job_id, thread_id, handoff }) => {
   try {
@@ -237,7 +237,7 @@ server.registerTool("local_result", {
 });
 
 server.registerTool('local_review', {
-  description:'Supervisor: registra nota0–10 somente após receber e examinar retorno terminal. Não infere qualidade pelo status; exige recibo local_result e confirmação de revisão.',
+  description:'Supervisor: registra nota0–10 somente após receber e examinar retorno terminal. Não infere qualidade pelo status; exige recibo local_result e confirmação de revisão. reason admite até 360 caracteres.',
   inputSchema:z.object({job_id:z.string(),receipt_id:z.string().regex(/^[a-f0-9]{64}$/).optional(),receipt_token:z.string().regex(/^[a-f0-9]{64}$/).optional(),
     legacy_received:z.object({source:z.string().trim().min(12).max(512),status:z.enum(['COMPLETED','FAILED']),error_kind:z.string().max(120).nullable(),result_sha256:z.string().regex(/^[a-f0-9]{64}$/),supervisor_final_sha256:z.string().regex(/^[a-f0-9]{64}$/)}).strict().optional(),
     expected_revision:z.number().int().min(0).max(32),review_complete:z.literal(true),
@@ -252,7 +252,7 @@ server.registerTool('local_review', {
 });
 
 server.registerTool("local_cancel", {
-  description: "Interrompe apenas o runner deste job, confirma seu encerramento e suprime a retomada deste job.",
+  description: "Para pendência própria, informe pending_owner com o UUID da conversa de origem. Interrompe apenas o runner deste job, confirma seu encerramento e suprime a retomada deste job.",
   inputSchema: z.object({ job_id: z.string(), pending_owner:z.string().uuid().optional() }),
 }, async ({ job_id, pending_owner }) => {
   try {

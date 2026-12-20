@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { serialize, deserialize } from "node:v8";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { runLocalAnalysis, updateModelReceipt, WorkerIncompleteError, SupervisorCheckpointError } from "./worker-core.mjs";
@@ -53,7 +54,11 @@ async function main() {
   const initial = await withJobControl(id, async () => {
     const current = await getState(id);
     if (current.status !== "QUEUED") return null;
-    const next = { ...current, status: "RUNNING", pid: process.pid, started_at: new Date().toISOString(), heartbeat_at: new Date().toISOString(), last_event_at: null, phase: "starting", step: 0, event_count: 0, completed_tools: 0, failed_tools: 0, prompt_tokens_observed: 0, output_tokens_observed: 0, generation_ms_observed: 0, context_compactions: 0, context_limit_tokens: null };
+    if (await fs.stat(path.join(dir,"cancel-request.json")).then(()=>true,error=>{if(error.code!=="ENOENT")throw error;return false;})) return null;
+    const now = new Date().toISOString();
+    const next = current.phase === "recovering" ?
+      { ...current, status:"RUNNING", pid:process.pid, runner_started_at:now, heartbeat_at:now, phase:"restoring" } :
+      { ...current, status: "RUNNING", pid: process.pid, started_at: new Date().toISOString(), heartbeat_at: new Date().toISOString(), last_event_at: null, phase: "starting", step: 0, event_count: 0, completed_tools: 0, failed_tools: 0, prompt_tokens_observed: 0, output_tokens_observed: 0, generation_ms_observed: 0, context_compactions: 0, context_limit_tokens: null };
     await setState(id, next);
     return next;
   });
@@ -86,7 +91,27 @@ async function main() {
     execution: request.command_sequence?.length ? 'command_sequence' : 'model_requested',
     requested_model: null, options_sent: null, reported_model: null, loaded_model_sample: null };
   const saveReceipt = () => atomicText(path.join(dir, "runtime.json"), JSON.stringify(receipt, null, 2));
-  await saveReceipt();
+    const checkpointFile = path.join(dir,"resume.json");
+    const hash = value => createHash("sha256").update(value).digest("hex");
+    const binding = hash(JSON.stringify({id,request,runtime,node:process.version}));
+    let saved = null;
+    if (initial.phase === "restoring") {
+      const data = await readJson(checkpointFile);
+      if (!initial.checkpoint || data.binding !== binding || hash(JSON.stringify(data)) !== initial.checkpoint)
+        throw new SupervisorCheckpointError("NEEDS_SUPERVISOR: checkpoint divergente do pedido ou runtime.");
+      saved = deserialize(Buffer.from(data.payload,"base64"));
+      Object.assign(receipt,await readJson(path.join(dir,"runtime.json")));
+    }
+    const persistence = { saved, async save(snapshot) {
+      const data = {binding,payload:serialize(snapshot).toString("base64")};
+      await atomicText(checkpointFile,JSON.stringify(data));
+      pendingHeartbeat = pendingHeartbeat.then(async () => {
+        state = {...state,checkpoint:hash(JSON.stringify(data)),checkpoint_step:snapshot.step+1};
+        await setState(id,state);
+      });
+      await pendingHeartbeat;
+    }};
+    await saveReceipt();
     if (request.mode === "write" && !request.command_sequence?.length && request.dispatch_progress_version !== 1) {
       throw new WorkerIncompleteError("WORKER_INCOMPLETE: provedor MCP anterior à guarda de recorrência. Nenhuma inferência ou edição iniciada. Use a ponte instalada atual ou recarregue o provedor antes de novo despacho.");
     }
@@ -101,6 +126,9 @@ async function main() {
         }
       }
       pendingHeartbeat = pendingHeartbeat.then(async () => {
+        // A ferramenta só é chamada após a invalidação durável. Um crash
+        // dentro de um efeito não pode ser confundido com espera de modelo.
+        if (event.phase === "tool" || event.phase === "completion_verified") state.checkpoint = null;
         state = { ...state, last_event_at: at, phase: event.phase, step: event.step ?? state.step,
           tool: event.tool ?? state.tool, resource: event.resource ?? state.resource,
           event_count: state.event_count + 1,
@@ -115,7 +143,8 @@ async function main() {
         await setState(id, state);
       });
       await pendingHeartbeat;
-    }, request.authorized_commands ?? [], request.expect_changes ?? (request.mode === "write"), request.required_change_paths ?? [], request.mode === "write" && request.commit_policy !== "supervisor", 0, undefined, request, null, launch);
+    }, request.authorized_commands ?? [], request.expect_changes ?? (request.mode === "write"), request.required_change_paths ?? [], request.mode === "write" && request.commit_policy !== "supervisor", 0, undefined, request, null, launch, persistence);
+    await atomicText(path.join(dir,"result.pending"),result);
     const gitEvidence = await gitEvidenceK9P(request.repoPath);
     clearInterval(heartbeat);
     await pendingHeartbeat;
@@ -124,6 +153,9 @@ async function main() {
   } catch (error) {
     clearInterval(heartbeat);
     await pendingHeartbeat.catch(() => {});
+    // Uma conclusão já persistida prevalece sobre falha na coleta Git.
+    // O watchdog promove o resultado após a saída do runner.
+    if (await fs.stat(path.join(dir,"result.pending")).then(()=>true,()=>false)) throw error;
     const kind = error instanceof SupervisorCheckpointError ? 'NEEDS_SUPERVISOR' : error instanceof WorkerIncompleteError ? "WORKER_INCOMPLETE" : "WORKER_INFRA_ERROR";
     const message = `${kind}: ${String(error?.stack ?? error)}`;
     const evidence = await gitEvidenceK9P(request.repoPath).catch(error => `ESTADO GIT DETERMINÍSTICO indisponível: ${String(error?.message ?? error)}`);
@@ -132,7 +164,8 @@ async function main() {
     if ((await getState(id)).status !== "CANCELLED") await setState(id, { ...state, status: "FAILED", phase: "failed", error_kind: kind,
       ...(error?.failure_code === "NO_PROGRESS" ? {failure_code:"NO_PROGRESS"} : {}), completed_at: new Date().toISOString() });
   }
-  await recordLatency((Date.now() - started) / 1000);
+  for (const file of ["resume.json","result.pending"]) await fs.rm(path.join(dir,file),{force:true}).catch(()=>{});
+  await recordLatency((Date.now() - Date.parse(initial.started_at)) / 1000);
   await promoteNext().catch(error=>console.error('Promoção da fila: '+error.message));
   await deliver(id);
 }
