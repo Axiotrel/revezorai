@@ -67,6 +67,33 @@ test('falhas distintas, reindexação, privacidade e persistência após retenç
   } finally { db.close(); }
 });
 
+test('provedores anteriores e atuais leem a mesma memória após atualização com retenção parcial',async t=>{
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'memory-upgrade-'));
+  t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  const jobs=path.join(root,'jobs');
+  await fs.mkdir(jobs);
+  const file=path.join(root,'operational-memory.sqlite');
+  const old=new DatabaseSync(file);
+  try {
+    old.exec(`CREATE TABLE failures_v1(ref TEXT PRIMARY KEY,kind TEXT NOT NULL,mode TEXT NOT NULL,
+      completed TEXT,tools INTEGER,failed_tools INTEGER,compactions INTEGER);
+      INSERT INTO failures_v1 VALUES('retired','OLLAMA_OFFLINE','read-only',NULL,0,0,0)`);
+    assert.equal((await memorySummary(root,'read-only'))[0].kind,'OLLAMA_OFFLINE');
+    await indexRetained(root);
+    const id=randomUUID();
+    await fs.mkdir(path.join(jobs,id));
+    await fs.writeFile(path.join(jobs,id,'request.json'),'{"mode":"write"}');
+    await recordFailure(root,id,{job_id:id,status:'FAILED',error_kind:'WORKER_INFRA_ERROR',recovered_from:'runner-orphaned'});
+    await indexRetained(root);
+    assert.deepEqual(old.prepare('SELECT kind FROM failures_v1').all().map(r=>r.kind),['WORKER_INFRA_ERROR','WORKER_INFRA_ERROR']);
+    assert.equal((await memorySummary(root,'read-only'))[0].kind,'OLLAMA_OFFLINE');
+    assert.equal((await memorySummary(root,'write'))[0].kind,'RUNNER_LOST');
+    assert.equal((await exportMemory(root)).occurrences.length,2);
+    old.exec("UPDATE failure_details_v1 SET detail='FUTURE' WHERE ref='retired'");
+    assert.ok((await memorySummary(root,'read-only'))[0].action);
+  } finally { old.close(); }
+});
+
 test('lote de leitura conserva a primeira consulta e os efeitos sob pressão', () => {
   const large = [{role:'tool',content:'á'.repeat(6000)}];
   assert.equal(deferBulkRead('read_file',1,large,[],8192),true);

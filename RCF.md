@@ -309,7 +309,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/continuity.ps1` | `8d94c3829c8bf9e5452d2231282479583802fb68038af1697897faefdf81910d` |
 | `src/localworker/thread-check.mjs` | `83683a14a1f451f20d2761eac851522241e870366b1b25be2582ccfeacddbb79` |
 | `src/localworker/job-store.mjs` | `92272a67291612d6a2425948fa964860f6fb74fe0896fccb646b586d0110a69e` |
-| `src/localworker/operational-memory.mjs` | `38e8413118f452f8e69232a233c5d4886ba8d4d830e553b6d661e1f1c6087f39` |
+| `src/localworker/operational-memory.mjs` | `48cb0b3bd2b7567f6155ce7382e6db3c4993a41748e0dee05c1e9f2828ec4057` |
 | `src/localworker/queue-page.mjs` | `4470e5345ef2f72ff3261cb7f0cbe6ff490f973e178e64c4a1bc0c5191f14966` |
 | `src/localworker/serial-queue.mjs` | `df135122833fe62317565a9b087679db67c90ca81e06356d3cf171282f4f70b2` |
 | `src/localworker/job-control.mjs` | `43da7a898745f49f3103d09bcc1c8e9b31642f58576af7d2b7692ba919bf0c29` |

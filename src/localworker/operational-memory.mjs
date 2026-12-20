@@ -55,6 +55,30 @@ export async function failureKind(dir,state) {
   return kind;
 }
 
+// O Desktop mantém provedores já carregados durante a atualização. Eles
+// indexam lessons[kind] diretamente. Conservar o vocabulário original em v1.
+const baseKind = new Map([
+  ['RUNNER_LOST','WORKER_INFRA_ERROR'],['OLLAMA_OFFLINE','WORKER_INFRA_ERROR'],
+  ['EMPTY','WORKER_INFRA_ERROR'],['SEQUENCE','UNCLASSIFIED'],['NO_DIFF','UNCLASSIFIED'],
+]);
+function prepareMemory(db, migrateExisting=false) {
+  db.exec(`PRAGMA busy_timeout=3000;
+    BEGIN IMMEDIATE;
+    CREATE TABLE IF NOT EXISTS failures_v1(ref TEXT PRIMARY KEY, kind TEXT NOT NULL, mode TEXT NOT NULL,
+      completed TEXT, tools INTEGER, failed_tools INTEGER, compactions INTEGER);
+    CREATE INDEX IF NOT EXISTS by_mode_v1 ON failures_v1(mode,kind);
+    CREATE TABLE IF NOT EXISTS failure_details_v1(ref TEXT PRIMARY KEY, detail TEXT NOT NULL)`);
+  if (!migrateExisting) return;
+  // Inclui ocorrências já fora da retenção de jobs. Ambas as escritas são
+  // publicadas juntas ou revertidas pelo fechamento da conexão.
+  const migrate=db.prepare('INSERT OR IGNORE INTO failure_details_v1 SELECT ref,kind FROM failures_v1 WHERE kind=?');
+  const normalize=db.prepare('UPDATE failures_v1 SET kind=? WHERE kind=?');
+  for (const [detail,base] of baseKind) {
+    migrate.run(detail);
+    normalize.run(base,detail);
+  }
+}
+
 export async function recordFailure(root, id, state) {
   if (state.status !== 'FAILED') return;
   if (!uuid.test(id) || state.job_id !== id) throw Error('Identidade de ocorrência divergente.');
@@ -65,15 +89,13 @@ export async function recordFailure(root, id, state) {
   const date = Date.parse(state.completed_at);
   const db = new DatabaseSync(memoryFile(root));
   try {
-    db.exec(`PRAGMA busy_timeout=3000;
-      CREATE TABLE IF NOT EXISTS failures_v1(ref TEXT PRIMARY KEY, kind TEXT NOT NULL, mode TEXT NOT NULL,
-        completed TEXT, tools INTEGER, failed_tools INTEGER, compactions INTEGER);
-      CREATE INDEX IF NOT EXISTS by_mode_v1 ON failures_v1(mode,kind)`);
+    prepareMemory(db);
     db.prepare(`INSERT INTO failures_v1 VALUES(?,?,?,?,?,?,?) ON CONFLICT(ref) DO UPDATE SET
-      kind=excluded.kind WHERE (failures_v1.kind='UNCLASSIFIED' AND excluded.kind!='UNCLASSIFIED')
-      OR (failures_v1.kind='WORKER_INFRA_ERROR' AND excluded.kind IN ('RUNNER_LOST','OLLAMA_OFFLINE','EMPTY'))`)
-      .run(hash(id),kind,mode,Number.isFinite(date) ? new Date(date).toISOString() : null,
+      kind=excluded.kind WHERE failures_v1.kind='UNCLASSIFIED' AND excluded.kind!='UNCLASSIFIED'`)
+      .run(hash(id),baseKind.get(kind)??kind,mode,Number.isFinite(date) ? new Date(date).toISOString() : null,
         count(state.completed_tools),count(state.failed_tools),count(state.context_compactions));
+    if (baseKind.has(kind)) db.prepare('INSERT OR IGNORE INTO failure_details_v1 VALUES(?,?)').run(hash(id),kind);
+    db.exec('COMMIT');
   } finally { db.close(); }
 }
 
@@ -83,14 +105,16 @@ async function readIndex(root, query, ...args) {
   const db = new DatabaseSync(memoryFile(root), {readOnly:true});
   try {
     db.exec('PRAGMA busy_timeout=3000');
-    return db.prepare(query).all(...args);
+    const details=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='failure_details_v1'").get();
+    const view=details ? '(SELECT ref,coalesce(detail,kind) AS kind,mode,completed,tools,failed_tools,compactions FROM failures_v1 LEFT JOIN failure_details_v1 USING(ref))' : 'failures_v1';
+    return db.prepare(query.replace('FROM failures_v1','FROM '+view)).all(...args);
   } finally { db.close(); }
 }
 
 export async function memorySummary(root, mode) {
   if (!['read-only','write'].includes(mode)) throw Error('Selecione read-only ou write.');
   const rows = await readIndex(root,'SELECT kind,COUNT(*) AS occurrences FROM failures_v1 WHERE mode=? GROUP BY kind ORDER BY kind',mode);
-  return rows.map(({kind,occurrences}) => ({kind,occurrences,action:lessons[kind][1]}));
+  return rows.map(({kind,occurrences}) => ({kind,occurrences,action:(Object.hasOwn(lessons,kind)?lessons[kind]:lessons.UNCLASSIFIED)[1]}));
 }
 
 export async function exportMemory(root) {
@@ -101,6 +125,8 @@ export async function exportMemory(root) {
 // Backfill is explicit on upgrade and safe to repeat after interrupted indexing.
 export async function indexRetained(root) {
   const jobs = path.join(root,'jobs');
+  const db = new DatabaseSync(memoryFile(root));
+  try { prepareMemory(db,true); db.exec('COMMIT'); } finally { db.close(); }
   let failures = 0;
   for (const entry of await fs.readdir(jobs,{withFileTypes:true})) {
     if (!entry.isDirectory() || !uuid.test(entry.name)) continue;
