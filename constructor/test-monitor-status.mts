@@ -61,11 +61,20 @@ export async function ensureMonitor(){
   assert.equal(await attemptsS6D(),countS6D,'Erro de leitura não vira sucesso parcial');
   await assert.rejects(()=>callS6D('local_monitor',{}),/WORKER_INFRA_ERROR/);
   assert.equal(await attemptsS6D(),countS6D+1);
+  // Mesmo com entrega pendente, uma leitura não pode despachar mensagem
+  // antes da revisão. A fixture tem thread sem autorização de envio.
+  const pendingFile=path.join(storeS6D.jobDir(terminalS6D),'delivery.json');
+  await storeS6D.atomicJson(pendingFile,{status:'PENDING'});
+  const pendingStatus=await callS6D('local_status',{job_id:terminalS6D});
+  assert.equal(pendingStatus.delivery,'PENDING');
+  const beforeResult=await attemptsS6D();
   const resultS6D=await callS6D('local_result',{job_id:terminalS6D});
+  assert.equal(resultS6D.delivery,'PENDING');
+  assert.deepEqual(await storeS6D.readJson(pendingFile),{status:'PENDING'});
   assert.equal(resultS6D.result,'Resultado privado da fixture.');assert.equal(resultS6D.status,'COMPLETED');
-  assert.ok(resultS6D.review.receipt_id);assert.equal(await attemptsS6D(),countS6D+1,'Resultado/Q8S independem da UI');
+  assert.ok(resultS6D.review.receipt_id);assert.equal(await attemptsS6D(),beforeResult,'Resultado/Q8S independem da UI');
   assert.equal((await callS6D('local_result',{job_id:activeS6D})).status,'RUNNING');
-  assert.equal(await attemptsS6D(),countS6D+1);
+  assert.equal(await attemptsS6D(),beforeResult);
   console.log('S6D_OK: MCP real; ativo/terminal; UI disponível/EACCES/timeout; sem falso status/URL/segredo; uma tentativa; erro de leitura preservado; resultado/Q8S independentes; nenhum envio/inferência.');
 }finally{
   const actualS6D=await fs.realpath(fixtureS6D).catch(()=>null);

@@ -43,7 +43,7 @@ assert.equal(race.status,'PAUSED_USER');assert.equal(sends,0); // Closed after r
 await fs.mkdir(root,{recursive:true});
 let history:DatabaseSync|undefined;
 try{
-  for(const name of ['delivery.mjs','job-store.mjs','job-control.mjs'])await fs.copyFile(path.join('localworker',name),path.join(root,name));
+  for(const name of ['delivery.mjs','job-store.mjs','job-control.mjs','supervisor-review.mjs'])await fs.copyFile(path.join('localworker',name),path.join(root,name));
   const source=pathToFileURL(path.resolve('localworker/continuity.mjs')).href;
   await fs.writeFile(path.join(root,'continuity.mjs'),`import fs from 'node:fs/promises';import {fileURLToPath}from'node:url';import path from'node:path';import{callbackReasonU6C,latestContinuityTurnU6C}from${JSON.stringify(source)};export{callbackReasonU6C,latestContinuityTurnU6C};export{sessionReasonU6C,quotaSuspensionC9R,causalSuspensionC9R}from${JSON.stringify(source)};const root=path.dirname(fileURLToPath(import.meta.url));let calls=0;export async function observeContinuityU6C(){const s=JSON.parse(await fs.readFile(path.join(root,'sensor.json')));return s.closeOnSecond&&++calls>=2?{...s,desktopInstance:null}:s}export async function captureContinuityU6C(r,h){return{...await observeContinuityU6C(),originTurnId:latestContinuityTurnU6C(h,r.thread_id,r.repoPath)?.id}}`);
   await fs.writeFile(path.join(root,'fake-cli.mjs'),`import fs from'node:fs';fs.appendFileSync(process.env.CONTINUITY_TEST_QUEUE_U6C,'queued\\n');console.log('fake receipt');`);

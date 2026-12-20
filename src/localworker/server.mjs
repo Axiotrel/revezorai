@@ -160,7 +160,7 @@ server.registerTool("local_status", {
   inputSchema: z.object({ job_id: z.string(), thread_id: z.string().uuid().optional(), handoff: handoffSchema.optional() }),
 }, async ({ job_id, thread_id, handoff }) => {
   try {
-    await reconcileJob(job_id);
+    await reconcileJob(job_id,undefined,{dispatch:false});
     const snapshot = await monitorSnapshot(job_id);
     const dir = jobDir(job_id);
     const request = await optionalJson(path.join(dir, "request.json"));
@@ -219,7 +219,7 @@ server.registerTool("local_result", {
   inputSchema: z.object({ job_id: z.string() }),
 }, async ({ job_id }) => {
   try {
-    await reconcileJob(job_id);
+    await reconcileJob(job_id,undefined,{dispatch:false});
     const state = await getState(job_id);
     if (["QUEUED", "RUNNING"].includes(state.status)) return reply({ job_id, status: state.status });
     const dir = jobDir(job_id);

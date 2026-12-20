@@ -76,7 +76,7 @@ async function recoverRunner(id, observed) {
   return {status:launch?"RECOVERING":"RECHECK",reconciled:launch};
 }
 
-export async function reconcileJob(id, pending) {
+export async function reconcileJob(id, pending, {dispatch=true}={}) {
     const now = Date.now();
     const dir = jobDir(id);
     const state = await getState(id);
@@ -103,7 +103,7 @@ export async function reconcileJob(id, pending) {
           return terminateRunner(id,current);
         });
         if (!stopped) return {status:"RECHECK",reconciled:false};
-        return reconcileJob(id,pending);
+        return reconcileJob(id,pending,{dispatch});
       }
       if (state.status==="RUNNING" && !alive(state.pid) && await fs.stat(path.join(dir,"result.pending")).then(()=>true,()=>false)) {
         await withJobControl(id,async()=>{
@@ -142,6 +142,8 @@ export async function reconcileJob(id, pending) {
       } else return { status: state.status, reconciled: false };
     }
     const delivery = await readDelivery(id);
+    // local_result e local_status nunca iniciam envio nem navegação.
+    if (!dispatch) return {status:delivery.status,reconciled:false};
     if (pending?.size && delivery.status === "QUEUED_TO_CHAT" && !delivery.activation &&
         pending.has(parseQueueReceipt(delivery.acknowledgement ?? "",delivery.thread_id))) {
       await restoreQueuedCallback(id,pending);
@@ -153,7 +155,7 @@ export async function reconcileJob(id, pending) {
       await notify("RevezorAÍ · Entrega ambígua", `Job ${id}: inspecione o chat antes de qualquer nova tentativa.`, "error");
       return { status: "AMBIGUOUS", reconciled: true };
     }
-    if (delivery.status !== "PENDING" && !causalDeliveryCandidateC9R(delivery)) return { status: delivery.status, reconciled: false };
+    if (!["PENDING","WAITING_ORIGIN_TURN"].includes(delivery.status) && !causalDeliveryCandidateC9R(delivery)) return { status: delivery.status, reconciled: false };
     const lock = path.join(dir, "delivery.lock");
     try {
       const held = await readJson(lock);

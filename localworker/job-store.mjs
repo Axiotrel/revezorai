@@ -6,7 +6,7 @@ import { randomUUID, createHash } from "node:crypto";
 export const ROOT = path.dirname(fileURLToPath(import.meta.url));
 export const JOBS = path.join(ROOT, "jobs");
 export const TERMINAL = new Set(["COMPLETED", "FAILED", "CANCELLED"]);
-const resolvedForRetentionU6C = delivery => delivery.status === "QUEUED_TO_CHAT" || delivery.status === "PAUSED_USER" &&
+const resolvedForRetentionU6C = delivery => ["QUEUED_TO_CHAT","SUPPRESSED_REVIEWED"].includes(delivery.status) || delivery.status === "PAUSED_USER" &&
   delivery.not_sent === true && delivery.reason !== "ORIGIN_TURN_STOPPED"; // C9R: recusa causal antiga ainda pode estar pendente.
 const JOB_ID_J4R = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const HISTORY_DAYS_J4R = Number(process.env.LOCAL_WORKER_HISTORY_DAYS ?? 90);

@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { jobDir, getState, readJson, readDelivery, atomicJson, atomicText } from "./job-store.mjs";
 import { withJobControl } from "./job-control.mjs";
+import { reviewSnapshotQ8S } from "./supervisor-review.mjs";
 import { observeContinuityU6C, latestContinuityTurnU6C, callbackReasonU6C, captureContinuityU6C, causalSuspensionC9R } from "./continuity.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -55,15 +56,38 @@ export function queueMessage(id, state) {
 const codexHomeU6C = () => process.env.LOCAL_CODEX_HOME ?? process.env.CODEX_HOME ?? path.join(os.homedir(),".codex");
 async function assertCallbackU6C(request,id) {
   let reason;
-  let lease;
+  let lease, turn;
   try {
     const authorization = await readJson(path.join(jobDir(id),"delivery-authorization.json")).catch(error=>{if(error.code==="ENOENT")return null;throw error;});
     if(authorization && (authorization.job_id!==id || authorization.thread_id!==request.thread_id || authorization.repoPath!==request.repoPath))throw Error("CALLBACK_AUTHORIZATION_TARGET_MISMATCH");
     lease=authorization?.continuity ?? request.continuity;
-    reason=callbackReasonU6C(lease,await observeContinuityU6C(),latestContinuityTurnU6C(codexHomeU6C(),request.thread_id,request.repoPath));
+    const observation=await observeContinuityU6C();
+    turn=latestContinuityTurnU6C(codexHomeU6C(),request.thread_id,request.repoPath);
+    reason=callbackReasonU6C(lease,observation,turn);
+    if (!reason && !["completed","failed","inProgress"].includes(turn.status)) reason="ORIGIN_TURN_UNVERIFIABLE";
   } catch { reason="CALLBACK_AUTHORIZATION_UNVERIFIABLE"; }
   if(reason)throw Object.assign(new Error(reason),{code:"USER_PAUSED"});
+  // O Desktop consome a mensagem depois do turno. Antes desse ponto ela
+  // não é revogável pelo CLI, mesmo que a revisão termine neste turno.
+  if (turn.status==="inProgress") throw Object.assign(new Error("ORIGIN_TURN_ACTIVE"),{code:"WAITING_ORIGIN_TURN"});
   return lease;
+}
+
+// Chamadas sob withJobControl, compartilhado com a gravação da revisão.
+// O recibo sozinho ainda não comprova que o Supervisor examinou o retorno.
+async function reviewedCallback(id) {
+  const review=await reviewSnapshotQ8S(id);
+  if (review.status==="UNAVAILABLE") throw Error("Q8S indisponível. Callback preservado sem ativação.");
+  if (review.status!=="ASSESSED" || !review.assessment) return null;
+  return {status:"SUPPRESSED_REVIEWED",reviewed_at:review.assessment.reviewed_at,
+    revision:review.assessment.revision,receipt_id:review.receipt_id};
+}
+
+async function waitForTurn(file,current,request) {
+  const waiting={...current,status:"WAITING_ORIGIN_TURN",not_sent:true,thread_id:request.thread_id,
+    deferred_at:current.deferred_at??new Date().toISOString()};
+  await atomicJson(file,waiting);
+  return waiting;
 }
 
 // O watchdog correlaciona a fila que já foi aceita, inclusive recibos anteriores à atualização.
@@ -84,9 +108,15 @@ export async function restoreQueuedCallback(id, pending) {
     if (!messageClientId) return;
     const event = {queueId,messageClientId};
     const file = path.join(dir,"delivery.json");
+    const reviewed=await reviewedCallback(id);
+    if (reviewed) {
+      await atomicJson(file,{...receipt,activation:{...event,...reviewed}});
+      return;
+    }
     let lease;
     try { lease = await assertCallbackU6C(request,id); }
     catch (error) {
+      if (error.code==="WAITING_ORIGIN_TURN") return;
       if (error.code !== "USER_PAUSED") throw error;
       await atomicJson(file,{...receipt,activation:{status:"PAUSED_USER",reason:error.message}});
       return;
@@ -165,7 +195,13 @@ async function deliverLocked(id) {
     await lock.writeFile(JSON.stringify({ pid: process.pid }));
     await lock.sync();
     const current = await readDelivery(id);
-    if (current.status !== "PENDING" && !causalDeliveryCandidateC9R(current)) return current;
+    if (!["PENDING","WAITING_ORIGIN_TURN"].includes(current.status) && !causalDeliveryCandidateC9R(current)) return current;
+    const reviewed=await reviewedCallback(id);
+    if (reviewed) {
+      const suppressed={...current,...reviewed,not_sent:true};
+      await atomicJson(deliveryFile,suppressed);
+      return suppressed;
+    }
     const request = await readJson(path.join(dir, "request.json"));
     let causalRecovery=current.causal_recovery;
     if (causalDeliveryCandidateC9R(current)) {
@@ -188,6 +224,7 @@ async function deliverLocked(id) {
     }
     try { await assertCallbackU6C(request,id); }
     catch(error) {
+      if(error.code==="WAITING_ORIGIN_TURN") return current.status==="WAITING_ORIGIN_TURN" ? current : waitForTurn(deliveryFile,current,request);
       if(error.code!=="USER_PAUSED")throw error;
       const paused={status:"PAUSED_USER",causal_recovery:causalRecovery,paused_at:new Date().toISOString(),reason:error.message,thread_id:request.thread_id,not_sent:true};
       await atomicJson(deliveryFile,paused);return paused;
@@ -199,6 +236,7 @@ async function deliverLocked(id) {
       await notify("RevezorAÍ · Conclusão enfileirada", `Job ${id}: conclusão na fila do chat de origem.`);
       return { status: "QUEUED_TO_CHAT" };
     } catch (error) {
+      if(error.code==="WAITING_ORIGIN_TURN") return waitForTurn(deliveryFile,current,request);
       if(error.code==="USER_PAUSED") {
         const paused={status:"PAUSED_USER",causal_recovery:causalRecovery,paused_at:new Date().toISOString(),reason:error.message,thread_id:request.thread_id,not_sent:true};
         await atomicJson(deliveryFile,paused);return paused;

@@ -10,14 +10,15 @@ import { promisify } from 'node:util';
 
 const exec = promisify(execFile);
 
-test('cada conclusão retoma o próprio chat, inclusive quando o daemon deixa a mensagem na fila', async () => {
+async function withChats(check) {
   const base = path.resolve('constructor/audit-private');
   await fs.mkdir(base,{recursive:true});
   const home = await fs.mkdtemp(path.join(base,'multichat-'));
   const source = path.resolve('src/localworker');
   const db = name => new DatabaseSync(path.join(home,name));
   try {
-    for (const file of ['config.json','delivery.mjs','receipts.mjs','job-store.mjs','job-control.mjs']) {
+    for (const file of ['config.json','delivery.mjs','receipts.mjs','job-store.mjs','job-control.mjs','supervisor-review.mjs',
+      'watchdog.mjs','mcp-config.mjs','monitor.mjs','monitor-page.mjs','queue-page.mjs','serial-queue.mjs']) {
       await fs.copyFile(path.join(source,file),path.join(home,file));
     }
     const lease = {schema:1,bootId:'boot',desktopInstance:'desktop'};
@@ -63,6 +64,12 @@ test('cada conclusão retoma o próprio chat, inclusive quando o daemon deixa a 
       const pending=pendingReceipts(process.env.LOCAL_CODEX_HOME);
       for (const id of process.argv.slice(2)) await restoreQueuedCallback(id,pending);
     `);
+    await fs.writeFile(path.join(home,'reconcile.mjs'),`
+      import {reconcileJob} from './watchdog.mjs';
+      import {pendingReceipts} from './receipts.mjs';
+      const pending=pendingReceipts(process.env.LOCAL_CODEX_HOME);
+      for (const id of process.argv.slice(2)) await reconcileJob(id,pending);
+    `);
     const state=db('state_5.sqlite'), history=db('thread_history_1.sqlite'), queue=db('queue_1.sqlite');
     const jobs=[];
     try {
@@ -86,8 +93,18 @@ test('cada conclusão retoma o próprio chat, inclusive quando o daemon deixa a 
     const env={...process.env,LOCAL_CODEX_CMD:process.execPath,LOCAL_CODEX_HOME:home,LOCAL_DISABLE_NOTIFY:'1',
       LOCAL_CODEX_PREARGS_JSON:JSON.stringify([path.join(home,'cli.mjs')])};
     const run=(file,...args)=>exec(process.execPath,[path.join(home,file),...args],{env,windowsHide:true,timeout:20000});
-    await Promise.all(jobs.map(job=>run('delivery.mjs',job.id)));
     const lines=async file=>(await fs.readFile(path.join(home,file),'utf8')).trim().split('\n');
+    const review=await import(pathToFileURL(path.join(home,'supervisor-review.mjs')).href);
+    await check({home,db,jobs,run,lines,review});
+  } finally {
+    if (path.dirname(await fs.realpath(home))!==await fs.realpath(base)) throw Error('Diretório de teste divergente.');
+    await fs.rm(home,{recursive:true,force:true});
+  }
+}
+
+test('cada conclusão retoma o próprio chat, inclusive quando o daemon deixa a mensagem na fila', () =>
+  withChats(async ({home,db,jobs,run,lines})=>{
+    await Promise.all(jobs.map(job=>run('delivery.mjs',job.id)));
     const sends=(await lines('sends')).map(line=>JSON.parse(line));
     assert.equal(sends.length,jobs.length);
     for(const [index,job] of jobs.entries()) {
@@ -122,8 +139,99 @@ test('cada conclusão retoma o próprio chat, inclusive quando o daemon deixa a 
     assert.equal((await lines('sends')).length,3);
     const paused=JSON.parse(await fs.readFile(path.join(jobs[2].dir,'delivery.json'),'utf8'));
     assert.equal(paused.activation.reason,'ORIGIN_TURN_STOPPED');
-  } finally {
-    if (path.dirname(await fs.realpath(home))!==await fs.realpath(base)) throw Error('Diretório de teste divergente.');
-    await fs.rm(home,{recursive:true,force:true});
-  }
-});
+  }));
+
+const delivery=async job=>JSON.parse(await fs.readFile(path.join(job.dir,'delivery.json'),'utf8'));
+async function grade(review,job,score) {
+  const {review:r}=await review.issueReviewReceiptQ8S(job.id);
+  const input={job_id:job.id,receipt_id:r.receipt_id,receipt_token:r.receipt_token,expected_revision:0,
+    reviewer_thread_id:job.thread,review_complete:true,score,reason:'Avaliação de fixture isolada.'};
+  assert.equal((await review.recordReviewQ8S(input)).idempotent,false);
+  assert.equal((await review.recordReviewQ8S(input)).idempotent,true);
+}
+
+test('três projetos com turno ativo, revisões antes do fim e recuperação concorrente sem callback pago',()=>
+  withChats(async ({home,db,jobs,run,lines,review})=>{
+    const turns=db('thread_history_1.sqlite');
+    try {
+      turns.exec("UPDATE thread_turns SET status='inProgress'");
+      await fs.writeFile(path.join(jobs[1].dir,'state.json'),JSON.stringify({job_id:jobs[1].id,status:'FAILED'}));
+      for(const job of jobs) await fs.writeFile(path.join(job.dir,job===jobs[1]?'error.txt':'result.md'),'Resultado '+job.id);
+      const ids=jobs.map(job=>job.id);
+      await Promise.all(jobs.map(job=>run('delivery.mjs',job.id)));
+      await run('reconcile.mjs',...ids);
+      for(const job of jobs) {
+        const receipt=await delivery(job);
+        assert.equal(receipt.status,'WAITING_ORIGIN_TURN');
+        assert.equal(receipt.not_sent,true);
+      }
+      await assert.rejects(fs.stat(path.join(home,'sends')),{code:'ENOENT'});
+      await Promise.all([grade(review,jobs[0],10),grade(review,jobs[1],0),grade(review,jobs[2],5)]);
+      turns.exec("UPDATE thread_turns SET status='completed'");
+      await Promise.all([run('reconcile.mjs',...ids),run('reconcile.mjs',...ids.toReversed())]);
+      await run('reconcile.mjs',...ids);
+      for (const job of jobs) {
+        const receipt=await delivery(job);
+        assert.equal(receipt.status,'SUPPRESSED_REVIEWED');
+        assert.equal(receipt.revision,1);
+        assert.equal(receipt.not_sent,true);
+        assert.equal(receipt.receipt_id,(await review.reviewSnapshotQ8S(job.id)).receipt_id);
+        assert.ok(!JSON.stringify(receipt).includes('token'));
+      }
+      await assert.rejects(fs.stat(path.join(home,'sends')),{code:'ENOENT'});
+      await assert.rejects(fs.stat(path.join(home,'activations')),{code:'ENOENT'});
+
+      // Mesmo destino, pedidos novos. Um recibo sem avaliação continua pendente.
+      turns.exec("UPDATE thread_turns SET status='inProgress'");
+      const fresh=[];
+      for (const job of jobs) {
+        const id=randomUUID(),dir=path.join(home,'jobs',id);
+        await fs.mkdir(dir);
+        await fs.copyFile(path.join(job.dir,'request.json'),path.join(dir,'request.json'));
+        await fs.writeFile(path.join(dir,'state.json'),JSON.stringify({job_id:id,status:'COMPLETED'}));
+        await fs.writeFile(path.join(dir,'delivery.json'),'{"status":"PENDING"}');
+        fresh.push({...job,id,dir});
+      }
+      const next=fresh.map(j=>j.id);
+      await run('reconcile.mjs',...next);
+      await review.issueReviewReceiptQ8S(next[0]);
+      await grade(review,fresh[1],8);
+      turns.prepare("UPDATE thread_turns SET status='completed' WHERE thread_id<>?").run(jobs[2].thread);
+      await run('reconcile.mjs',...next);
+      assert.equal((await delivery(fresh[1])).status,'SUPPRESSED_REVIEWED');
+      assert.equal((await delivery(fresh[2])).status,'WAITING_ORIGIN_TURN');
+      assert.equal((await lines('sends')).length,1);
+      turns.exec("UPDATE thread_turns SET status='completed'");
+      await Promise.all([run('reconcile.mjs',...next),run('reconcile.mjs',...next)]);
+      await run('reconcile.mjs',...ids,...next);
+      const sends=(await lines('sends')).map(line=>JSON.parse(line));
+      assert.deepEqual(sends.map(s=>s.thread),[jobs[0].thread,jobs[2].thread]);
+      for (const index of [0,2]) {
+        const sent=sends.find(s=>s.thread===fresh[index].thread);
+        assert.equal(sent.repo,fresh[index].repo);
+        assert.ok(sent.message.includes(fresh[index].id));
+      }
+      assert.deepEqual((await lines('activations')).sort(),[jobs[0].thread,jobs[2].thread].sort());
+    } finally {turns.close();}
+  }));
+
+test('recibos aceitos antes da atualização não ativam chats já revisados nem apagam a fila',()=>
+  withChats(async ({db,jobs,run,lines,review})=>{
+    const ids=jobs.map(j=>j.id);
+    await Promise.all(jobs.map(job=>run('delivery.mjs',job.id)));
+    await grade(review,jobs[0],7);
+    await grade(review,jobs[2],0);
+    await Promise.all([run('reconcile.mjs',...ids),run('restore.mjs',...ids)]);
+    await run('reconcile.mjs',...ids);
+    assert.deepEqual(await lines('activations'),[jobs[1].thread]);
+    assert.equal((await lines('sends')).length,3);
+    const queue=db('queue_1.sqlite');
+    try {
+      for (const job of [jobs[0],jobs[2]]) {
+        const receipt=await delivery(job);
+        assert.equal(receipt.status,'QUEUED_TO_CHAT');
+        assert.equal(receipt.activation.status,'SUPPRESSED_REVIEWED');
+        assert.equal(queue.prepare('SELECT thread_id FROM queued_items WHERE id=?').get(receipt.activation.queueId).thread_id,job.thread);
+      }
+    } finally {queue.close();}
+  }));
