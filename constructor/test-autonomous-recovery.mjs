@@ -8,7 +8,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {setTimeout as sleep} from 'node:timers/promises';
 
-async function fixture(t,freeze=false,extra={}) {
+async function fixture(t,freeze=false,extra={},original=null) {
   const parent=await fs.realpath('localworker');
   const home=await fs.mkdtemp(path.join(parent,'.recovery-'));
   const repo=path.join(home,'target');
@@ -64,6 +64,10 @@ async function fixture(t,freeze=false,extra={}) {
   await fs.mkdir(repo);
   const git=(...args)=>execFileSync('git',args,{cwd:repo,windowsHide:true});
   git('init','-q');
+  if (original!==null) {
+    await fs.writeFile(path.join(repo,'prova.txt'),original);
+    git('add','prova.txt');
+  }
   git('-c','user.name=Fixture','-c','user.email=fixture@example.invalid','commit','-q','--allow-empty','-m','base');
   const load=name=>import(pathToFileURL(path.join(home,name+'.mjs')).href);
   const queue=await load('serial-queue'),store=await load('job-store'),watch=await load('watchdog');
@@ -179,6 +183,30 @@ test('resultado persistido precede nova chamada após interrupção',async t=>{
   assert.equal((await f.state()).status,'COMPLETED');
   assert.match(await fs.readFile(path.join(f.dir,'result.md'),'utf8'),/^evidência final/);
   assert.equal(f.calls.length,1);
+});
+
+test('edição validada compõe import e uso antes da primeira gravação e do único verificador',async t=>{
+  const original="import {a} from './lib';\n// corpo\na();\n";
+  const changed="import {a,b} from './lib';\n// corpo\na();b();\n";
+  const f=await fixture(t,false,{expect_changes:true,finish_after_validation:true,required_read_paths:['prova.txt'],
+    required_command_ids:['validar'],authorized_commands:[{id:'validar',mode:'read-only',program:process.execPath,
+    args:['-e',"require('node:assert/strict').equal(require('fs').readFileSync('prova.txt','utf8'),"+JSON.stringify(changed)+")"],
+    required_text:['b();']}]},original);
+  const action=await f.advance(0);
+  const definition=action.input.tools.find(t=>t.function.name==='edit_file').function.parameters;
+  assert.deepEqual(definition.properties.path.enum,['prova.txt']);
+  const edit=additional_edits=>({role:'assistant',tool_calls:[{function:{name:'edit_file',
+    arguments:{path:'prova.txt',before:'{a}',after:'{a,b}',additional_edits}}}]});
+  action.send(edit([{before:'inexistente',after:'b();'}]));
+  const correction=await f.advance(1);
+  assert.equal(await fs.readFile(path.join(f.repo,'prova.txt'),'utf8'),original);
+  correction.send(edit([{before:'a();',after:'a();b();'}]));
+  await f.waitFor(()=>fs.stat(path.join(f.home,'sent')).then(()=>true,()=>false));
+  assert.equal((await f.state()).status,'COMPLETED');
+  assert.equal(await fs.readFile(path.join(f.repo,'prova.txt'),'utf8'),changed);
+  const evidence=(await fs.readFile(path.join(f.dir,'evidence.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);
+  assert.deepEqual(evidence.map(e=>[e.tool,e.outcome]),[
+    ['read_file','ok'],['edit_file','rejected'],['edit_file','ok'],['run_authorized_command','ok']]);
 });
 
 test('checkpoint alterado é recusado antes de nova inferência',async t=>{

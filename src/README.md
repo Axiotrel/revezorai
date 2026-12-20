@@ -141,8 +141,8 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/job-control.mjs` | `c5240f5da7f84efe785ebeac5bdda4f664afd006fd2ffeaa53a6da27417d593c` |
 | `src/localworker/context-manager.mjs` | `3be8fa0449cd8d70d848e09a45953962d691a13df72880daffe432c378d53715` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `80f1a441b4ab16d6689c5e4da1cf4104884f0a28a9d9f67ae6e5ef5d366d5ec2` |
-| `src/localworker/worker-core.mjs` | `f2cf58b270bc1c8b3a35934e8253f1dc0a96b2a74a5080409c67fae5484389d9` |
+| `src/localworker/worker-core.mts` | `5e15a2cc9a3c200ce4465cd97d224b9b3f8ea78bb50f0ca8460902ebf4f029b6` |
+| `src/localworker/worker-core.mjs` | `d6959b8470c2bcdd8b58d511af7e29120e0a4bddb78da1d43d3522f014b9b510` |
 | `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
 | `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
 | `src/localworker/worker-runner.mjs` | `6f10d4403f8d7236aa71ec1bed6ecd6841596a1b6b1f0d6a927053495515ec5e` |

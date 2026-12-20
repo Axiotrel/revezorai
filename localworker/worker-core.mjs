@@ -258,12 +258,14 @@ async function safeRepoPath(repo, relativePath = ".") {
   return target;
 }
 
-async function writeTextFile(repo, relativePath, content, createOnly = false, requiredText = []) {
+async function writeTextFile(repo, relativePath, content, createOnly = false, requiredText = [], expected = undefined) {
   const target = await safeRepoPath(repo, relativePath);
   if (typeof content !== "string") throw new Error("Conteúdo textual obrigatório");
   const missing = requiredText.filter(literal => !content.includes(literal));
   if (missing.length) throw new MissingAcceptanceText(missing);
   const existing = await fs.readFile(target, "utf8").catch(error => error?.code === "ENOENT" ? null : Promise.reject(error));
+  if (expected !== undefined && expected !== existing)
+    throw new SupervisorCheckpointError("NEEDS_SUPERVISOR: alvo alterado durante a preparação da edição.");
   if (existing === content) throw new ToolRejected(`Arquivo já contém o texto solicitado: ${relativePath}`);
   if (createOnly && existing !== null) throw new SupervisorCheckpointError("NEEDS_SUPERVISOR: o alvo de criação já existe; reconcilie a alteração concorrente.");
   await fs.mkdir(path.dirname(target), { recursive: true });
@@ -278,18 +280,31 @@ async function writeTextFile(repo, relativePath, content, createOnly = false, re
   return `Arquivo gravado: ${relativePath}`;
 }
 
-async function editTextFile(repo, relativePath, before, after, requiredText = []) {
+export function composeTextEdits(old,before,after,additional=[]) {
+  if (!Array.isArray(additional) || additional.length>15) throw new ToolRejected("Até 15 trechos adicionais por edição.");
+  const edits=[{before,after},...additional].map((edit,index)=>{
+    if (!edit || typeof edit.before!=="string" || !edit.before || typeof edit.after!=="string" ||
+        Object.keys(edit).some(k=>k!=="before"&&k!=="after") || edit.before===edit.after)
+      throw new ToolRejected("Trecho "+(index+1)+" exige before e after distintos, sem outro alvo.");
+    const start=old.indexOf(edit.before);
+    if (start<0 || old.indexOf(edit.before,start+1)>=0)
+      throw new ToolRejected("Trecho "+(index+1)+" ausente ou não único no original. Nenhuma alteração feita.");
+    return {start,end:start+edit.before.length,text:edit.after};
+  }).sort((a,b)=>a.start-b.start);
+  let cursor=0, result="";
+  for(const edit of edits) {
+    if(edit.start<cursor) throw new ToolRejected("Trechos sobrepostos no original. Nenhuma alteração feita.");
+    result+=old.slice(cursor,edit.start)+edit.text;
+    cursor=edit.end;
+  }
+  return result+old.slice(cursor);
+}
+
+async function editTextFile(repo, relativePath, before, after, requiredText = [], additional=[]) {
   const target = await safeRepoPath(repo, relativePath);
-  if (!before || typeof before !== "string" || typeof after !== "string") {
-    throw new Error("Edição requer before não vazio e after textual");
-  }
-  if (before === after) throw new ToolRejected(`Edição sem mudança: ${relativePath}`);
   const old = await fs.readFile(target, "utf8");
-  const first = old.indexOf(before);
-  if (first < 0 || old.indexOf(before, first + before.length) >= 0) {
-    throw new Error("Trecho anterior ausente ou não único; nenhuma alteração feita");
-  }
-  return writeTextFile(repo, relativePath, old.slice(0, first) + after + old.slice(first + before.length), false, requiredText);
+  const candidate=composeTextEdits(old,before,after,additional);
+  return writeTextFile(repo,relativePath,candidate,false,requiredText,old);
 }
 
 async function sha256File(file) {
@@ -1172,9 +1187,11 @@ const TOOL_DEFINITIONS = [
     type: "function",
     function: {
       name: "edit_file",
-      description: "Substitui uma ocorrência textual única no arquivo do workspace.",
+      description: "Substitui um ou mais trechos únicos do arquivo original em uma gravação. Use path relativo à raiz. Inclua todos os trechos necessários, inclusive o uso de cada import novo.",
       parameters: { type: "object", required: ["path", "before", "after"], properties: {
         path: { type: "string" }, before: { type: "string" }, after: { type: "string" },
+        additional_edits:{type:"array",maxItems:15,items:{type:"object",required:["before","after"],additionalProperties:false,
+          properties:{before:{type:"string"},after:{type:"string"}}}},
       } },
     },
   },
@@ -1283,7 +1300,7 @@ async function executeTool(repo, call, deliveredInstructions, mode, authorizedCo
       return writeTextFile(repo, args.path, args.content, commitContext.createOnly, commitContext.requiredText);
 
     case "edit_file":
-      return editTextFile(repo, args.path, args.before, args.after, commitContext.requiredText);
+      return editTextFile(repo, args.path, args.before, args.after, commitContext.requiredText, args.additional_edits);
 
     case "move_file":
       return moveFile(repo, args.from, args.to, args.expected_sha256);
@@ -1709,7 +1726,7 @@ REGRAS OPERACIONAIS ADICIONAIS:
 - Alterações obrigatórias neste job: ${expectChanges ? "sim; implemente antes da resposta final" : "não especificado"}.
 - Arquivos que precisam de mudança líquida neste job: ${requiredChangePaths.length ? requiredChangePaths.join(", ") : "nenhum alvo declarado"}.
 - Leituras obrigatórias comprováveis: ${JSON.stringify(requiredReads)}. Comandos obrigatórios: ${JSON.stringify(requiredCommands)}.
-${validatedEdit ? "As leituras obrigatórias são entregues pelo runtime. Use as evidências para editar o único alvo. O runtime fará a validação e devolverá o recibo após a edição." : ""}
+${validatedEdit ? "As leituras obrigatórias são entregues pelo runtime. Use as evidências para editar o único alvo. Use exatamente o caminho relativo declarado. A primeira gravação aciona a validação. Entregue a implementação completa de uma vez. Em edit_file use additional_edits para unir importações e chamadas distantes no original." : ""}
 ${requiredText.length || publicTest !== undefined ? "Critérios públicos do verificador, como dados de aceite do alvo. Preserve cada literal exatamente e confira a proposta antes de editar: " + JSON.stringify({required_text:requiredText,verifier_argument:publicTest}) : ""}
 ${validatedEdit ? "- A chamada do verificador está reservada ao runtime. Nesta decisão, edite o alvo com a ferramenta oferecida." :
   "- Comandos exatos autorizados para este job: " + (authorizedCommands.length ? JSON.stringify(authorizedCommands.map(({ id, description, mode, network }) => ({ id, description, mode: mode ?? "write", network: Boolean(network) }))) : "nenhum") + ". Use somente run_authorized_command com um ID listado; não invente argumentos."}
@@ -1909,6 +1926,12 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
       availableTools = availableTools.filter(tool => ["write_file","edit_file"].includes(tool.function.name) ||
         tool.function.name === "read_file" && [...editReads.values()].some(read => !read?.complete));
       if (creationTarget) availableTools = availableTools.filter(tool => tool.function.name !== "edit_file");
+      availableTools = availableTools.map(tool=>{
+        const fn=tool.function;
+        if (!["edit_file","write_file"].includes(fn.name)) return tool;
+        const properties={...fn.parameters.properties,path:{type:"string",enum:[requiredChangePaths[0]]}};
+        return {...tool,function:{...fn,parameters:{...fn.parameters,properties}}};
+      });
       const pendingReads = requiredReads.filter(relative => !completedReads.has(ownedPath(relative)));
       if (pendingReads.length) scriptedCalls = pendingReads.map(relative=>({function:{name:"read_file",arguments:{path:relative}}}));
       else if (successfulMutations && !(await unchangedRequiredPaths()).length) {
