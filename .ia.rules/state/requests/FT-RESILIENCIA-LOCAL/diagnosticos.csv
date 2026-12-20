@@ -1,0 +1,95 @@
+ref,estado_observado,grupo,indicio
+0cd86545eb163e55,FAILED,SERVICO,Conexão recusada pelo Ollama após quatro tentativas
+0270a492b587f7d8,FAILED,CONTRATO,Consulta duplicada e caminhos sem uso
+a865e1f8c8ff5607,FAILED,EXECUCAO,Comando obrigatório falhou sem detalhe suficiente para fechar a causa
+293cc724cd6ee219,COMPLETED,QUALIDADE,Envelope antigo reutilizado pelo gerador e pelo próprio teste
+a82b846ab3a2cd77,COMPLETED,QUALIDADE,Conflitos sem suporte
+89b93f721a66a62a,FAILED,CONTRATO,Identificadores malformados aceitos
+32c3ed69e178711d,COMPLETED,QUALIDADE,Caminho traduzido de forma errada
+5308620cd3a24146,FAILED,CONTRATO,Guarda do produtor rejeita duplicação válida
+b8103052589279e4,FAILED,CONTRATO,Aceita chave desconhecida e espaços inválidos
+b2851804219ec2aa,FAILED,COMPOSICAO,Importações e espera assíncrona ausentes
+373eeede61e7e66b,FAILED,CONTRATO,Ordem divergente
+4c3cfa004e53f0ef,FAILED,CONTRATO,Argumentos invertidos e retorno descartado
+f966a4b67465e360,FAILED,EXECUCAO,Exportação inválida dentro de bloco
+8d1bdbc14d33db43,FAILED,EXECUCAO,Comando ausente e versão divergente
+713dbd0a589078ca,FAILED,CONTRATO,Regressão do contrato de empacotamento
+e6028c1627706307,COMPLETED,QUALIDADE,Falha posterior de TypeScript
+6ce1bdc1df481fb2,FAILED,PROGRESSO,Acesso fora do escopo ou edição ambígua sem avanço
+01e6899af859c0db,FAILED,CONTRATO,Caminho incorreto depois da espera assíncrona
+8f34b9cf8b32e109,FAILED,PROGRESSO,Acesso fora do escopo ou edição ambígua sem avanço
+55bf1447a57b84b3,FAILED,CONTRATO,Exportação ausente e retorno incorreto
+0a9a25c847dac819,FAILED,CONTRATO,Quatro controles negativos em 47 falharam
+85a5caaf572b3104,FAILED,COMPOSICAO,Importação sem ações correspondentes
+3b601806daa2c4a1,FAILED,EXECUCAO,Dependência relativa ausente
+833a33f8fd714e64,FAILED,CONTRATO,Variável de ambiente duplicada no escopo errado
+c9b95df0faae7ec1,FAILED,CONTRATO,Parser rejeita entrada válida
+e6de91918bd41a9f,FAILED,COMPOSICAO,CLI sem ligação à implementação
+aeb38a3829d7c8c8,FAILED,PROGRESSO,Releitura ou recuperação repetida de contexto
+078379f7516234b9,FAILED,CONTRATO,Retorno incompleto
+e07b4177d8a4ec57,FAILED,PROGRESSO,Tentativas de leitura não autorizada
+449b192b339b411c,FAILED,COMPOSICAO,Importações sem despacho
+39149554846318f7,COMPLETED,QUALIDADE,Opção de CLI incorreta
+5ad9464679063180,FAILED,COMPOSICAO,Funções auxiliares sem uso
+3dcf93591cfb58f4,FAILED,EXECUCAO,Preparação incorreta
+6915d1a1d2d282a9,FAILED,EXECUCAO,Importações sem resolução
+cbd078fdabd9ee4d,FAILED,PROGRESSO,Acesso fora do escopo ou edição ambígua sem avanço
+b226ec8858661818,FAILED,SERVICO,Runner ausente na etapa 37 após 33 ferramentas
+a8c7425ab955a878,FAILED,CONTRATO,Opção obsoleta do hook
+e1467feb508481a8,FAILED,EXECUCAO,JSX em escopo inválido
+200330e106d4fdfc,FAILED,PROGRESSO,Releitura ou recuperação repetida de contexto
+b5fb4439459c995d,FAILED,EXECUCAO,Premissa incorreta do verificador
+b824ad4bcf261ad7,COMPLETED,QUALIDADE,Patch fornecido amplo demais
+8e77a53351d01e6e,FAILED,COMPOSICAO,Nomes presentes com apenas dois comandos integrados
+859275ae413a8583,FAILED,COMPOSICAO,Apenas importação sem integração
+e2f437c929afac45,FAILED,PROGRESSO,Tentativas de leitura não autorizada
+7da7909e553d73a9,FAILED,EXECUCAO,Importação incompatível com a API
+f521e386cee5a277,FAILED,PROGRESSO,Acesso fora do escopo ou edição ambígua sem avanço
+5ce1cf6b94c073c8,FAILED,COMPOSICAO,Importação parcial e rejeição de entrada válida
+6b86550680a4122c,FAILED,CONTRATO,Guarda anterior impediu aplicação
+51eae943be520d47,FAILED,EXECUCAO,Método fora do escopo
+571ec779b11fc04c,FAILED,COMPOSICAO,Ligações ausentes
+db14af6fdde5a90b,FAILED,CONTRATO,Revisão concorrente sobrescrita no ensaio isolado
+b49b8ba40414a02f,FAILED,EXECUCAO,Módulo ausente
+c28859c2d2966afc,FAILED,EXECUCAO,Importação ou tipo incompatível
+e680ebad09be29a3,COMPLETED,QUALIDADE,Pacote gerado inválido
+3b1d8db63d5965f2,COMPLETED,QUALIDADE,Simulação ausente
+f2dc3ded72b1c28d,FAILED,EXECUCAO,Expressão regular não terminada
+12d187eae3641df6,FAILED,EXECUCAO,Tipo importado como valor
+5bdead959a8b69eb,FAILED,CONTRATO,Colisões ignoradas
+c8e5d4ae4c8ec33b,FAILED,EXECUCAO,Erro de sintaxe no ensaio SSR prescrito
+3c87839d7a888276,FAILED,EXECUCAO,Identificador divergente
+20a83759409c437b,FAILED,CONTRATO,Efeitos antecipados
+f3e7b5fe84e75502,FAILED,EXECUCAO,Módulo ausente ou caminho Windows inválido
+23decd817004cc19,FAILED,SERVICO,Conexão recusada pelo Ollama após quatro tentativas
+64a3576851815e18,COMPLETED,QUALIDADE,Tipagem e guardas incompletas
+3c830f908b601af5,FAILED,PROGRESSO,Patch sem validação
+81a565e6b3991f1e,COMPLETED,QUALIDADE,Prova ausente ou origem divergente
+b7c563496c9ebcd4,FAILED,EXECUCAO,Importação JSON inválida
+d8474d06bdc69f37,FAILED,CONTRATO,Tratamento incompleto de caminhos
+a6b322a7371a5d65,FAILED,PROGRESSO,Recusas reiteradas sem diferença
+1e41db661bd48585,FAILED,SERVICO,Runner ausente durante a primeira inferência
+db017fa8478ac0a4,FAILED,CONTRATO,Ator adicional aceito
+d3c2c8b0e3ff7645,FAILED,PROGRESSO,Releitura ou recuperação repetida de contexto
+5bea113308007ed0,FAILED,SERVICO,Resposta vazia sem chamada de ferramenta
+00455c2bec06d289,COMPLETED,QUALIDADE,Interpretação incorreta e campos ausentes
+49c73048513ddc2e,FAILED,COMPOSICAO,Apenas importação sem integração
+cdb0b6dcf96ff554,FAILED,EXECUCAO,Verificador CommonJS contra módulo ESM
+c7ec3a5d06af6353,FAILED,CONTRATO,Rota incorreta
+5921c63d05c13717,FAILED,COMPOSICAO,Apenas importação sem integração
+78e8fa237fefd0de,FAILED,COMPOSICAO,Apenas importação sem integração
+539e7cd94727bc27,FAILED,EXECUCAO,Pré-condição omitiu arquivo modificado e bloqueou build e derivados
+9adf92b99453c912,FAILED,PROGRESSO,Releitura ou recuperação repetida de contexto
+444577e6e6ad41d3,FAILED,COMPOSICAO,Apenas importação sem integração
+5895c65e06cb9b93,FAILED,CONTRATO,Arquivo incompatível e falhas de guardas
+1882ee40b731587d,FAILED,EXECUCAO,Hash de pré-condição divergente
+d60a5873b3757b1f,FAILED,PROGRESSO,Recorrência de escritas sem avanço no histórico
+b8e6fe2f2897f1db,FAILED,PROGRESSO,Recusas reiteradas após o corte histórico
+435213966a43f862,COMPLETED,QUALIDADE,Limite de caminho incorreto
+7843d93d523a0842,FAILED,PROGRESSO,Recorrência de escritas sem avanço no histórico
+43cb80f0ad1b8858,COMPLETED,QUALIDADE,Ensaio estático omitiu erros de execução
+043e78e2843bf3b2,FAILED,COMPOSICAO,Apenas importação sem integração
+2cdfecc4fb9a4859,COMPLETED,QUALIDADE,Propriedades herdadas aceitas
+a5ec76c833dc9050,FAILED,PROGRESSO,Releitura ou recuperação repetida de contexto
+d87e234a3c1047a4,FAILED,PROGRESSO,Escopo exigiu escrita em operação sem alteração esperada
+b2907ad2a30bc4d3,FAILED,PROGRESSO,Releitura ou recuperação repetida de contexto
