@@ -80,5 +80,5 @@ try {
   const real=await fs.realpath(fixture);
   assert.equal(path.dirname(real),parent);
   assert.equal(real,fixture);
-  await fs.rm(real,{recursive:true,force:true});
+  await fs.rm(real,{recursive:true,force:true,maxRetries:6,retryDelay:150});
 }

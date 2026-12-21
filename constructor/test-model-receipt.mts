@@ -90,14 +90,14 @@ test('edição e teste com servidor Ollama simulado e paridade do módulo distri
           }
           const corrected = creationCase === 'literal-repair' && literalCalls === 2;
           const text = corrected ? 'module.exports = '+JSON.stringify(badge) : 'module.exports = /qualidade/;';
-          return res.end(JSON.stringify({model:'fixture:latest',message:{role:'assistant',content:JSON.stringify({action:'create',text})}}));
+          return res.end(JSON.stringify({model:'fixture:latest',done:true,message:{role:'assistant',content:JSON.stringify({action:'create',text})}}));
         }
         if (creationCase === 'race') await fs.writeFile(path.join(repo,'novo.cjs'),'concurrent', {flag:'wx'});
         const proposal = creationCase === 'blocked' ? {action:'blocked',text:'Falta a assinatura.'}
           : {action:'create',text:'module.exports = 42;\n'};
         const message = {role:'assistant',content:JSON.stringify(proposal)};
         if (creationCase === 'rogue') Object.assign(message,{tool_calls:[{function:{name:'glob',arguments:{}}}]});
-        return res.end(JSON.stringify({model:'fixture:latest',message}));
+        return res.end(JSON.stringify({model:'fixture:latest',done:true,message}));
       }
       if (partial && !payload.messages.some(m=>m.role==='tool' && m.content.includes('MARCADOR_FINAL'))) {
         assert.ok(payload.tools.some(tool=>tool.function.name==='read_file'));

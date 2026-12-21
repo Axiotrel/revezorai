@@ -17,7 +17,7 @@ async function fixture(t,freeze=false,extra={},original=null) {
     if(req.url!=='/api/chat') return res.end('{"models":[]}');
     let body='';
     for await(const part of req) body+=part;
-    calls.push({input:JSON.parse(body),send:message=>res.end(JSON.stringify({message,done:true}))});
+    calls.push({input:JSON.parse(body),res,send:message=>res.end(JSON.stringify({message,done:true}))});
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{
@@ -347,6 +347,30 @@ for(const enough of [true,false]) test('síntese após repetição de leituras c
   if(!enough) assert.equal((await f.state()).error_kind,'NEEDS_SUPERVISOR');
   assert.equal(f.calls.length,4);
   assert.equal((await evidence(f)).length,3);
+});
+
+for(const complete of [true,false]) test('fluxo de criação '+(complete?'renova por conteúdo sem repetir':'incompleto não grava'),async t=>{
+  const f=await fixture(t,false,{expect_changes:true,finish_after_validation:true,required_command_ids:['check'],
+    authorized_commands:[{id:'check',mode:'read-only',program:process.execPath,
+    args:['-e',"require('node:assert/strict').equal(require('fs').readFileSync('prova.txt','utf8'),'ação')"]}]});
+  const {input,res}=await f.advance(0);
+  assert.equal(input.stream,true);
+  const frame=(content,done=false)=>JSON.stringify({done,message:{role:'assistant',content}})+'\n';
+  res.writeHead(200,{'Content-Type':'application/x-ndjson'});
+  res.write(frame('{"action":"create",'));
+  if(complete) await sleep(3000);
+  const body=Buffer.from(frame('"text":"ação"}'));
+  const cut=body.indexOf(Buffer.from('ç'))+1;
+  res.write(body.subarray(0,cut));
+  res.write(body.subarray(cut));
+  if(complete) await sleep(3000);
+  assert.equal(await fs.stat(path.join(f.repo,'prova.txt')).then(()=>true,()=>false),false);
+  res.end(complete?frame('',true):'');
+  await delivered(f);
+  assert.equal(f.calls.length,1);
+  assert.equal((await f.state()).status,complete?'COMPLETED':'FAILED');
+  if(complete) assert.equal(await fs.readFile(path.join(f.repo,'prova.txt'),'utf8'),'ação');
+  else await assert.rejects(fs.stat(path.join(f.repo,'prova.txt')),{code:'ENOENT'});
 });
 
 test('checkpoint alterado é recusado antes de nova inferência',async t=>{

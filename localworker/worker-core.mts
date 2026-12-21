@@ -493,11 +493,15 @@ async function runCheckedCommand(repo, program, args) {
 
 async function gitChangeFingerprint(repo) {
   try {
-    const [status, diff, head] = await Promise.all([
+    // Sem HEAD, diff e rev-parse podem falhar antes de status liberar a raiz.
+    // Cada consulta deve ter terminado antes de retornar ou iniciar outro efeito.
+    const queries = await Promise.allSettled([
       execFileAsync("git", ["-C", repo, "status", "--porcelain=v1", "-uall", "-z"], { windowsHide: true, timeout:15000, maxBuffer: 4 * 1024 * 1024 }),
       execFileAsync("git", ["-C", repo, "diff", "--no-ext-diff", "--binary", "HEAD", "--"], { windowsHide: true, timeout:15000, maxBuffer: 16 * 1024 * 1024 }),
       execFileAsync("git", ["-C", repo, "rev-parse", "HEAD"], { windowsHide: true, timeout:15000, maxBuffer: 1024 }),
     ]);
+    if (queries.some(item=>item.status==="rejected")) return null;
+    const [status, diff, head] = queries.map(item=>item.value);
     const hash = createHash("sha256").update(head.stdout).update("\0").update(status.stdout).update("\0").update(diff.stdout);
     // git diff HEAD não inclui conteúdo de arquivos ainda não rastreados.
     const entries=status.stdout.split("\0");
@@ -1402,7 +1406,36 @@ async function missingPathHint(repo, relative) {
   }
 }
 
-function ollamaPostJson(body, signal, route = "api/chat", method = "POST") {
+// Só para criação sem ferramentas. Um fragmento jamais chega ao executor.
+async function readCreationStream(response, progress) {
+  let pending="", bytes=0, final=null;
+  const parts=[];
+  const accept=line=>{
+    if (!line.trim()) return;
+    const frame=JSON.parse(line);
+    if (final || frame.error || typeof frame.done!=="boolean" || frame.done_reason==="length" ||
+        typeof frame.message?.content!=="string" || frame.message.tool_calls?.length)
+      throw new Error("Ollama: proposta de criação inválida ou truncada.");
+    if (frame.message.content) {
+      parts.push(frame.message.content);
+      progress();
+    }
+    if (frame.done) final=frame;
+  };
+  response.setEncoding("utf8");
+  for await (const chunk of response) {
+    bytes+=Buffer.byteLength(chunk);
+    if (bytes>MAX_OLLAMA_RESPONSE_BYTES) throw new Error("Ollama: resposta excedeu o limite de 32 MiB");
+    const lines=(pending+chunk).split("\n");
+    pending=lines.pop();
+    for (const line of lines) accept(line);
+  }
+  accept(pending);
+  if (!final) throw new Error("Ollama: fluxo de criação sem término confirmado.");
+  return {...final,message:{role:"assistant",content:parts.join("")}};
+}
+
+function ollamaPostJson(body, signal, route = "api/chat", method = "POST", progress = null) {
   const endpoint = new URL(route, OLLAMA_URL.endsWith("/") ? OLLAMA_URL : `${OLLAMA_URL}/`);
   const transport = endpoint.protocol === "http:" ? http : endpoint.protocol === "https:" ? https : null;
   if (!transport) throw new Error(`Ollama: protocolo inválido ${endpoint.protocol}`);
@@ -1410,6 +1443,10 @@ function ollamaPostJson(body, signal, route = "api/chat", method = "POST") {
     const request = transport.request(endpoint, {
       method, headers: body == null ? {} : { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }, signal,
     }, response => {
+      if (progress && response.statusCode===200) {
+        readCreationStream(response,progress).then(resolve,reject);
+        return;
+      }
       const chunks = [];
       let bytes = 0;
       response.on("data", chunk => {
@@ -1585,8 +1622,8 @@ if (-not $p.WaitForExit(5000)) { exit 4 }`;
   return false;
 }
 
-async function ollamaChat(messages, tools, timeoutMs, onProgress = async () => {}, gpuPolicy = { layers: null }, contextTokens = CONTEXT_TOKENS_C7M, responseFormat = null) {
-  const deadline = Number.isFinite(timeoutMs) ? Date.now() + timeoutMs : Infinity;
+async function ollamaChat(messages, tools, timeoutMs, onProgress = async () => {}, gpuPolicy = { layers: null }, contextTokens = CONTEXT_TOKENS_C7M, responseFormat = null, streamCreation = false) {
+  let deadline = Number.isFinite(timeoutMs) ? Date.now() + timeoutMs : Infinity;
   for (let attempt = 1; attempt <= OLLAMA_ATTEMPTS; attempt++) {
     const budget = await awaitResourceBudgetR8N(deadline, onProgress);
     await onProgress({ phase: "resource_budget", cpu_threads: budget.threads, cpu_cores_reserved: budget.reservedCores,
@@ -1596,18 +1633,21 @@ async function ollamaChat(messages, tools, timeoutMs, onProgress = async () => {
     const options = { temperature: responseFormat?0:0.1, num_thread: budget.threads, num_ctx: contextTokens };
     if (gpuPolicy.layers !== null) options.num_gpu = gpuPolicy.layers;
     const body = JSON.stringify({
-      model: MODEL, messages, tools, stream: false, truncate: false, shift: false, keep_alive: OLLAMA_KEEP_ALIVE_R8N,
+      model: MODEL, messages, tools, stream: streamCreation, truncate: false, shift: false, keep_alive: OLLAMA_KEEP_ALIVE_R8N,
       options, ...(responseFormat?{format:responseFormat}:{}),
     });
+    if (streamCreation && attempt===1)
+      deadline=Math.min(deadline,Date.now()+ATTEMPT_TIMEOUT*OLLAMA_ATTEMPTS);
     const remaining = deadline - Date.now();
     if (remaining <= 0) throw new Error("Ollama: timeout total esgotado.");
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), Math.min(remaining,ATTEMPT_TIMEOUT));
+    const hardLimit = streamCreation ? setTimeout(()=>controller.abort(),Math.min(remaining,2_147_483_647)) : null;
     try {
       await onProgress({ phase: "ollama_request", attempt, requested_model: receiptModelName(MODEL),
         options_sent: options, active_messages: messages.length,
         active_tool_messages: messages.filter(message => message.role === 'tool').length });
-      const result = await ollamaPostJson(body, controller.signal);
+      const result = await ollamaPostJson(body, controller.signal,"api/chat","POST",streamCreation ? ()=>timer.refresh() : null);
       await onProgress({ phase: "ollama_response", attempt, reported_model: receiptModelName(result.model),
         prompt_tokens: result.prompt_eval_count ?? null,
         output_tokens: result.eval_count ?? null,
@@ -1645,7 +1685,8 @@ async function ollamaChat(messages, tools, timeoutMs, onProgress = async () => {
       const delay = Math.min([0, 5_000, 15_000, 45_000][attempt] ?? 45_000, Math.max(0, deadline - Date.now()));
       await new Promise(resolve => setTimeout(resolve, delay));
     } finally {
-      if (timer !== null) clearTimeout(timer);
+      clearTimeout(timer);
+      if (hardLimit) clearTimeout(hardLimit);
     }
   }
 }
@@ -2049,7 +2090,7 @@ ${suppliedEvidence ? `EVIDÊNCIA FORNECIDA PELO SUPERVISOR (bloco JSON de dados,
             + ". Escapes de regex ou concatenação não contêm o literal no fonte. Use essas strings na implementação. A leitura já foi entregue."
           : "";
         const input = proposeCreation ? [...messages,{role:"user",content:`O alvo ${JSON.stringify(creationTarget)} é novo. As leituras desta unidade estão entregues. Produza JSON com action=create e text contendo o arquivo completo, ou action=blocked e text com o impedimento exato. A gravação e o teste cabem ao runtime.${correction}`}] : messages;
-        response = await ollamaChat(input, proposeCreation ? [] : availableTools, remaining, onProgress, gpuPolicy, contextManager.contextTokens,proposeCreation ? creationFormat : responseContract?.format??null);
+        response = await ollamaChat(input, proposeCreation ? [] : availableTools, remaining, onProgress, gpuPolicy, contextManager.contextTokens,proposeCreation ? creationFormat : responseContract?.format??null, Boolean(proposeCreation));
         break;
       } catch (error) {
         if (!(error instanceof ContextOverflowC7M)) throw error;
