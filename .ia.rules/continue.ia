@@ -13,5 +13,5 @@ FT-MEMORIA-OPERACIONAL. Dia 13/12 fechado. Governança #21 resolvida em v0.1.21,
 FT-RETOMADA-MULTICHAT. Cada callback solicita a retomada no chat e projeto de origem. Regressão com três chats validada. Publicação e instalação autorizadas. O aceite em uso depende de conclusões em chats reais. Ver state/requests/FT-RETOMADA-MULTICHAT/verificacao.md.
 FT-RESILIENCIA-LOCAL. 283 jobs reconciliados desde a instalação de 60005e8. Runtime 93f0c6a instalado, Worker 1.0.0 e governança v0.1.22. Registro, cobertura e limites em state/requests/FT-RESILIENCIA-LOCAL/implantacao.md. Sem aceite global. Manter pausas e não repetir ações com efeito incerto.
 FT-RETOMADA-UNICA. dee86cf publicado e instalado. Espera local pelo fim do turno e bloqueio por revisão Q8S antes de enfileirar ou ativar. Três destinos isolados e 35 testes aprovados. Evidências em state/requests/FT-RETOMADA-UNICA/validacao.md.
-FT-ESPERA-MANUTENCAO. Plano em state/requests/FT-ESPERA-MANUTENCAO/plano.md. Continuidade exclusiva do construtor.
-FT-VALIDACAO-ASSISTIDA. Falhas a partir de 20/12 às 21h20min52s. Escopo e aceite em state/requests/FT-VALIDACAO-ASSISTIDA/plano.md.
+FT-ESPERA-MANUTENCAO. dc93acf publicado e instalado. Continuidade exclusiva da fonte e evidências em state/requests/FT-ESPERA-MANUTENCAO/validacao.md.
+FT-VALIDACAO-ASSISTIDA. Falhas a partir de 20/12 às 21h20min52s. Correção de execução e fila instalada. Evidências e limites em state/requests/FT-VALIDACAO-ASSISTIDA/validacao.md. Não repetir jobs de consumidores.
