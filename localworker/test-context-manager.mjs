@@ -44,6 +44,9 @@ try {
   assert.match(repeat,/"checkpoint_id":"c0001","entry_index":1/);
   const recovered = JSON.parse(await manager.recall("c0001",1));
   assert.ok(recovered.total_chars >= original[3].content.length);
+  const repeatedArchive={role:"tool",tool_name:"context_recall",content:JSON.stringify(recovered)};
+  assert.match(manager.repeatedRead("context_recall",repeatedArchive.content,[repeatedArchive],true),/evidência ainda ativa/);
+  assert.equal(manager.repeatedRead("context_recall",repeatedArchive.content+"!",[repeatedArchive],true),null);
   assert.equal(manager.repeatedRead("read_file",original[3].content,messages,false),null);
   assert.equal(manager.repeatedRead("read_file",original[3].content+"!",messages,true),null);
   assert.equal(manager.repeatedRead("search_text",original[3].content,messages,true),null);

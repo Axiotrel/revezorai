@@ -158,7 +158,7 @@ Todo o lote de resultados ainda não visto pelo modelo DEVE permanecer literal e
 
 Para uma edição com aceite mecânico delimitado, o Supervisor PODE selecionar `finish_after_validation`. O runtime entrega as leituras obrigatórias, limita a escrita ao único alvo e, comprovada sua alteração líquida, executa o único verificador read-only autorizado. Retorna recibo sem inferência adicional após sucesso e preserva o efeito e o diagnóstico se falhar. O commit e o aceite semântico pertencem ao Supervisor. O modo exige compatibilidade com o contrato de saída e as guardas de manutenção. A edição continua sendo inferência local e a `command_sequence` continua inteiramente determinística.
 
-FT-VALIDACAO-ASSISTIDA. Para um arquivo criado pelo próprio job, a primeira falha de asserção de um teste Node local explicitamente repetível admite uma única correção localizada com nova validação automática do mesmo comando. Exigir identidade do conteúdo, versão do repositório inalterada durante o teste e até a correção, verificador sem rede, orçamento e autorização originais. Preservar a primeira evidência, o conjunto de testes e os critérios. A segunda falha encerra sem outra tentativa. Queda ou congelamento não renova o orçamento. Na leitura sem contrato de formato, após duas consultas repetidas sem avanço e com requisitos satisfeitos, solicitar síntese local sem ferramentas ou declaração de impedimento.
+FT-VALIDACAO-ASSISTIDA. Para arquivo criado pelo próprio job ou editado por trechos após leitura integral com verificador independente, a primeira falha de asserção de um teste Node local explicitamente repetível admite uma única correção localizada com nova validação automática do mesmo comando. Exigir identidade do conteúdo, versão do repositório inalterada durante o teste e até a correção, verificador sem rede, orçamento e autorização originais. Preservar a primeira evidência, o conjunto de testes e os critérios. A segunda falha encerra sem outra tentativa. Queda ou congelamento não renova o orçamento. Na leitura sem contrato de formato, após duas consultas repetidas sem avanço e com requisitos satisfeitos, solicitar síntese local sem ferramentas ou declaração de impedimento.
 
 Se o alvo deve ser criado e as leituras da unidade foram integralmente entregues, o runtime DEVE solicitar ao modelo somente o conteúdo do novo arquivo ou o impedimento específico. A proposta usa saída estruturada sem ferramentas. O runtime DEVE validar a proposta, preservar as instruções aplicáveis ao diretório e publicar a criação exclusivamente no caminho autorizado, preservando qualquer arquivo surgido durante a inferência. Uma proposta recusada não autoriza gravação nem teste.
 
@@ -296,8 +296,8 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `4c75aca3fdd2850e9e3c73ed0e4e42f9636fabff777db72c83ffb3d556adf452` |
 | `src/localworker/package-lock.json` | `55e70aca5313cf73e19f790bc0b030357b31d9d9453e7613d0fc4c9c6a2f868d` |
-| `src/localworker/server.mts` | `d104a4a32aefcdca72b7d393f8f541ff41c087a7d45b349b14acb490f1db1c75` |
-| `src/localworker/server.mjs` | `37af54c3343aa5535b585723e5ace21c6e7c0b32950d53584c89b2bc2cb49cb7` |
+| `src/localworker/server.mts` | `2f87efe02a2e22093ba209f36e3b607435e3113a78773bad4ec86a3c742f3dc1` |
+| `src/localworker/server.mjs` | `73efa2cea0c3b88c5bba2ee33315a16aecf0a8044320a1077df8bb5bad24a47d` |
 | `src/localworker/handoff.mts` | `4442330421579a1b45c84d362c9845d8f0af0a9911805ef1caae005144882a67` |
 | `src/localworker/handoff.mjs` | `7fb0912284a28d9cd9b40145e830fc7057b358373560271c1b11562e646815e9` |
 | `src/localworker/response-contract.mts` | `27bc1ffbf52e32b5758e30922aa400f6e15480db8f50adfc937f770ad226c19e` |
@@ -315,10 +315,10 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/queue-page.mjs` | `4470e5345ef2f72ff3261cb7f0cbe6ff490f973e178e64c4a1bc0c5191f14966` |
 | `src/localworker/serial-queue.mjs` | `df135122833fe62317565a9b087679db67c90ca81e06356d3cf171282f4f70b2` |
 | `src/localworker/job-control.mjs` | `43da7a898745f49f3103d09bcc1c8e9b31642f58576af7d2b7692ba919bf0c29` |
-| `src/localworker/context-manager.mjs` | `3be8fa0449cd8d70d848e09a45953962d691a13df72880daffe432c378d53715` |
+| `src/localworker/context-manager.mjs` | `14b6725f5a7cfd8e0496c3a3878a04075a3f5cf7d5515e88bf7a6b53e42904e5` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `5e15a2cc9a3c200ce4465cd97d224b9b3f8ea78bb50f0ca8460902ebf4f029b6` |
-| `src/localworker/worker-core.mjs` | `d6959b8470c2bcdd8b58d511af7e29120e0a4bddb78da1d43d3522f014b9b510` |
+| `src/localworker/worker-core.mts` | `020b8911582b93e292cbc4cd7fc9a89b0c7efe57235cf9ea92d678e0791a7075` |
+| `src/localworker/worker-core.mjs` | `d5609d89db0ef79405c2897e45166dd82bb680ed4464123f70c39b679f761244` |
 | `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
 | `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
 | `src/localworker/worker-runner.mjs` | `6f10d4403f8d7236aa71ec1bed6ecd6841596a1b6b1f0d6a927053495515ec5e` |

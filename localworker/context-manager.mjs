@@ -134,7 +134,7 @@ export class ContextManagerC7M {
   }
 
   repeatedRead(tool, result, messages, recallAvailable) {
-    if (typeof result !== 'string' || !['read_file','search_text'].includes(tool)) return null;
+    if (typeof result !== 'string' || !['read_file','search_text','context_recall'].includes(tool)) return null;
     const matches = item => item.role === 'tool' && item.tool_name === tool && item.content === result;
     let notice;
     if (messages.some(item => matches(item) || this.preservedRecords.get(item)?.some(matches))) {

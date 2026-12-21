@@ -40,6 +40,10 @@ No verificador textual, declare os trechos exatos que o arquivo deve conter em `
 
 Para uma edição cujo aceite caiba em um único teste, envie `finish_after_validation: true`, um único `required_change_paths`, o ID do verificador read-only em `required_command_ids` e `commit_policy: "supervisor"`. Declare os insumos em `required_read_paths`. O runtime faz essas leituras, entrega os resultados ao modelo para a edição e executa o teste após a mudança líquida. O recibo identifica alvo e comando. Use o modo convencional quando a entrega exigir explicação do modelo, vários alvos ou commit pelo Worker.
 
+Se o job criou o arquivo ou editou trechos de um alvo inteiramente lido com teste independente, e o verificador é `node --test` com `network: false` e `repeatable: true`, uma falha de asserção permite uma única edição localizada antes de repetir o mesmo comando. O Worker confere o estado Git e o conteúdo do alvo, preserva a primeira falha e exige aprovação dos mesmos testes, sem omissões. A revisão do Supervisor ainda deve conferir o significado das asserções. Para separar a implementação do critério de aceite, use um arquivo de teste independente.
+
+Em análise de leitura sem formato obrigatório, duas consultas consecutivas sem evidência nova acionam a síntese local quando as leituras e os comandos obrigatórios já foram atendidos. Se faltar prova, o Worker deve indicar a lacuna com `NEEDS_SUPERVISOR`.
+
 Se `local_analyze` recusar escrita após estagnação reiterada, o diagnóstico identifica o último job. Para uma tentativa corretiva, declare um alvo em `required_change_paths`, uma validação em `required_command_ids` com comando autorizado correspondente e `recovery: {previous_job_id, change}`. Inclua em `task` o texto literal de `change` com a evidência e a mudança técnica. Se essa tentativa também estagnar, corrija o impedimento. Uma validação determinística read-only da correção pode liberar o fluxo quando estiver vinculada por `recovery` e executar com sucesso os comandos verificadores de `required_command_ids` em `command_sequence`. O Supervisor confere a pertinência do teste. O runner atualizado recusa escrita cognitiva proveniente de um servidor antigo antes da inferência. A ponte instalada carrega o servidor atualizado.
 
 Após concluir a instalação e autenticação descritas neste artigo, o componente separado `src/supervisor/` pode acompanhar uma conversa autorizada sem inferência. Fluxo: **telemetria oficial → saldo ≤10% → tarefa em reset+60s → prontidão → `continue` único → confirmação**. Ele não altera o Worker nem o modelo/esforço do chat.
@@ -453,8 +457,8 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `4c75aca3fdd2850e9e3c73ed0e4e42f9636fabff777db72c83ffb3d556adf452` |
 | `src/localworker/package-lock.json` | `55e70aca5313cf73e19f790bc0b030357b31d9d9453e7613d0fc4c9c6a2f868d` |
-| `src/localworker/server.mts` | `d104a4a32aefcdca72b7d393f8f541ff41c087a7d45b349b14acb490f1db1c75` |
-| `src/localworker/server.mjs` | `37af54c3343aa5535b585723e5ace21c6e7c0b32950d53584c89b2bc2cb49cb7` |
+| `src/localworker/server.mts` | `2f87efe02a2e22093ba209f36e3b607435e3113a78773bad4ec86a3c742f3dc1` |
+| `src/localworker/server.mjs` | `73efa2cea0c3b88c5bba2ee33315a16aecf0a8044320a1077df8bb5bad24a47d` |
 | `src/localworker/handoff.mts` | `4442330421579a1b45c84d362c9845d8f0af0a9911805ef1caae005144882a67` |
 | `src/localworker/handoff.mjs` | `7fb0912284a28d9cd9b40145e830fc7057b358373560271c1b11562e646815e9` |
 | `src/localworker/response-contract.mts` | `27bc1ffbf52e32b5758e30922aa400f6e15480db8f50adfc937f770ad226c19e` |
@@ -472,10 +476,10 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/queue-page.mjs` | `4470e5345ef2f72ff3261cb7f0cbe6ff490f973e178e64c4a1bc0c5191f14966` |
 | `src/localworker/serial-queue.mjs` | `df135122833fe62317565a9b087679db67c90ca81e06356d3cf171282f4f70b2` |
 | `src/localworker/job-control.mjs` | `43da7a898745f49f3103d09bcc1c8e9b31642f58576af7d2b7692ba919bf0c29` |
-| `src/localworker/context-manager.mjs` | `3be8fa0449cd8d70d848e09a45953962d691a13df72880daffe432c378d53715` |
+| `src/localworker/context-manager.mjs` | `14b6725f5a7cfd8e0496c3a3878a04075a3f5cf7d5515e88bf7a6b53e42904e5` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `5e15a2cc9a3c200ce4465cd97d224b9b3f8ea78bb50f0ca8460902ebf4f029b6` |
-| `src/localworker/worker-core.mjs` | `d6959b8470c2bcdd8b58d511af7e29120e0a4bddb78da1d43d3522f014b9b510` |
+| `src/localworker/worker-core.mts` | `020b8911582b93e292cbc4cd7fc9a89b0c7efe57235cf9ea92d678e0791a7075` |
+| `src/localworker/worker-core.mjs` | `d5609d89db0ef79405c2897e45166dd82bb680ed4464123f70c39b679f761244` |
 | `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
 | `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
 | `src/localworker/worker-runner.mjs` | `6f10d4403f8d7236aa71ec1bed6ecd6841596a1b6b1f0d6a927053495515ec5e` |

@@ -231,6 +231,124 @@ test('edição validada compõe import e uso antes da primeira gravação e do �
     ['read_file','ok'],['edit_file','rejected'],['edit_file','ok'],['run_authorized_command','ok']]);
 });
 
+const proof='proof.test.cjs';
+const source="const test=require('node:test'),a=require('node:assert/strict'); test('soma',()=>a.strictEqual(2+1,4));\n";
+const change=(before='2+1',after='2+2')=>({role:'assistant',tool_calls:[{function:{name:'edit_file',arguments:{path:proof,before,after}}}]});
+const evidence=async f=>(await fs.readFile(path.join(f.dir,'evidence.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);
+const delivered=async f=>{
+  for(let i=0;i<200;i++) {
+    if(await fs.stat(path.join(f.home,'sent')).then(s=>s.size>0,()=>false)) return;
+    await sleep(100);
+  }
+  assert.fail('Entrega ausente. '+JSON.stringify(await f.state()));
+};
+async function failingTest(t,repeatable=true){
+  const f=await fixture(t,false,{expect_changes:true,finish_after_validation:true,required_change_paths:[proof],
+    required_command_ids:['check'],authorized_commands:[{id:'check',mode:'read-only',program:process.execPath,
+    args:['--test',proof],network:false,repeatable,required_text:['strictEqual']}]});
+  (await f.advance(0)).send({role:'assistant',content:JSON.stringify({action:'create',text:source})});
+  return f;
+}
+
+test('correção assistida sobrevive ao encerramento sem repetir criação ou primeiro teste',async t=>{
+  const f=await failingTest(t);
+  const fix=await f.advance(1);
+  assert.deepEqual(fix.input.tools.map(t=>t.function.name),['edit_file']);
+  assert.match(JSON.stringify(fix.input.messages),/ERR_ASSERTION/);
+  await f.crash();
+  const retry=await f.advance(2);
+  assert.deepEqual(retry.input.messages,fix.input.messages);
+  retry.send(change());
+  await delivered(f);
+  assert.equal((await f.state()).status,'COMPLETED');
+  assert.equal(await fs.readFile(path.join(f.repo,proof),'utf8'),source.replace('2+1','2+2'));
+  assert.deepEqual((await evidence(f)).map(e=>[e.tool,e.outcome]),[
+    ['write_file','ok'],['run_authorized_command','error'],['edit_file','ok'],['run_authorized_command','ok']]);
+  assert.equal(await fs.readFile(path.join(f.home,'sent'),'utf8'),f.id+'\n');
+});
+
+test('correção assistida preserva o verificador independente no formato spec',async t=>{
+  const check="const test=require('node:test'),a=require('node:assert/strict'); test('arquivo',()=>a.strictEqual(require('node:fs').readFileSync('prova.txt','utf8'),'final'));\n";
+  const f=await fixture(t,false,{expect_changes:true,finish_after_validation:true,required_command_ids:['check'],
+    authorized_commands:[{id:'check',mode:'read-only',program:process.execPath,
+    args:['--test','--test-reporter=spec',proof],network:false,repeatable:true}]});
+  const first=await f.advance(0);
+  await fs.writeFile(path.join(f.repo,proof),check);
+  first.send({role:'assistant',content:JSON.stringify({action:'create',text:'inicial'})});
+  (await f.advance(1)).send({role:'assistant',tool_calls:[{function:{name:'edit_file',arguments:{
+    path:'prova.txt',before:'inicial',after:'final'}}}]});
+  await delivered(f);
+  assert.equal((await f.state()).status,'COMPLETED');
+  assert.equal(await fs.readFile(path.join(f.repo,proof),'utf8'),check);
+  assert.equal(await fs.readFile(path.join(f.repo,'prova.txt'),'utf8'),'final');
+  assert.equal(f.calls.length,2);
+});
+
+for(const restore of [false,true]) test('correção assistida de alvo existente com filtro '+(restore?'recusa reversão':'valida trechos'),async t=>{
+  const check="const test=require('node:test'),a=require('node:assert/strict'); test('caso',()=>a.strictEqual(require('node:fs').readFileSync('prova.txt','utf8'),'final'));\n";
+  const f=await fixture(t,false,{expect_changes:true,finish_after_validation:true,required_command_ids:['check'],
+    required_read_paths:['prova.txt'],authorized_commands:[{id:'check',mode:'read-only',program:process.execPath,
+    args:['--test','--test-name-pattern=caso',proof],network:false,repeatable:true}]},'base');
+  const first=await f.advance(0);
+  await fs.writeFile(path.join(f.repo,proof),check);
+  const edit=(before,after)=>({role:'assistant',tool_calls:[{function:{name:'edit_file',arguments:{path:'prova.txt',before,after}}}]});
+  first.send(edit('base','parcial'));
+  (await f.advance(1)).send(edit('parcial',restore?'base':'final'));
+  await delivered(f);
+  assert.equal((await f.state()).status,restore?'FAILED':'COMPLETED');
+  assert.equal(await fs.readFile(path.join(f.repo,proof),'utf8'),check);
+  assert.equal(await fs.readFile(path.join(f.repo,'prova.txt'),'utf8'),restore?'parcial':'final');
+  assert.equal((await evidence(f)).filter(e=>e.tool==='run_authorized_command').length,restore?1:2);
+  assert.equal(f.calls.length,2);
+});
+
+test('correção assistida respeita verificador não repetível',async t=>{
+  const f=await failingTest(t,false);
+  await delivered(f);
+  assert.equal((await f.state()).status,'FAILED');
+  assert.equal(f.calls.length,1);
+  assert.equal((await evidence(f)).length,2);
+});
+
+test('correção assistida preserva mudança concorrente',async t=>{
+  const f=await failingTest(t);
+  const fix=await f.advance(1);
+  await fs.writeFile(path.join(f.repo,proof),source+'// externo');
+  fix.send(change());
+  await delivered(f);
+  assert.equal((await f.state()).error_kind,'NEEDS_SUPERVISOR');
+  assert.equal(await fs.readFile(path.join(f.repo,proof),'utf8'),source+'// externo');
+  assert.equal((await evidence(f)).length,2);
+});
+
+for (const [scenario,proposal,reason] of [
+  ['nova falha',change('2+1','2+3'),/ERR_ASSERTION/],
+  ['troca de teste',change("soma',()=>a.strictEqual(2+1","outro',()=>a.strictEqual(2+2"),/TEST_SET_CHANGED/]
+]) test('correção assistida encerra sem aceite após '+scenario,async t=>{
+  const f=await failingTest(t);
+  (await f.advance(1)).send(proposal);
+  await delivered(f);
+  assert.equal((await f.state()).status,'FAILED');
+  assert.equal(f.calls.length,2);
+  const actions=await evidence(f);
+  assert.equal(actions.length,4);
+  assert.match(actions.at(-1).result,reason);
+});
+
+for(const enough of [true,false]) test('síntese após repetição de leituras com prova '+(enough?'suficiente':'insuficiente'),async t=>{
+  const f=await fixture(t,false,{task:'Descreva prova.txt',mode:'read-only',required_change_paths:[],
+    required_read_paths:['prova.txt'],expect_changes:false},'evidência teste\n');
+  for(let i=0;i<3;i++) (await f.advance(i)).send({role:'assistant',tool_calls:[{function:{name:'read_file',arguments:{path:'prova.txt'}}}]});
+  const last=await f.advance(3);
+  assert.deepEqual(last.input.tools,[]);
+  last.send({role:'assistant',content:enough?'prova.txt contém evidência teste.':'NEEDS_SUPERVISOR falta uma referência.'});
+  await delivered(f);
+  assert.equal((await f.state()).status,enough?'COMPLETED':'FAILED');
+  if(!enough) assert.equal((await f.state()).error_kind,'NEEDS_SUPERVISOR');
+  assert.equal(f.calls.length,4);
+  assert.equal((await evidence(f)).length,3);
+});
+
 test('checkpoint alterado é recusado antes de nova inferência',async t=>{
   const f=await fixture(t);
   await f.advance(0);
