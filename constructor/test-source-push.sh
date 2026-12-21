@@ -17,12 +17,12 @@ git() {
 }
 target_setting=''
 node() {
+  if test "$*" = "scripts/maintenance.mjs publish"; then
+    [ "$installer_exit" = 0 ] || return "$installer_exit"
+    echo INSTALL
+    return 0
+  fi
   test "$#" = 4 && test "$1" = scripts/check-package.mjs && test "$2" = --destinations && test "$3" = "$source_url" && test "$4" = "$source_url"
-}
-powershell.exe() {
-  test "$*" = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/install-in-use.ps1 -WorkerHome $target_setting"
-  [ "$installer_exit" = 0 ] || return "$installer_exit"
-  echo INSTALL
 }
 installer_exit=0
 fetch_url=$source_url

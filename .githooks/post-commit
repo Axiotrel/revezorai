@@ -11,5 +11,5 @@ git push -u "$remote" "HEAD:refs/heads/$branch" || {
 }
 # Somente uma revisão publicada na origem conferida pode chegar à instalação.
 if target=$(git config --local --get localworker.installRoot); then
-  powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/install-in-use.ps1 -WorkerHome "$target" || exit 1
+  node scripts/maintenance.mjs publish || exit 1
 fi

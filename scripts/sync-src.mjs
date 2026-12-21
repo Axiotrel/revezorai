@@ -65,6 +65,8 @@ for (const [name, expected] of Object.entries(lock.files)) {
     throw new Error(`Governança adotada diverge do lock de distribuição: ${name}`);
   }
 }
+const maintenance=await fs.readFile(path.join(ROOT_A3C,'scripts/maintenance.mts'),'utf8');
+await putOrCompare('scripts/maintenance.mjs',Buffer.from(stripTypeScriptTypes(maintenance,{mode:'strip'}).replace(/[ \t]+$/gm,'')));
 const inventory = [];
 const serverSourceS6D=await fs.readFile(path.join(ROOT_A3C,'localworker/server.mts'),'utf8');
 await putOrCompare('localworker/server.mjs',Buffer.from(stripTypeScriptTypes(serverSourceS6D,{mode:'strip'}).replace(/[ \t]+$/gm,'')));

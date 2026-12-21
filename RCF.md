@@ -253,6 +253,10 @@ Conclusão recusada por inspeção, contrato, alteração, validação ou commit
 
 Toda atualização funcional validada desta fonte DEVE ser instalada imediatamente no Worker de uso e nos componentes de continuidade já vinculados. Os hooks de commit e merge consultam o destino explícito da configuração Git local `localworker.installRoot`. O instalador oficial verifica a identidade da fonte, aguarda a conclusão de eventual job e atualiza os arquivos. A atualização da continuidade preserva o vínculo, a pausa e a agenda existentes. A instalação DEVE conferir o SHA-256 dos arquivos e registrar `localworker.installedCommit` somente após sucesso de todos os destinos. Falha mantém a revisão anterior como referência e exige reconciliar com o mesmo instalador. Uma mudança apenas documental dispensa reinstalação.
 
+FT-ESPERA-MANUTENCAO. Na fonte vinculada, o hook inicia imediatamente uma instalação local desacoplada e retorna o identificador da revisão. O término do hook não prova instalação. Usar cópia fiel do Git e recibo da última revisão aplicável. Uma mudança documental não cancela a operação. Uma revisão funcional mais nova substitui a anterior. A espera local sobrevive ao fechamento do terminal e não reserva o Worker.
+
+A retomada de manutenção é opcional e explícita por chat e turno da própria fonte. Uma tarefa local independente da instalação de uso guarda a condição objetiva e só enfileira após término do turno originador e prova da condição. Não consultar IA para esperar. Não ler mensagens dos demais chats. Preservar interrupção, mudança de sessão, arquivamento, nova instrução e envio incerto. Não substituir o callback normal do próprio job nem reativar trabalhos revisados. Uma indisponibilidade pode suspender pontualmente a espera até o reparo. Nenhuma liberação de escopo SW-HYBRID.
+
 ## Instalação reproduzível
 
 - `src/` contém a representação generalista de todos os artefatos instaláveis; `src/install.ps1` instala e configura em Windows 11 2025H2+ limpo, com descoberta de caminhos e parâmetros. `howto.md` é o procedimento humano equivalente.
