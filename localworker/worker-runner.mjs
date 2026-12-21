@@ -130,6 +130,7 @@ async function main() {
         // dentro de um efeito não pode ser confundido com espera de modelo.
         if (event.phase === "tool" || event.phase === "completion_verified") state.checkpoint = null;
         state = { ...state, last_event_at: at, phase: event.phase, step: event.step ?? state.step,
+          model_attempt: ["ollama_request","ollama_progress"].includes(event.phase)?event.attempt:null,
           tool: event.tool ?? state.tool, resource: event.resource ?? state.resource,
           event_count: state.event_count + 1,
           completed_tools: state.completed_tools + Number(event.phase === "tool_result" && event.outcome === "ok"),

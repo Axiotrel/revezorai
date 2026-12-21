@@ -1406,20 +1406,21 @@ async function missingPathHint(repo, relative) {
   }
 }
 
-// Só para criação sem ferramentas. Um fragmento jamais chega ao executor.
-async function readCreationStream(response, progress) {
+// Aceite apenas após o término. Nenhuma ferramenta entra no executor durante a transmissão.
+async function readChatStream(response, progress, creation) {
   let pending="", bytes=0, final=null;
-  const parts=[];
-  const accept=line=>{
+  const parts=[], calls=[];
+  const accept=async line=>{
     if (!line.trim()) return;
     const frame=JSON.parse(line);
     if (final || frame.error || typeof frame.done!=="boolean" || frame.done_reason==="length" ||
-        typeof frame.message?.content!=="string" || frame.message.tool_calls?.length)
-      throw new Error("Ollama: proposta de criação inválida ou truncada.");
-    if (frame.message.content) {
-      parts.push(frame.message.content);
-      progress();
-    }
+        typeof frame.message?.content!=="string" ||
+        (frame.message.tool_calls!=null && !Array.isArray(frame.message.tool_calls)) ||
+        (creation && frame.message.tool_calls?.length))
+      throw new Error(creation?"Ollama: proposta de criação inválida ou truncada.":"Ollama: resposta inválida ou truncada.");
+    if (frame.message.content) parts.push(frame.message.content);
+    for (const call of frame.message.tool_calls??[]) calls.push(call);
+    if (!frame.done && (frame.message.content || frame.message.tool_calls?.length)) await progress();
     if (frame.done) final=frame;
   };
   response.setEncoding("utf8");
@@ -1428,14 +1429,14 @@ async function readCreationStream(response, progress) {
     if (bytes>MAX_OLLAMA_RESPONSE_BYTES) throw new Error("Ollama: resposta excedeu o limite de 32 MiB");
     const lines=(pending+chunk).split("\n");
     pending=lines.pop();
-    for (const line of lines) accept(line);
+    for (const line of lines) await accept(line);
   }
-  accept(pending);
-  if (!final) throw new Error("Ollama: fluxo de criação sem término confirmado.");
-  return {...final,message:{role:"assistant",content:parts.join("")}};
+  await accept(pending);
+  if (!final) throw new Error("Ollama: fluxo sem término confirmado.");
+  return {...final,message:{role:"assistant",content:parts.join(""),...(calls.length?{tool_calls:calls}:{})}};
 }
 
-function ollamaPostJson(body, signal, route = "api/chat", method = "POST", progress = null) {
+function ollamaPostJson(body, signal, route = "api/chat", method = "POST", progress = null, creation = false) {
   const endpoint = new URL(route, OLLAMA_URL.endsWith("/") ? OLLAMA_URL : `${OLLAMA_URL}/`);
   const transport = endpoint.protocol === "http:" ? http : endpoint.protocol === "https:" ? https : null;
   if (!transport) throw new Error(`Ollama: protocolo inválido ${endpoint.protocol}`);
@@ -1443,8 +1444,9 @@ function ollamaPostJson(body, signal, route = "api/chat", method = "POST", progr
     const request = transport.request(endpoint, {
       method, headers: body == null ? {} : { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }, signal,
     }, response => {
-      if (progress && response.statusCode===200) {
-        readCreationStream(response,progress).then(resolve,reject);
+      if (progress && response.statusCode>=200 && response.statusCode<300 &&
+          (creation || response.headers["content-type"]?.includes("ndjson"))) {
+        readChatStream(response,progress,creation).then(resolve,reject);
         return;
       }
       const chunks = [];
@@ -1466,7 +1468,11 @@ function ollamaPostJson(body, signal, route = "api/chat", method = "POST", progr
           reject(error);
           return;
         }
-        try { resolve(JSON.parse(text)); }
+        try {
+          const packet=JSON.parse(text);
+          if (progress && (packet?.done===false || packet?.done_reason==="length")) throw Error("Resposta parcial");
+          resolve(packet);
+        }
         catch (error) { reject(new Error("Ollama retornou JSON inválido", { cause: error })); }
       });
     });
@@ -1623,7 +1629,8 @@ if (-not $p.WaitForExit(5000)) { exit 4 }`;
 }
 
 async function ollamaChat(messages, tools, timeoutMs, onProgress = async () => {}, gpuPolicy = { layers: null }, contextTokens = CONTEXT_TOKENS_C7M, responseFormat = null, streamCreation = false) {
-  let deadline = Number.isFinite(timeoutMs) ? Date.now() + timeoutMs : Infinity;
+  const deadline = Number.isFinite(timeoutMs) ? Date.now() + timeoutMs : Infinity;
+  let transportRemaining=ATTEMPT_TIMEOUT*OLLAMA_ATTEMPTS, silentTimeouts=0;
   for (let attempt = 1; attempt <= OLLAMA_ATTEMPTS; attempt++) {
     const budget = await awaitResourceBudgetR8N(deadline, onProgress);
     await onProgress({ phase: "resource_budget", cpu_threads: budget.threads, cpu_cores_reserved: budget.reservedCores,
@@ -1633,21 +1640,30 @@ async function ollamaChat(messages, tools, timeoutMs, onProgress = async () => {
     const options = { temperature: responseFormat?0:0.1, num_thread: budget.threads, num_ctx: contextTokens };
     if (gpuPolicy.layers !== null) options.num_gpu = gpuPolicy.layers;
     const body = JSON.stringify({
-      model: MODEL, messages, tools, stream: streamCreation, truncate: false, shift: false, keep_alive: OLLAMA_KEEP_ALIVE_R8N,
+      model: MODEL, messages, tools, stream: true, truncate: false, shift: false, keep_alive: OLLAMA_KEEP_ALIVE_R8N,
       options, ...(responseFormat?{format:responseFormat}:{}),
     });
-    if (streamCreation && attempt===1)
-      deadline=Math.min(deadline,Date.now()+ATTEMPT_TIMEOUT*OLLAMA_ATTEMPTS);
-    const remaining = deadline - Date.now();
+    // O intervalo de recuperação não consome o orçamento de transporte.
+    // O teto global explícito continua valendo durante a espera.
+    const attemptStart=Date.now();
+    const remaining = Math.min(deadline-attemptStart,transportRemaining);
     if (remaining <= 0) throw new Error("Ollama: timeout total esgotado.");
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), Math.min(remaining,ATTEMPT_TIMEOUT));
-    const hardLimit = streamCreation ? setTimeout(()=>controller.abort(),Math.min(remaining,2_147_483_647)) : null;
+    const hardLimit = setTimeout(()=>controller.abort(),Math.min(remaining,2_147_483_647));
+    let lastProgress=0;
     try {
       await onProgress({ phase: "ollama_request", attempt, requested_model: receiptModelName(MODEL),
         options_sent: options, active_messages: messages.length,
         active_tool_messages: messages.filter(message => message.role === 'tool').length });
-      const result = await ollamaPostJson(body, controller.signal,"api/chat","POST",streamCreation ? ()=>timer.refresh() : null);
+      const result = await ollamaPostJson(body,controller.signal,"api/chat","POST",async()=>{
+        timer.refresh();
+        if (Date.now()-lastProgress<15000) return;
+        lastProgress=Date.now();
+        await onProgress({phase:"ollama_progress",attempt});
+      },streamCreation);
+      clearTimeout(timer);
+      clearTimeout(hardLimit);
       await onProgress({ phase: "ollama_response", attempt, reported_model: receiptModelName(result.model),
         prompt_tokens: result.prompt_eval_count ?? null,
         output_tokens: result.eval_count ?? null,
@@ -1670,7 +1686,9 @@ async function ollamaChat(messages, tools, timeoutMs, onProgress = async () => {
       }
       return result;
     } catch (error) {
-      const retryable = error instanceof TypeError || error?.name === "AbortError" || TRANSIENT_OLLAMA_CODES.has(error?.code) || Number(error?.status) >= 500;
+      transportRemaining-=Math.max(0,Date.now()-attemptStart);
+      silentTimeouts=controller.signal.aborted && !lastProgress ? silentTimeouts+1 : 0;
+      const retryable = transportRemaining>0 && silentTimeouts<2 && (error instanceof TypeError || error?.name === "AbortError" || TRANSIENT_OLLAMA_CODES.has(error?.code) || Number(error?.status) >= 500);
       await onProgress({ phase: "ollama_error", attempt, error: errorChain(error), retryable });
       if (error?.status === 400 && /context|token|truncate|too long/i.test(error.message)) {
         throw new ContextOverflowC7M(`Ollama recusou o contexto sem truncamento: ${safeToolDiagnostic(error)}`, { cause: error });
@@ -1686,7 +1704,7 @@ async function ollamaChat(messages, tools, timeoutMs, onProgress = async () => {
       await new Promise(resolve => setTimeout(resolve, delay));
     } finally {
       clearTimeout(timer);
-      if (hardLimit) clearTimeout(hardLimit);
+      clearTimeout(hardLimit);
     }
   }
 }

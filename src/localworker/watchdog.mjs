@@ -4,7 +4,7 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { listJobs, jobDir, getState, setState, alive, readJson, readDelivery, atomicText, atomicJson, pruneJobHistory } from "./job-store.mjs";
+import { activeJob, listJobs, jobDir, getState, setState, alive, readJson, readDelivery, atomicText, atomicJson, pruneJobHistory } from "./job-store.mjs";
 import { deliver, notify, causalDeliveryCandidateC9R, restoreQueuedCallback } from "./delivery.mjs";
 import { pendingReceipts, parseQueueReceipt } from "./receipts.mjs";
 import { withJobControl, terminateRunner } from "./job-control.mjs";
@@ -12,6 +12,10 @@ import { ensureMonitor } from "./monitor.mjs";
 import { ensureMcpRegistration } from "./mcp-config.mjs";
 
 const ORPHAN_GRACE_MS_W8K = 120_000;
+function staleRunner(state,now=Date.now()){
+  const at=[state.heartbeat_at,state.runner_started_at,state.started_at,state.created_at].map(Date.parse).find(Number.isFinite);
+  return at!=null && now-at>ORPHAN_GRACE_MS_W8K;
+}
 const execFileAsync = promisify(execFile);
 
 async function runnerDiagnosticW8K(dir) {
@@ -57,7 +61,7 @@ async function recoverRunner(id, observed) {
     const files = await fs.readdir(dir);
     if (files.some(f=>["result.md","result.pending","error.txt","cancel-request.json"].includes(f))) return false;
     if (alive(current.pid)) {
-      if (Date.now()-Date.parse(current.heartbeat_at) <= ORPHAN_GRACE_MS_W8K || !await terminateRunner(id,current)) return false;
+      if (!staleRunner(current) || !await terminateRunner(id,current)) return false;
     }
     const fresh = await getState(id);
     if (fresh.status !== current.status || fresh.checkpoint !== current.checkpoint ||
@@ -87,18 +91,20 @@ export async function reconcileJob(id, pending, {dispatch=true}={}) {
     if (state.status === "CANCELLED") return { status: "SUPPRESSED_CANCELLED", reconciled: false };
     if (await fs.stat(path.join(dir, "cancel-request.json")).then(() => true).catch(() => false)) return { status: "CANCEL_REQUESTED", reconciled: false };
     if (["QUEUED", "RUNNING"].includes(state.status)) {
-      const last = Date.parse(state.heartbeat_at ?? state.created_at);
+      const expired=staleRunner(state,now);
+      const gone=state.status==="RUNNING" && Number.isSafeInteger(state.pid) && state.pid>0 && !alive(state.pid);
+      const terminalFile=async()=> (await fs.readdir(dir)).some(name=>["result.pending","result.md","error.txt"].includes(name));
       // Um travamento depois de invalidar o checkpoint não pode prender a
       // fila inteira. Encerrar só o runner identificado e reler os recibos
       // depois da saída. Nunca reiniciar uma ferramenta em trânsito.
-      if (state.status==="RUNNING" && !state.checkpoint && now-last>ORPHAN_GRACE_MS_W8K && alive(state.pid)) {
+      if (state.status==="RUNNING" && expired && alive(state.pid) && (!state.checkpoint || await terminalFile())) {
         const {verifyReservation}=await import("./serial-queue.mjs");
         await verifyReservation(id,await readJson(path.join(dir,"request.json")));
         const stopped=await withJobControl(id,async()=>{
           const current=await getState(id);
           if (current.job_id!==id || current.status!=="RUNNING" || current.pid!==state.pid ||
               current.heartbeat_at!==state.heartbeat_at || current.last_event_at!==state.last_event_at ||
-              current.checkpoint || (await readDelivery(id)).status!=="PENDING" ||
+              current.checkpoint!==state.checkpoint || (current.checkpoint && !await terminalFile()) || (await readDelivery(id)).status!=="PENDING" ||
               (await fs.readdir(dir)).includes("cancel-request.json")) return false;
           return terminateRunner(id,current);
         });
@@ -131,14 +137,22 @@ export async function reconcileJob(id, pending, {dispatch=true}={}) {
         const error = await fs.readFile(path.join(dir, "error.txt"), "utf8");
         const kind = error.startsWith("NEEDS_SUPERVISOR") ? "NEEDS_SUPERVISOR" : error.startsWith("WORKER_INCOMPLETE") ? "WORKER_INCOMPLETE" : "WORKER_INFRA_ERROR";
         await setState(id, { ...state, status: "FAILED", phase: "failed", error_kind: kind, completed_at: new Date().toISOString(), recovered_from: "error.txt" });
-      } else if (now - last > ORPHAN_GRACE_MS_W8K && state.checkpoint &&
+      } else if ((expired || gone) && state.checkpoint &&
           (state.status==="RUNNING" || state.phase==="recovering")) {
         return recoverRunner(id,state);
-      } else if (now - last > ORPHAN_GRACE_MS_W8K && !alive(state.pid)) {
-        const git = await captureGitEvidence(dir);
-        const diagnostic = await runnerDiagnosticW8K(dir);
-        await atomicText(path.join(dir, "error.txt"), `WORKER_INFRA_ERROR: runner ausente após heartbeat vencido; alterações parciais preservadas.\nÚltimo evento: ${state.last_event_at ?? "indisponível"}; heartbeat: ${state.heartbeat_at ?? "indisponível"}; PID: ${state.pid ?? "indisponível"}.\n${diagnostic ? `Diagnóstico stderr do runner (cauda):\n${diagnostic}\n` : "stderr do runner indisponível.\n"}\n${git}`);
-        await setState(id, { ...state, status: "FAILED", phase: "failed", error_kind: "WORKER_INFRA_ERROR", completed_at: new Date().toISOString(), recovered_from: "runner-orphaned" });
+      } else if ((expired || gone) && !alive(state.pid)) {
+        const closed = await withJobControl(id,async()=>{
+          const current=await getState(id);
+          if(current.status!==state.status || current.pid!==state.pid || current.checkpoint ||
+              current.heartbeat_at!==state.heartbeat_at || current.last_event_at!==state.last_event_at ||
+              alive(current.pid) || await terminalFile() || (await fs.readdir(dir)).includes("cancel-request.json")) return false;
+          const git = await captureGitEvidence(dir);
+          const diagnostic = await runnerDiagnosticW8K(dir);
+          await atomicText(path.join(dir, "error.txt"), `WORKER_INFRA_ERROR: runner ausente sem checkpoint seguro; alterações parciais preservadas.\nÚltimo evento: ${state.last_event_at ?? "indisponível"}; heartbeat: ${state.heartbeat_at ?? "indisponível"}; PID: ${state.pid ?? "indisponível"}.\n${diagnostic ? `Diagnóstico stderr do runner (cauda):\n${diagnostic}\n` : "stderr do runner indisponível.\n"}\n${git}`);
+          await setState(id, { ...current, status: "FAILED", phase: "failed", error_kind: "WORKER_INFRA_ERROR", completed_at: new Date().toISOString(), recovered_from: "runner-orphaned" });
+          return true;
+        });
+        if(!closed) return {status:"RECHECK",reconciled:false};
       } else return { status: state.status, reconciled: false };
     }
     const delivery = await readDelivery(id);
@@ -171,7 +185,16 @@ export async function reconcileJob(id, pending, {dispatch=true}={}) {
     return deliver(id);
 }
 
+// Recuperação e promoção não dependem da UI, de consultas MCP ou de entrega ao Desktop.
+export async function serviceQueue(){
+  const id=await activeJob();
+  if(id) await reconcileJob(id,undefined,{dispatch:false});
+  const {promoteNext}=await import("./serial-queue.mjs");
+  await promoteNext();
+}
+
 async function main() {
+  try { await serviceQueue(); } catch(error){ console.error("Fila ativa: "+error.message); }
   if (process.env.LOCAL_DISABLE_MCP_REPAIR !== "1") {
     try {
       const config = await readJson(path.join(path.dirname(fileURLToPath(import.meta.url)), "config.json"));

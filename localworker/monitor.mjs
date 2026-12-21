@@ -187,9 +187,17 @@ async function sampleResourcesM7Q() {
   return value;
 }
 
+export function jobTimes(state, now=Date.now()) {
+  const created=Date.parse(state.created_at), started=Date.parse(state.started_at);
+  const end=state.completed_at ? Date.parse(state.completed_at) : now;
+  const elapsed=(a,b)=>Number.isFinite(b-a)?Math.max(0,b-a):null;
+  return {started_at:state.started_at??null, wait_ms:elapsed(created,Number.isFinite(started)?started:end),
+    duration_ms:elapsed(started,end), total_ms:elapsed(created,end)};
+}
 const lastSamples = new Map();
 export function classifyActivity(state, events, resource, files) {
   if (state.status==='QUEUED' && state.phase==='waiting') return {kind:'QUEUED',reason:'Atribuição aceita. Aguardando a vez na fila.'};
+  if (state.status==='QUEUED' && state.phase==='recovering') return {kind:'RECOVERING',reason:'Restaurando a última etapa segura.'};
   if (state.status==='QUEUED' && state.phase==='reserved') return {kind:'RESERVED',reason:'Worker reservado. Aguardando confirmação de início do runner.'};
   if (state.status === "CORRUPT") return { kind: "CORRUPT", reason: state.error ?? "Estado do job ilegível." };
   if (["COMPLETED", "FAILED", "CANCELLED"].includes(state.status)) return { kind: "TERMINAL", reason: `Estado ${state.status}.` };
@@ -198,12 +206,17 @@ export function classifyActivity(state, events, resource, files) {
   if (running && !runnerAlive) return files.result || files.error
     ? { kind: "TERMINAL_NOT_PROPAGATED", reason: "Runner ausente; artefato terminal existe e o estado não foi atualizado." }
     : { kind: "ORPHANED", reason: "Runner ausente e sem artefato terminal." };
-  const heartbeatAge = Date.now() - Date.parse(state.heartbeat_at ?? state.created_at);
+  const heartbeatAge = Date.now() - Date.parse(state.heartbeat_at ?? state.started_at ?? state.created_at);
+  if (running && !Number.isFinite(heartbeatAge)) return {kind:"STALLED",reason:"Sinal de vida sem horário válido."};
   if (running && heartbeatAge > STALE_HEARTBEAT_MS_M7Q) return { kind: "STALLED", reason: `Heartbeat há ${Math.round(heartbeatAge / 1000)} s.` };
   const recent = events.at(-1);
   if (recent?.phase === "resource_wait") return { kind: "WAITING_RESOURCES", reason: `${recent.reason ?? "Recursos insuficientes"}; RAM ${Math.round((recent.ram_available_bytes ?? 0) / 1048576)}/${Math.round((recent.ram_reserve_bytes ?? 0) / 1048576)} MiB, VRAM ${recent.gpu_free_mib ?? "indisponível"}/${recent.gpu_reserve_mib ?? "indisponível"} MiB; Worker aguarda sem inferir.` };
   const request = [...events].reverse().find(event => event.phase === "ollama_request" || event.phase === "ollama_response" || event.phase === "ollama_error");
   const eventAge = recent ? Date.now() - Date.parse(recent.at) : Infinity;
+  if (running && recent?.phase==="ollama_progress" && eventAge<WAIT_MODEL_MS_M7Q)
+    return {kind:"GENERATING",reason:"Ollama enviou conteúdo deste job há "+Math.round(eventAge/1000)+" s."};
+  if (running && ["ollama_request","ollama_progress"].includes(recent?.phase) && eventAge>=WAIT_MODEL_MS_M7Q)
+    return {kind:"STALLED_SUSPECTED",reason:"Processo presente. Sem nova parte da resposta há "+Math.round(eventAge/1000)+" s. Aguardando o limite local."};
   const previous = lastSamples.get(state.job_id);
   const cpuActive = previous && resource.ollama_cpu_seconds != null && previous.cpu != null && resource.ollama_cpu_seconds - previous.cpu > 0.1;
   const activeUntil = cpuActive ? Date.now() + 20_000 : previous?.activeUntil ?? 0;
@@ -260,11 +273,10 @@ export async function monitorSnapshot(id) {
     context_tokens_active: state.context_limit_tokens ?? (Number.isSafeInteger(config.context_tokens) ? config.context_tokens : null),
     context_compactions: state.context_compactions ?? events.filter(event => event.phase === "context_compacted" && event.checkpoint_id).length,
     api_cost: "Inferência Ollama local; custo de API zero, energia não medida." };
-  const durationMs = Math.max(0, Date.parse(state.completed_at ?? new Date().toISOString()) - Date.parse(state.started_at ?? state.created_at));
   const quality=await reviewSnapshotQ8S(id);
   return { state, quality, request: { repoPath: request.repoPath ?? null, task: String(request.task ?? "").slice(0, 1000),
     mode: request.mode ?? null, project_id: request.project_id ?? null }, delivery, events, resource, progress, metrics,
-    duration_ms: Number.isFinite(durationMs) ? durationMs : null,
+    ...jobTimes(state),
     activity: classifyActivity(state, events, resource, { result, error }), observed_at: new Date().toISOString() };
 }
 
@@ -304,7 +316,9 @@ export async function inventorySnapshot({ area = "all", repo = "", status = "", 
       if (state.job_id !== id) throw new Error("state.json pertence a outro job");
       const row = { job_id: id, status: state.status, activity: state.phase ?? null,
         created_at: state.created_at, completed_at: state.completed_at ?? null,
-        duration_ms: Math.max(0, Date.parse(state.completed_at ?? new Date().toISOString()) - Date.parse(state.started_at ?? state.created_at)),
+        ...jobTimes(state),
+        health:classifyActivity(state,[{phase:state.phase,at:state.last_event_at??state.started_at??state.created_at}],{},{}),
+        attempt:state.model_attempt??null, recovery_count:state.recovery_count??0,
         repo: await repoGroupM7Q(request), project_id: request.project_id ?? null,
         task: String(request.task ?? "").slice(0, 240), mode: request.mode ?? null,
         delivery: delivery.status ?? "UNKNOWN" };

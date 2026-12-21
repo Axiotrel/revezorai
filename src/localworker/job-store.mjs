@@ -96,7 +96,7 @@ export async function setState(id, state) {
 
 export function alive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
-  try { process.kill(pid, 0); return true; } catch { return false; }
+  try { process.kill(pid, 0); return true; } catch (error) { return error.code!=="ESRCH"; }
 }
 
 export async function activeJob(runtimeRoot = ROOT) {

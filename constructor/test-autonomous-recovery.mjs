@@ -8,7 +8,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {setTimeout as sleep} from 'node:timers/promises';
 
-async function fixture(t,freeze=false,extra={},original=null) {
+async function fixture(t,freeze=false,extra={},original=null,transport={}) {
   const parent=await fs.realpath('localworker');
   const home=await fs.mkdtemp(path.join(parent,'.recovery-'));
   const repo=path.join(home,'target');
@@ -65,7 +65,7 @@ async function fixture(t,freeze=false,extra={},original=null) {
   `);
   await fs.writeFile(path.join(home,'config.json'),JSON.stringify({
     governance_dir:path.resolve('.ia.rules/resources/execution-role'),
-    ollama_url:'http://127.0.0.1:'+server.address().port,ollama_attempt_timeout_ms:freeze?30000:5000,ollama_attempts:2
+    ollama_url:'http://127.0.0.1:'+server.address().port,ollama_attempt_timeout_ms:freeze?30000:5000,ollama_attempts:2,...transport
   }));
   await fs.mkdir(repo);
   const git=(...args)=>execFileSync('git',args,{cwd:repo,windowsHide:true});
@@ -108,7 +108,7 @@ async function fixture(t,freeze=false,extra={},original=null) {
     await Promise.all([watch.reconcileJob(id),watch.reconcileJob(id)]);
   };
   await queue.promoteNext();
-  return {id,repo,dir,state,calls,advance,crash,waitFor,home,store,watch};
+  return {id,repo,dir,state,calls,advance,crash,waitFor,home,store,watch,queue};
 }
 
 test('dois encerramentos, reserva única, escrita e entrega únicas, resposta vazia corrigida',async t=>{
@@ -371,6 +371,70 @@ for(const complete of [true,false]) test('fluxo de criação '+(complete?'renova
   assert.equal((await f.state()).status,complete?'COMPLETED':'FAILED');
   if(complete) assert.equal(await fs.readFile(path.join(f.repo,'prova.txt'),'utf8'),'ação');
   else await assert.rejects(fs.stat(path.join(f.repo,'prova.txt')),{code:'ENOENT'});
+});
+
+test('fila autônoma promove outro chat após morte confirmada sem esperar o heartbeat',async t=>{
+  const f=await fixture(t,false,{authorized_commands:[{id:'escrever',mode:'write',program:process.execPath,
+    args:['-e',"require('fs').appendFileSync('prova.txt','X');setTimeout(()=>{},1600)"]}],command_sequence:['escrever']});
+  const file=path.join(f.repo,'prova.txt');
+  await f.waitFor(()=>fs.stat(file).then(()=>true,()=>false));
+  const s=await f.state();
+  assert.equal(s.checkpoint,null);
+  const other=path.join(f.home,'outro');
+  await fs.mkdir(other);
+  execFileSync('git',['init','-q'],{cwd:other,windowsHide:true});
+  const {job_id:next}=await f.queue.enqueue({repoPath:other,thread_id:randomUUID(),task:'Verificar versão',
+    mode:'read-only',authorized_commands:[{id:'versao',mode:'read-only',program:process.execPath,args:['--version']}],
+    command_sequence:['versao'],queue:{id:randomUUID()}});
+  assert.equal((await f.store.getState(next)).phase,'waiting');
+  process.kill(s.pid,'SIGKILL');
+  await f.waitFor(()=>!f.store.alive(s.pid));
+  await Promise.all([f.watch.serviceQueue(),f.watch.serviceQueue()]);
+  assert.equal((await f.state()).status,'FAILED');
+  for(let i=0;i<150 && (await f.store.getState(next)).status!=='COMPLETED';i++) await sleep(100);
+  assert.equal((await f.store.getState(next)).status,'COMPLETED');
+  await delivered(f);
+  assert.equal(await fs.readFile(path.join(f.home,'sent'),'utf8'),next+'\n');
+  assert.equal(await fs.readFile(file,'utf8'),'X');
+  assert.equal(f.calls.length,0);
+});
+
+test('fila autônoma recupera checkpoint com heartbeat recente após kill',async t=>{
+  const f=await fixture(t);
+  const first=await f.advance(0);
+  const s=await f.state();
+  process.kill(s.pid,'SIGKILL');
+  await f.waitFor(()=>!f.store.alive(s.pid));
+  await Promise.all([f.watch.serviceQueue(),f.watch.serviceQueue()]);
+  const resumed=await f.advance(1);
+  assert.deepEqual(resumed.input.messages,first.input.messages);
+  assert.equal(resumed.input.stream,true);
+  const res=resumed.res;
+  res.writeHead(200,{'Content-Type':'application/x-ndjson'});
+  res.write(JSON.stringify({done:false,message:{role:'assistant',content:'',tool_calls:[
+    {function:{name:'write_file',arguments:{path:'prova.txt',content:'OK'}}}]}})+'\n');
+  await f.waitFor(async()=> (await f.state()).phase==='ollama_progress');
+  assert.equal((await f.state()).model_attempt,1);
+  await assert.rejects(fs.stat(path.join(f.repo,'prova.txt')),{code:'ENOENT'});
+  res.end(JSON.stringify({done:true,message:{role:'assistant',content:''}})+'\n');
+  (await f.advance(2)).send({role:'assistant',content:'Pronto.'});
+  await delivered(f);
+  assert.equal((await f.state()).status,'COMPLETED');
+  assert.equal((await f.state()).recovery_count,1);
+  assert.equal(await fs.readFile(path.join(f.repo,'prova.txt'),'utf8'),'OK');
+  assert.equal(await fs.readFile(path.join(f.home,'sent'),'utf8'),f.id+'\n');
+});
+
+test('duas tentativas silenciosas encerram mesmo com processo e heartbeat presentes',async t=>{
+  const f=await fixture(t,false,{},null,{ollama_attempts:4,ollama_attempt_timeout_ms:1800});
+  await f.advance(0);
+  await delivered(f);
+  assert.equal(f.calls.length,2);
+  const s=await f.state();
+  assert.equal(s.status,'FAILED');
+  assert.equal(s.error_kind,'WORKER_INFRA_ERROR');
+  assert.equal(s.completed_tools,0);
+  await assert.rejects(fs.stat(path.join(f.repo,'prova.txt')),{code:'ENOENT'});
 });
 
 test('checkpoint alterado é recusado antes de nova inferência',async t=>{

@@ -2,8 +2,19 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import os from "node:os";
 import { PAGE_M7Q } from "./monitor-page.mjs";
-import { inventorySnapshot } from "./monitor.mjs";
+import { inventorySnapshot, jobTimes, classifyActivity } from "./monitor.mjs";
 
+const captured={status:"RUNNING",pid:process.pid,phase:"ollama_request",created_at:"2026-12-21T01:41:26.381Z",started_at:"2026-12-21T02:32:35.763Z"};
+const sample=Date.parse(captured.started_at)+348000;
+assert.deepEqual(jobTimes(captured,sample),{started_at:captured.started_at,wait_ms:3069382,duration_ms:348000,total_ms:3417382});
+assert.equal(jobTimes({...captured,started_at:null,status:"QUEUED"},sample).duration_ms,null);
+const now=new Date().toISOString();
+const old=new Date(Date.now()-185000).toISOString();
+const health=(state,at)=>classifyActivity(state,[{phase:"ollama_progress",at}],{gpu_percent:95},{}).kind;
+assert.equal(health({...captured,heartbeat_at:now},now),"GENERATING");
+assert.equal(health({...captured,heartbeat_at:now},old),"STALLED_SUSPECTED");
+assert.equal(health({...captured,heartbeat_at:old},now),"STALLED");
+assert.equal(health({...captured,heartbeat_at:now,pid:2147483647},now),"ORPHANED");
 // DOM mínimo: executa as funções reais de renderização sem depender de navegador remoto.
 class Element {
   constructor(){this.children=[];this.dataset={};this.style={};this.attributes={};this.value="";this.textContent="";}
@@ -35,9 +46,14 @@ async function view(detail){
    assert.equal(nodes.resourceGrid.children.length,4);
    const widths=nodes.resourceGrid.children.map(c=>c.children[1].children[0].style.width);
    assert.deepEqual(widths,["25%","75%","35%","25%"]);
-   payload.jobs=[1,2].map(n=>({job_id:String(n),status:"RUNNING",task:"teste",repo:"alvo"}));payload.total=payload.all_total=2;
+   payload.jobs=[1,2].map(n=>({job_id:String(n),...captured,...jobTimes(captured,sample),health:{kind:"ORPHANED"},task:"teste",repo:"alvo"}));payload.total=payload.all_total=2;
    await vm.runInContext('update()',context);
    assert.equal(nodes.resourceGrid.children.length,4);
+   const row=nodes.jobs.children[0].children;
+   assert.match(row[0].children[0].textContent,/Início/);
+   assert.match(row[1].children[1].textContent,/Processo ausente/);
+   assert.equal(row[4].textContent,'Fila 00:51:09');
+   assert.equal(row[4].children[0].textContent,'Execução 00:05:48');
    assert.deepEqual(nodes.resourceGrid.children.map(c=>c.children[1].children[0].style.width),widths);
    payload.resource={};await vm.runInContext('update()',context);
    assert.ok(nodes.resourceGrid.children.every(c=>c.dataset.unavailable==="true"));

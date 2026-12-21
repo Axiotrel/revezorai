@@ -158,6 +158,8 @@ Todo o lote de resultados ainda não visto pelo modelo DEVE permanecer literal e
 
 Para uma edição com aceite mecânico delimitado, o Supervisor PODE selecionar `finish_after_validation`. O runtime entrega as leituras obrigatórias, limita a escrita ao único alvo e, comprovada sua alteração líquida, executa o único verificador read-only autorizado. Retorna recibo sem inferência adicional após sucesso e preserva o efeito e o diagnóstico se falhar. O commit e o aceite semântico pertencem ao Supervisor. O modo exige compatibilidade com o contrato de saída e as guardas de manutenção. A edição continua sendo inferência local e a `command_sequence` continua inteiramente determinística.
 
+FT-VALIDACAO-ASSISTIDA. O inventário e o detalhe separam entrada, espera e tempo efetivo desde o início do executor. Distinguir estado persistido, ausência de processo, atraso de sinal de vida e ausência de novas partes de uma resposta. Exibir dados desatualizados como tais. O serviço local deve reconciliar a reserva ativa e liberar a fila antes de operações de interface ou entrega. Uma morte confirmada não exige esperar vencer o sinal de vida. Para processo vivo sem sinal, preservar a carência e a verificação da identidade antes de encerrar. Conteúdo em progresso no Ollama deve ser observável sem expor texto. Respostas parciais nunca autorizam efeitos. Dois esgotamentos sucessivos sem progresso na mesma decisão interrompem a repetição e preservam as evidências.
+
 FT-VALIDACAO-ASSISTIDA. Para arquivo criado pelo próprio job ou editado por trechos após leitura integral com verificador independente, a primeira falha de asserção de um teste Node local explicitamente repetível admite uma única correção localizada com nova validação automática do mesmo comando. Exigir identidade do conteúdo, versão do repositório inalterada durante o teste e até a correção, verificador sem rede, orçamento e autorização originais. Preservar a primeira evidência, o conjunto de testes e os critérios. A segunda falha encerra sem outra tentativa. Queda ou congelamento não renova o orçamento. Na leitura sem contrato de formato, após duas consultas repetidas sem avanço e com requisitos satisfeitos, solicitar síntese local sem ferramentas ou declaração de impedimento.
 
 Se o alvo deve ser criado e as leituras da unidade foram integralmente entregues, o runtime DEVE solicitar ao modelo somente o conteúdo do novo arquivo ou o impedimento específico. A proposta usa saída estruturada sem ferramentas. O runtime DEVE validar a proposta, preservar as instruções aplicáveis ao diretório e publicar a criação exclusivamente no caminho autorizado, preservando qualquer arquivo surgido durante a inferência. Uma proposta recusada não autoriza gravação nem teste.
@@ -310,24 +312,24 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/continuity.mjs` | `245d7a3fb2a336eb699bbd393dbca7838960c9dbef10fc9e0d73de6f4e136c66` |
 | `src/localworker/continuity.ps1` | `8d94c3829c8bf9e5452d2231282479583802fb68038af1697897faefdf81910d` |
 | `src/localworker/thread-check.mjs` | `83683a14a1f451f20d2761eac851522241e870366b1b25be2582ccfeacddbb79` |
-| `src/localworker/job-store.mjs` | `72e262c2a19ae0c12b05652205d0ee6eaa626688bae192cc32f96af995561ec7` |
+| `src/localworker/job-store.mjs` | `e4e3dc9ae8fd832396de33b79abf5e0698f75bf7871cad99c7f9b6dde38abb2d` |
 | `src/localworker/operational-memory.mjs` | `48cb0b3bd2b7567f6155ce7382e6db3c4993a41748e0dee05c1e9f2828ec4057` |
 | `src/localworker/queue-page.mjs` | `4470e5345ef2f72ff3261cb7f0cbe6ff490f973e178e64c4a1bc0c5191f14966` |
 | `src/localworker/serial-queue.mjs` | `df135122833fe62317565a9b087679db67c90ca81e06356d3cf171282f4f70b2` |
 | `src/localworker/job-control.mjs` | `43da7a898745f49f3103d09bcc1c8e9b31642f58576af7d2b7692ba919bf0c29` |
 | `src/localworker/context-manager.mjs` | `14b6725f5a7cfd8e0496c3a3878a04075a3f5cf7d5515e88bf7a6b53e42904e5` |
 | `src/localworker/progress-guard.mjs` | `8d127ab9947545f79c435a06f0147ac6f813b195d417db93fdce1ac42a99b1bb` |
-| `src/localworker/worker-core.mts` | `f68ef78de9a619c24356f087daa86dbf1900b2a64f69ea4f2088d2c9e8421a63` |
-| `src/localworker/worker-core.mjs` | `c4590c49b1c180d95fc7107b2c72dd15339d01cfa0a37814a623dcc56bffcdbf` |
+| `src/localworker/worker-core.mts` | `e1cb7f7d7d1383d8dfc005303f55b2d2073b7d355f2fb1991f0243620748966e` |
+| `src/localworker/worker-core.mjs` | `447cc34c7ee8edf4f05db385df4820a318af92ea45c6d7b8382d548228c1b7eb` |
 | `src/localworker/evidence-rendering.mts` | `0e8e1e9ed1dc1a588dbb6fb934a68310796d3db3fb9581673ef47e5430e84299` |
 | `src/localworker/evidence-rendering.mjs` | `559dc055951dfd85fab06fca72c52f320827f1f2642192092658ec809b3b37c8` |
-| `src/localworker/worker-runner.mjs` | `6f10d4403f8d7236aa71ec1bed6ecd6841596a1b6b1f0d6a927053495515ec5e` |
+| `src/localworker/worker-runner.mjs` | `96d23780ec13a7d2c6caf79e2bf67af7bf778043926af1f78718b02e26661f55` |
 | `src/localworker/delivery.mts` | `204263a5b40b321619e105efb9b9e960ba9f147efa1bb8e1a9d6ae29c9858ff6` |
 | `src/localworker/delivery.mjs` | `72d62855e2c5d8e10f9dac23f099ce52fe3bbc8dfe178341e11f65d51cc2b1b3` |
 | `src/localworker/receipts.mjs` | `41603547ac45e2ff10fcc80dbb855bb251a695dd66bbd939fb5bb6cdd08bcba1` |
-| `src/localworker/watchdog.mjs` | `07dd63fefd53f1d86ad22d21d77b6a669e17ac7e539c9e3d3eca64a919672ccc` |
-| `src/localworker/monitor.mjs` | `10e2fe82facddbc78a962b1714df78278b1850f07e242ab7064b4a65cd1cbcb3` |
-| `src/localworker/monitor-page.mjs` | `41200e2a5c73568c3b2362d8cb93a4f99655ab2c2bd52f307e4cca24a551ce9a` |
+| `src/localworker/watchdog.mjs` | `3ed98562156d56fee37c46b58a81f2c0de08129cc3153db15ce000f4bcf8a0fb` |
+| `src/localworker/monitor.mjs` | `b2b71b1f49c7ddad8102543f67aed44f4f08077354b6ae5f9dbf905e24fae546` |
+| `src/localworker/monitor-page.mjs` | `f8d5c39974cf53762ad8b55dbceb213fc96eb64a89b2b796061a8248fd30d51d` |
 | `src/localworker/mcp-config.mjs` | `7fa6b853c9eb57b5fc3aa2c7ffeeb95818653874d6498955c98e0711906d1cdb` |
 | `src/localworker/mcp-call.mjs` | `2f1e2823a4b05a741997f3b345b0da40303e06ed71747635e14c6edc881fe01e` |
 | `src/localworker/notify.ps1` | `013280cd736de251f2e687f61fb3a83bbb6c9ee83a08eeec67cc22b9adef66cc` |
