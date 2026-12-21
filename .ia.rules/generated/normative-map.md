@@ -1,6 +1,6 @@
 # Mapa normativo gerado
 
-Origem: `4dbaa541a287c6bc2d2d2720891c2f89de1db3202f4393ba89035ec1efcfb149`; revisão: `7babff5`; tokenizer: `tiktoken 0.13.0` / `o200k_base` / `gpt-4o`.
+Origem: `fd62af1e667fe1f264b2b11421b8978b863ffd866edec2319be94e6d876a63d8`; revisão: `3664194`; tokenizer: `tiktoken 0.13.0` / `o200k_base` / `gpt-4o`.
 
 Custos são tokens acumulados do conteúdo efetivamente carregado. Aresta passiva lê o nó integral; imediata lê até seu marcador inclusivo; folha e híbrido terminal incluem conteúdo integral; rotas distintas permanecem separadas e um nó compartilhado não é contado duas vezes na mesma rota.
 
@@ -33,7 +33,7 @@ flowchart TD
   scenario_official_gap["scenario.official-gap\nleaf\n555 tokens"]
   scenario_upstream_sharing["scenario.upstream-sharing\nhybrid\n1198 tokens"]
   scenario_issue_lifecycle["scenario.issue-lifecycle\nleaf\n459 tokens"]
-  scenario_release["scenario.release\nhybrid\n1525 tokens"]
+  scenario_release["scenario.release\nhybrid\n1833 tokens"]
   capability_package_registry["capability.package-registry\nleaf\n457 tokens"]
   scenario_application_update["scenario.application-update\nleaf\n398 tokens"]
   scenario_content_publication["scenario.content-publication\nleaf\n510 tokens"]
@@ -59,6 +59,7 @@ flowchart TD
   scenario_institutional_site["scenario.institutional-site\nleaf\n166 tokens"]
   scenario_documentation_portal["scenario.documentation-portal\nleaf\n409 tokens"]
   scenario_multiple_targets["scenario.multiple-targets\nleaf\n281 tokens"]
+  scenario_interface_design["scenario.interface-design\nleaf\n896 tokens"]
   core_agents -->|"passive: always"| core_authority
   core_agents -->|"passive: partial-context or discovery"| core_routing
   core_agents -->|"passive: MN-* reference or ambiguity"| core_microconcepts
@@ -111,6 +112,7 @@ flowchart TD
   core_agents -->|"passive: creating or changing an institutional site"| scenario_institutional_site
   core_agents -->|"passive: generating, publishing or validating a documentation portal and its history"| scenario_documentation_portal
   core_agents -->|"passive: working on multiple targets, languages or operating systems"| scenario_multiple_targets
+  core_agents -->|"passive: planning, prototyping, implementing or evaluating user interfaces"| scenario_interface_design
 ```
 
 ## Resumo
@@ -119,8 +121,8 @@ O desvio padrão é populacional e considera uma observação por rota válida.
 
 | Terminal | Rotas | Mínimo | Média | Mediana | Desvio padrão | Máximo |
 |---|---:|---:|---:|---:|---:|---:|
-| Folha | 46 | 499 | 1500.98 | 1119.0 | 1318.96 | 8627 |
-| Híbrido | 6 | 400 | 1331.67 | 1480.5 | 551.25 | 1925 |
+| Folha | 47 | 499 | 1503.17 | 1119 | 1310.38 | 8627 |
+| Híbrido | 6 | 400 | 1383.0 | 1480.5 | 614.79 | 2233 |
 
 ## Caminhos
 
@@ -143,8 +145,8 @@ O desvio padrão é populacional e considera uma observação por rota válida.
 | path-015 | core.agents → resource.scripts → meta.cli | leaf | 2006 |
 | path-016 | core.agents → resource.workflows | leaf | 1273 |
 | path-017 | core.agents → resource.traceability | leaf | 1365 |
-| path-018 | core.agents → scenario.release | hybrid | 1925 |
-| path-019 | core.agents → scenario.release → capability.package-registry | leaf | 2382 |
+| path-018 | core.agents → scenario.release | hybrid | 2233 |
+| path-019 | core.agents → scenario.release → capability.package-registry | leaf | 2690 |
 | path-020 | core.agents → scenario.application-update | leaf | 798 |
 | path-021 | core.agents → scenario.content-publication | leaf | 910 |
 | path-022 | core.agents → scenario.web-page-like | hybrid | 837 |
@@ -178,3 +180,4 @@ O desvio padrão é populacional e considera uma observação por rota válida.
 | path-050 | core.agents → scenario.institutional-site | leaf | 566 |
 | path-051 | core.agents → scenario.documentation-portal | leaf | 809 |
 | path-052 | core.agents → scenario.multiple-targets | leaf | 681 |
+| path-053 | core.agents → scenario.interface-design | leaf | 1296 |

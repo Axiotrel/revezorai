@@ -1204,7 +1204,8 @@ function testAll() {
   runProcess(process.execPath, [path.join(ROOT_DIR, "test", "context-command-cache.test.js")]);
   runProcess(process.execPath, [path.join(ROOT_DIR, "test", "state-request.test.js")]);
   runProcess(process.execPath, [path.join(ROOT_DIR, "test", "documentation-consumer.test.js")]);
-  return ok("TEST_OK", { suites: 34 });
+  runProcess(process.execPath, [path.join(ROOT_DIR, "test", "release-trigger.test.js")]);
+  return ok("TEST_OK", { suites: 35 });
 }
 
 /** Executa validateIndex no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
@@ -1782,10 +1783,51 @@ function gitReleaseNotes() {
   return ok("GIT_RELEASE_NOTES_OK", { commits: log });
 }
 
-/** Executa releaseLocal no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
+/** Seleciona o perfil e comprova as entradas reais também no ensaio, sem construir nem gravar. */
+function releasePlan(version) {
+  const profile = repositoryProfile();
+  const pkg = JSON.parse(fs.readFileSync(PACKAGE_PATH, "utf8"));
+  if (pkg.agentsGovernance?.repositoryProfile && pkg.agentsGovernance.repositoryProfile !== profile) {
+    throw new Error("PERFIL_RELEASE_INVALIDO");
+  }
+  const plan = profile === "canonical-constructor" ? constructorPlan() :
+    require("./release-trigger-policy").productPlan(ROOT_DIR, version, pkg.agentsGovernance?.release);
+  const docs = require("../../../scenarios/content-publication/scripts/documentation-portal").snapshot(ROOT_DIR, "HEAD");
+  return { ...plan, documents: docs.files.size, documentationHash: docs.digest };
+}
+
+/** Exige as fontes e a matriz apenas para a distribuição da própria Norma. */
+function constructorPlan() {
+  assertBuildConfiguration();
+  validateRuntimeMatrix();
+  const manifest = readSourceDistributionManifest();
+  return { profile: "canonical-constructor", sources: manifest.entries.length };
+}
+
+/** Verifica o resultado mesmo em retomada. Nenhum hook de montagem é repetido depois da materialização. */
+function releaseProduct(release, plan) {
+  const { assembleProduct, verifyProduct } = require("./release-trigger-policy");
+  if (readPackageVersion() !== release.version) throw new Error("RELEASE_PRODUTO_VERSAO_DIVERGENTE");
+  let delivery = plan;
+  if (!plan.metadata) {
+    runReleaseHook("prepare", { ...release, plan });
+    const docs = require("../../../scenarios/release/scripts/release-workflow").documentationAsset(ROOT_DIR, release.version, release.commit);
+    delivery = assembleProduct(ROOT_DIR, plan, release.commit, buildReleaseNotes(release.version), docs);
+  }
+  const { commit, assets } = delivery.metadata;
+  const payload = { ...release, commit, assets, directory: plan.directory, archive: plan.directory + "/" + assets[0].name };
+  runPackageRegistryLifecycle("release", { ...payload, packageRegistry: CONFIGURATION.packageRegistry || {} }, { rootDir: ROOT_DIR });
+  const verify = runReleaseHook("verify", payload);
+  verifyProduct(ROOT_DIR, plan);
+  return ok("RELEASE_OK", { ...payload, verify, reused: Boolean(plan.metadata) });
+}
+
+/** Encaminha a montagem ao perfil local antes de qualquer hook ou geração de arquivo. */
 function releaseLocal(args = []) {
   verifyLifecycle(ROOT_DIR, "release");
   const release = resolveRelease(args[0] || "");
+  const plan = releasePlan(release.version);
+  if (plan.profile === "consumer") return releaseProduct(release, plan);
   const prepare = runReleaseHook("prepare", release);
   const documentation = require("../../../scenarios/release/scripts/release-workflow").documentationAsset(ROOT_DIR, release.version, release.commit);
   const notes = buildReleaseNotes(release.version);
@@ -2328,6 +2370,7 @@ module.exports = {
   main,
   resolveExistingReleaseTrigger,
   resolveRelease,
+  releasePlan,
   validateSourceDistributionManifest,
   validateDist,
   verify,
