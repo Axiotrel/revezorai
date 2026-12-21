@@ -22,6 +22,20 @@ O orquestrador DEVE resolver o perfil pelo manifesto local antes de alterar a ve
 
 O ensaio e a execução DEVEM conferir a mesma seleção e fontes documentais. O ensaio informa o perfil e as entradas sem executar hooks, escrever, alterar Git ou acessar a rede. Antes do primeiro envio, execute a montagem e os hooks de preparo e verificação. Ausência de contrato, arquivo vazio ou divergência DEVE bloquear. No consumidor, o workflow DEVE publicar os caminhos registrados no manifesto da entrega, preservando o gatilho e o hook de confirmação. A retomada DEVE conferir versão, revisão, seleção e hashes antes de reutilizar a montagem. A confirmação exige a tag no commit publicado e os anexos íntegros do perfil.
 
+### 2.2 Montagem diferida do consumidor
+
+O atualizador DEVE preservar `agentsGovernance.release` local. As opções abaixo estendem §2.1. Só a fase declarada PODE diferir a exigência dos bytes. O ensaio confere declarações, caminhos, colisões e delegação sem carregar código local. Falha de fase DEVE impedir a próxima.
+
+- `versionFiles` lista todos os caminhos alterados, inclusive package.json e locks npm existentes. Em `.ia.rules/hooks/release.js`, use exportações síncronas `exports.projectVersion` e `exports.prepareVersion` com contexto `{event,payload}`. A primeira recebe `payload.version` e DEVE retornar sem efeitos `{files:[{path,sha256}]}` dos bytes futuros. A segunda recebe também `payload.files` e DEVE criar somente o commit local `chore: prepara release v<versão>`. O orquestrador confere revisão, caminhos, hashes, versão e limpeza antes de avançar.
+- `assembly: true` exige `exports.assemble` no mesmo hook após o preparo da versão. Use `payload.version`, `payload.commit` e `payload.plan.files` para gerar as entradas de `assets`. A origem PODE usar `.ia.rules/cache/assembly/{commit}/` com a revisão completa. A montagem oficial conserva notas, documentação, manifesto e verificação. Só o orquestrador envia o gatilho.
+- `ciAssets` declara os arquivos exclusivos da CI no mesmo formato de `assets`. Exige `publisher`, caminho de script Node versionado. No mesmo job, após obter todos os arquivos, execute uma vez cada comando abaixo com VERSION do gatilho. Nenhum outro passo PODE publicar. A etapa intermediária confere a seleção e chama o script com o caminho de um JSON `{schema,version,commit,trigger,assets,proof}`. Cada anexo contém `name,path,size,sha256`. O script DEVE qualificar a entrega, reutilizar rascunho e uploads íntegros, incluir a linha `proof` no corpo da release, publicar no gatilho e falhar em divergência. A prova vincula a seleção completa à versão e às duas revisões. A CI e o acompanhamento DEVEM confrontar prova, tag e anexos com o provedor.
+
+```sh
+node .ia.rules/core/runtime/scripts/repo-tools.js agent:release "$VERSION"
+node .ia.rules/scenarios/release/scripts/release-hooks.js publisher "$VERSION"
+node .ia.rules/scenarios/release/scripts/release-hooks.js published "$VERSION"
+```
+
 ## 3. Fluxo, rastreabilidade e hooks
 
 Toda release DEVE anexar ZIP próprio da versão com seleção exclusiva da documentação e do RCF correspondentes à revisão publicada. Gere o ZIP inclusive se o conteúdo repetir integralmente o anterior, além do pacote do produto e das notas. Identifique versão, revisão, seleção e hash. Valide o conteúdo antes da publicação e confira o anexo remoto após o upload. Uma retomada DEVE reconhecer o anexo íntegro da mesma versão e detectar conteúdo divergente. O número de ZIPs por release independe dos estados distintos do portal.

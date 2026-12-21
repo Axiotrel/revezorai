@@ -1812,7 +1812,12 @@ function releaseProduct(release, plan) {
   if (!plan.metadata) {
     runReleaseHook("prepare", { ...release, plan });
     const docs = require("../../../scenarios/release/scripts/release-workflow").documentationAsset(ROOT_DIR, release.version, release.commit);
-    delivery = assembleProduct(ROOT_DIR, plan, release.commit, buildReleaseNotes(release.version), docs);
+    const notes = buildReleaseNotes(release.version);
+    if (plan.assembly) {
+      runReleaseHook("assemble", { ...release, plan, notes, documentation: docs });
+      require("./release-trigger-policy").hashInputs(ROOT_DIR, plan);
+    }
+    delivery = assembleProduct(ROOT_DIR, plan, release.commit, notes, docs);
   }
   const { commit, assets } = delivery.metadata;
   const payload = { ...release, commit, assets, directory: plan.directory, archive: plan.directory + "/" + assets[0].name };
@@ -1825,7 +1830,7 @@ function releaseProduct(release, plan) {
 /** Encaminha a montagem ao perfil local antes de qualquer hook ou geração de arquivo. */
 function releaseLocal(args = []) {
   verifyLifecycle(ROOT_DIR, "release");
-  const release = resolveRelease(args[0] || "");
+  const release = resolveRelease(args[0] || "", true);
   const plan = releasePlan(release.version);
   if (plan.profile === "consumer") return releaseProduct(release, plan);
   const prepare = runReleaseHook("prepare", release);
@@ -2031,7 +2036,7 @@ function readPackageVersion() {
 }
 
 /** Executa resolveRelease no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
-function resolveRelease(value) {
+function resolveRelease(value, localAssembly = false) {
   const raw = String(value || "").trim();
   const commit = runProcess("git", ["rev-parse", "HEAD"]).stdout.trim();
   const baseTag = findLatestReleaseTag();
@@ -2054,7 +2059,7 @@ function resolveRelease(value) {
     inference = "manifesto-inicial";
   }
 
-  assertReleaseTagAvailable(version);
+  assertReleaseTagAvailable(version, explicit && localAssembly ? commit : "");
   return { baseTag, commit, explicit, inference, version };
 }
 
@@ -2067,11 +2072,18 @@ function findLatestReleaseTag() {
   return tags.find((tag) => /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u.test(tag)) || "";
 }
 
-/** Executa assertReleaseTagAvailable no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
-function assertReleaseTagAvailable(version) {
+/** Só a remontagem verificada na CI pode reencontrar a tag do próprio gatilho. */
+function assertReleaseTagAvailable(version, trigger) {
   const tag = `v${version}`;
   const exists = runProcess("git", ["rev-parse", "--verify", `refs/tags/${tag}`], { optional: true });
   if (exists.status === 0) {
+    if (trigger && process.env.GITHUB_ACTIONS === "true" && process.env.GITHUB_SHA === trigger &&
+        runProcess("git", ["rev-parse", "refs/tags/" + tag + "^{commit}"]).stdout.trim() === trigger) {
+      const plan = releasePlan(version);
+      if (plan.publisher && plan.metadata && runProcess("git", ["show", "HEAD:release"]).stdout.trim() === version &&
+          runProcess("git", ["diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"]).stdout.trim() === "release" &&
+          !runProcess("git", ["diff", "--name-only", "HEAD"]).stdout.trim()) return;
+    }
     throw new Error(`VERSAO_JA_PUBLICADA:${tag}`);
   }
 }

@@ -76,12 +76,14 @@ function traceScripts(scripts, reference, operation, terminal, entries) {
 }
 
 /** Examina somente chamadas reconhecíveis de CI. Nunca importa adaptadores para inferir seu efeito. */
-function verifyAutomation(boundary, operation, reached, workflow) {
+function verifyAutomation(boundary, operation, reached, workflow, publisher) {
   const dir = assertRepositoryTarget(boundary, ".github/workflows");
+  if (publisher && !fs.existsSync(assertRepositoryTarget(boundary, path.join(dir, workflow)))) rejectRoute(workflow, operation, "workflow ausente");
   if (!fs.existsSync(dir)) return;
   for (const file of fs.readdirSync(dir).filter(name => /\.ya?ml$/iu.test(name))) {
     const target = assertRepositoryTarget(boundary, path.join(dir, file));
-    const lines = fs.readFileSync(target, "utf8").split(/\r?\n/u)
+    const source = fs.readFileSync(target, "utf8");
+    const lines = source.split(/\r?\n/u)
       .map(line => line.trim().replace(/^(?:-\s*)?run:\s*/u, "")).filter(line => !line.startsWith("#"));
     let calls = 0;
     for (const line of lines) {
@@ -96,6 +98,10 @@ function verifyAutomation(boundary, operation, reached, workflow) {
     }
     if (operation !== "release") continue;
     const creates = lines.filter(line => /\bgh\s+release\s+create\b|uses:\s*(?:softprops\/action-gh-release|actions\/create-release)@/u.test(line));
+    const delegates = lines.filter(line => /release-hooks\.js\s+publisher\b/u.test(line));
+    if (delegates.length && (!publisher || file !== workflow) || publisher && lines.some(line => line.includes(publisher))) {
+      rejectRoute(file, operation, "publicador fora da cadeia oficial");
+    }
     if (file !== workflow) {
       if (creates.length) rejectRoute(file, operation, "workflow concorrente");
       continue;
@@ -103,6 +109,25 @@ function verifyAutomation(boundary, operation, reached, workflow) {
     // A publicação externa deve estar entre o preparo oficial e a confirmação publicada.
     const prepare = lines.findIndex(line => /^node\s+(?:\.\/)?\.ia\.rules\/core\/runtime\/scripts\/repo-tools\.js\s+agent:release\s/u.test(line));
     const published = lines.findIndex(line => /^node\s+(?:\.\/)?\.ia\.rules\/scenarios\/release\/scripts\/release-hooks\.js\s+published\s/u.test(line));
+    if (publisher) {
+      // As três chamadas devem ser passos consecutivos ou um único bloco de shell com falha propagada.
+      const effect = lines.indexOf(delegates[0]);
+      const route = lines.filter(line => /repo-tools\.js\s+agent:release\s|release-hooks\.js\s+(?:publisher|published)\b/u.test(line));
+      const commands = ["node .ia.rules/core/runtime/scripts/repo-tools.js agent:release",
+        "node .ia.rules/scenarios/release/scripts/release-hooks.js publisher",
+        "node .ia.rules/scenarios/release/scripts/release-hooks.js published"];
+      const raw = source.split(/\r?\n/u).filter(line => line.trim() && !line.trim().startsWith("#"));
+      const start = raw.findIndex(line => line.includes(commands[0]));
+      const prefix = start >= 0 ? raw[start].split(commands[0])[0] : "";
+      const block = /^\s+$/u.test(prefix) && /^\s*(?:-\s+)?run:\s*\|[-+]?\s*$/u.test(raw[start - 1] || "");
+      if (calls || creates.length || delegates.length !== 1 || route.length !== 3 || prepare < 0 ||
+          effect !== prepare + 1 || published !== effect + 1 || !block && !/^\s*-\s+run:\s+$/u.test(prefix) ||
+          commands.some((cmd, i) => raw[start + i]?.trimEnd() !== prefix + cmd + ' "$VERSION"') ||
+          lines.some(line => /^continue-on-error:\s*(?!false\s*$)\S/u.test(line))) {
+        rejectRoute(file, operation, "cadeia de publicação do consumidor não comprovada");
+      }
+      continue;
+    }
     const effect = lines.indexOf(creates[0]);
     if (calls || creates.length !== 1 || prepare < 0 || effect <= prepare || published <= effect ||
         [prepare, published].some(index => /\|\||;|&&/u.test(lines[index]))) {
@@ -178,7 +203,17 @@ function verifyLifecycle(root, selected = "", workflowOverride = "") {
       if (release) entries.push("release:publish", "agent:release:publish");
     }
     const reached = traceScripts(scripts, reference, operation, terminal, entries);
-    if (release || operation === "publish") verifyAutomation(boundary, operation, reached, workflow);
+    const publisher = release && pkg.agentsGovernance?.repositoryProfile !== "canonical-constructor" && pkg.agentsGovernance?.release?.publisher;
+    if (publisher) {
+      for (const file of [".ia.rules/core/runtime/scripts/repo-tools.js", ".ia.rules/scenarios/release/scripts/release-hooks.js",
+        ".ia.rules/core/runtime/scripts/release-trigger-policy.js"]) {
+        if (metadataHash(fs.readFileSync(assertRepositoryTarget(boundary, file))) !== files.get(file)) rejectRoute(file, operation, "executor divergente");
+      }
+      if (Object.values(scripts).some(cmd => typeof cmd === "string" && (cmd.includes(publisher) || /release-hooks\.js\s+publisher/u.test(cmd)))) {
+        rejectRoute("package.json", operation, "publicador concorrente");
+      }
+    }
+    if (release || operation === "publish") verifyAutomation(boundary, operation, reached, workflow, publisher);
     checked.push({ operation, entries: [...reached] });
   }
   return checked;

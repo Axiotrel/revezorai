@@ -36,7 +36,13 @@ function main(argv = process.argv.slice(2), resume = null) {
 
   if (resume) resume.assertPreflight(preflight);
   else assertPreflight(preflight);
-  if (!resume) prepareVersionCommit(version, options);
+  if (resume && preflight.selection.versionFiles) {
+    const commit = preflight.selection.metadata?.commit || run("git", ["rev-parse", "HEAD"]).stdout.trim();
+    const pathName = assertRepositoryTarget(resolveRepositoryBoundary(ROOT_DIR), ".ia.rules/cache/version-" + version + ".json");
+    const projection = JSON.parse(fs.readFileSync(pathName, "utf8"));
+    verifyLinkedCommit(version, projection, commit);
+  }
+  if (!resume) prepareVersionCommit(version, preflight.selection);
   const product = prepareArtifactCommit(version, preflight.selection, resume?.runTransient);
   const trigger = createAndPushTrigger(version, options);
   const remote = options.noWatch || !preflight.gh ? null : waitForRemoteRelease(version, trigger.commit, options, product);
@@ -134,8 +140,58 @@ function assertPreflight(preflight) {
   }
 }
 
-/** Executa prepareVersionCommit no fluxo deste módulo; centraliza contrato reutilizável e preserva validações do chamador. */
-function prepareVersionCommit(version, options) {
+/** Lê a saída Git da raiz com os mesmos limites e tratamento de erros da publicação. */
+function readGit(...args) {
+  return run("git", args).stdout.trim();
+}
+
+/** Confere a projeção antes de permitir o preparo e compara os blobs do único commit resultante. */
+function prepareLinkedVersion(version, versionFiles) {
+  const { runReleaseHook } = require("./release-hooks");
+  const before = readGit("rev-parse", "HEAD");
+  const branch = readGit("branch", "--show-current");
+  const files = runReleaseHook("projectVersion", { version }).result[0].result?.files;
+  if (!Array.isArray(files) || files.length !== versionFiles.length || versionFiles.some(name =>
+    !files.some(file => file?.path === name && /^[a-f0-9]{64}$/u.test(file.sha256))) ||
+    before !== readGit("rev-parse", "HEAD") || branch !== readGit("branch", "--show-current") || readGit("status", "--porcelain")) {
+    throw new Error("RELEASE_PROJECAO_INVALIDA");
+  }
+  const projection = { before, branch, files };
+  replaceRepositoryFile(resolveRepositoryBoundary(ROOT_DIR), ".ia.rules/cache/version-" + version + ".json", JSON.stringify(projection));
+  runReleaseHook("prepareVersion", { version, files });
+  verifyLinkedCommit(version, projection, readGit("rev-parse", "HEAD"));
+}
+
+/** Também rejeita a retomada de um commit que falhou na conferência da projeção. */
+function verifyLinkedCommit(version, { before, branch, files }, commit) {
+  if (!/^[a-f0-9]{40,64}$/u.test(before)) throw new Error("RELEASE_BASE_INVALIDA");
+  const changed = readGit("diff", "--name-only", "--no-renames", before, commit).split("\n");
+  const previous = JSON.parse(readGit("show", before + ":package.json"));
+  const current = JSON.parse(readGit("show", commit + ":package.json"));
+  previous.version = version;
+  if (JSON.stringify(previous) !== JSON.stringify(current) ||
+      readGit("log", "-1", "--format=%P", commit) !== before || readGit("log", "-1", "--format=%s", commit) !== "chore: prepara release v" + version ||
+      branch !== readGit("branch", "--show-current") || readGit("status", "--porcelain") || changed.length !== files.length) {
+    throw new Error("RELEASE_COMMIT_INVALIDO");
+  }
+  for (const file of files) {
+    const bytes = childProcess.execFileSync("git", ["show", commit + ":" + file.path],
+      { cwd: ROOT_DIR, windowsHide: true, timeout: 30000, maxBuffer: 64 * 1024 * 1024 });
+    if (!changed.includes(file.path) || require("crypto").createHash("sha256").update(bytes).digest("hex") !== file.sha256) {
+      throw new Error("RELEASE_PROJECAO_DIVERGENTE:" + file.path);
+    }
+    if (["package.json", "package-lock.json", "npm-shrinkwrap.json"].includes(file.path)) {
+      const pkg = JSON.parse(bytes.toString("utf8"));
+      if (pkg.version !== version || pkg.packages?.[""] && pkg.packages[""].version !== version) {
+        throw new Error("RELEASE_VERSAO_DIVERGENTE:" + file.path);
+      }
+    }
+  }
+}
+
+/** Usa a projeção contratada somente no consumidor que declarou versões vinculadas. */
+function prepareVersionCommit(version, selection) {
+  if (selection.versionFiles) return prepareLinkedVersion(version, selection.versionFiles);
   const boundary = resolveRepositoryBoundary(ROOT_DIR);
   const locks = ["package-lock.json", "npm-shrinkwrap.json"].filter((name) => fs.existsSync(path.join(ROOT_DIR, name)));
   const files = ["package.json", ...locks];
@@ -218,7 +274,7 @@ function waitForRemoteRelease(version, triggerCommit, options, product) {
   if (dev !== primaryCommit) {
     throw new Error(`CONVERGENCIA_REMOTA_PENDENTE:dev=${dev};${primary}=${primaryCommit}`);
   }
-  const release = JSON.parse(run("gh", ["release", "view", `v${version}`, "--json", "url,tagName,isDraft,isPrerelease,assets"], { timeout: 120000 }).stdout);
+  const release = JSON.parse(run("gh", ["release", "view", `v${version}`, "--json", "url,tagName,isDraft,isPrerelease,assets,body"], { timeout: 120000 }).stdout);
   if (release.tagName !== `v${version}` || release.isDraft || release.isPrerelease) {
     throw new Error(`RELEASE_REMOTO_INVALIDO:v${version}`);
   }
@@ -230,7 +286,8 @@ function waitForRemoteRelease(version, triggerCommit, options, product) {
   run("git", ["merge-base", "--is-ancestor", revision, dev]);
   if (product) {
     run("git", ["merge-base", "--is-ancestor", product.metadata.commit, revision]);
-    policy.assertProductAssets(product.metadata, release.assets);
+    if (product.publisher) policy.assertProductProof(product.metadata, triggerCommit, release);
+    else policy.assertProductAssets(product.metadata, release.assets);
   } else policy.assertReleaseAssets(version, release.assets);
   return { primary, releaseUrl: release.url, workflowRun: Number(runId) };
 }
