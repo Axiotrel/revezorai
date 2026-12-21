@@ -15,3 +15,4 @@ FT-RESILIENCIA-LOCAL. 283 jobs reconciliados desde a instalação de 60005e8. Ru
 FT-RETOMADA-UNICA. dee86cf publicado e instalado. Espera local pelo fim do turno e bloqueio por revisão Q8S antes de enfileirar ou ativar. Três destinos isolados e 35 testes aprovados. Evidências em state/requests/FT-RETOMADA-UNICA/validacao.md.
 FT-ESPERA-MANUTENCAO. dc93acf publicado e instalado. Continuidade exclusiva da fonte e evidências em state/requests/FT-ESPERA-MANUTENCAO/validacao.md.
 FT-VALIDACAO-ASSISTIDA. Falhas a partir de 20/12 às 21h20min52s. Correção de execução e fila instalada. Evidências e limites em state/requests/FT-VALIDACAO-ASSISTIDA/validacao.md. Não repetir jobs de consumidores.
+UIUX-PAINEL-ESPERA. Na próxima espera prolongada real desta fonte, retomar automaticamente a frente homônima do TODO.ia.md da raiz conforme a seção Espera de manutenção de agents.local.md. Ainda não iniciada.
