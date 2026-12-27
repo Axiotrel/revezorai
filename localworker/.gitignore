@@ -11,4 +11,6 @@ monitor.json
 monitor-start.lock
 history-cleanup.json
 history-cleanup.lock
+disk-health.json
+disk-health.lock.sqlite*
 *.tmp

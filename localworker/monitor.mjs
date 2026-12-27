@@ -7,6 +7,7 @@ import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { JOBS, jobDir, getState, listJobs, readJson, atomicJson, alive } from "./job-store.mjs";
+import { diskSnapshot } from "./disk-health.mjs";
 import { PAGE_M7Q, renderMonitorPage } from "./monitor-page.mjs";
 import { queueSnapshot, swapPending } from './serial-queue.mjs';
 import { QUEUE_PAGE } from './queue-page.mjs';
@@ -27,7 +28,7 @@ const WATCHDOG_INTERVAL_MS_M7Q = 60_000;
 const execFileAsync = promisify(execFile);
 
 async function sourceHashM7Q() {
-  const sources = await Promise.all(["monitor.mjs", "monitor-page.mjs","queue-page.mjs","serial-queue.mjs", "job-control.mjs", "supervisor-review.mjs", "job-store.mjs"].map(name => fs.readFile(path.join(ROOT_M7Q, name))));
+  const sources = await Promise.all(["monitor.mjs", "disk-health.mjs", "monitor-page.mjs","queue-page.mjs","serial-queue.mjs", "job-control.mjs", "supervisor-review.mjs", "job-store.mjs"].map(name => fs.readFile(path.join(ROOT_M7Q, name))));
   const hash=createHash('sha256');for(const bytes of sources)hash.update(bytes);return hash.digest('hex');
 }
 
@@ -154,7 +155,7 @@ async function sampleResourcesM7Q() {
   const totalDelta = cpuTimes.total - (resourceCache.cpuTimes?.total ?? cpuTimes.total);
   const idleDelta = cpuTimes.idle - (resourceCache.cpuTimes?.idle ?? cpuTimes.idle);
   const logicalProcessors = cpuSamples.length;
-  const value = { scope: "machine", observed_at: new Date(sampledAt).toISOString(), ollama_cpu_seconds: null, ollama_cpu_percent: null, ollama_memory_bytes: null,
+  const value = { scope: "machine", disk: await diskSnapshot().catch(() => null), observed_at: new Date(sampledAt).toISOString(), ollama_cpu_seconds: null, ollama_cpu_percent: null, ollama_memory_bytes: null,
     cpu_percent: totalDelta > 0 && idleDelta >= 0 ? Math.max(0, Math.min(100, 100 * (1 - idleDelta / totalDelta))) : null,
     cpu_logical_processors: logicalProcessors, gpu_percent: null,
     ram_available_bytes: os.freemem(), ram_total_bytes: os.totalmem(), gpu_used_mib: null, gpu_free_mib: null, gpu_free_total_mib: null, gpu_total_mib: null };

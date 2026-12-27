@@ -14,6 +14,7 @@ import { createJob, DispatchRecoveryRequired, getState, jobDir, readJson, setSta
 import { handoffNotice, handoffSchema, optionalJson } from "./handoff.mjs";
 import { assertTargetThread } from "./thread-check.mjs";
 import { ensureMonitor, monitorUrl, monitorIndexUrl, monitorSnapshot, inventorySnapshot } from "./monitor.mjs";
+import { checkDisk } from "./disk-health.mjs";
 import { reconcileJob } from "./watchdog.mjs";
 import { cancelJob, deleteJob, withJobControl } from "./job-control.mjs";
 import { authorizeMaintenanceS4W, MaintenancePolicyError, validatedEditError } from "./delegation-policy.mjs";
@@ -274,3 +275,5 @@ server.registerTool("local_delete", {
 return server;
 }
 void serveStdio(createServer);
+// Não condicionar o handshake nem a admissão de jobs ao diagnóstico de disco.
+void checkDisk();

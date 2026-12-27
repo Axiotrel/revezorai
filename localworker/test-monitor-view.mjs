@@ -55,7 +55,15 @@ async function view(detail){
    assert.equal(row[4].textContent,'Fila 00:51:09');
    assert.equal(row[4].children[0].textContent,'Execução 00:05:48');
    assert.deepEqual(nodes.resourceGrid.children.map(c=>c.children[1].children[0].style.width),widths);
+   payload.resource={disk:{free:1073741824,total:10737418240,level:"critical",at:Date.now(),
+     grype:{status:"partial",stale:2,staleBytes:1073741824}}};
+   await vm.runInContext('update()',context);
+   assert.match(nodes.diskFree.textContent,/Espaço crítico · 1 GiB/);
+   assert.match(nodes.diskAdvice.textContent,/Adie downloads.*24 h/);
+   assert.match(nodes.diskGrype.textContent,/parcial/);
    payload.resource={};await vm.runInContext('update()',context);
+   assert.match(nodes.diskFree.textContent,/indisponível/);
+   assert.doesNotMatch(nodes.diskAdvice.textContent,/24 h/);
    assert.ok(nodes.resourceGrid.children.every(c=>c.dataset.unavailable==="true"));
  }
 }

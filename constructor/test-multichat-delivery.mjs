@@ -18,7 +18,7 @@ async function withChats(check) {
   const db = name => new DatabaseSync(path.join(home,name));
   try {
     for (const file of ['config.json','delivery.mjs','receipts.mjs','job-store.mjs','job-control.mjs','supervisor-review.mjs',
-      'watchdog.mjs','mcp-config.mjs','monitor.mjs','monitor-page.mjs','queue-page.mjs','serial-queue.mjs']) {
+      'disk-health.mjs','watchdog.mjs','mcp-config.mjs','monitor.mjs','monitor-page.mjs','queue-page.mjs','serial-queue.mjs']) {
       await fs.copyFile(path.join(source,file),path.join(home,file));
     }
     const lease = {schema:1,bootId:'boot',desktopInstance:'desktop'};

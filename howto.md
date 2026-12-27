@@ -385,6 +385,14 @@ O script aceita uma tarefa já existente quando ela aponta ao mesmo destino. Par
 & (Join-Path $Source 'src/localworker/update-installed.ps1') -Target $WorkerHome -NodePath $NodeExe -CodexCommand $CodexExe -CodexConfig $CodexConfig -MaintenanceRepo $Source
 ```
 
+### Como acompanhar o espaço em disco
+
+Abra **Recursos do computador** no monitor e expanda **Detalhes do armazenamento**. O saldo livre é do volume em que o Worker está instalado. A inspeção separa o uso e a reserva do Windows, os tamanhos lógicos das bases do Grype no Trunk do usuário e o último total de jobs entregues medido pela retenção. Um valor indisponível não equivale a zero.
+
+O servidor e o watchdog conferem o saldo sem consultar modelos. A primeira execução do dia faz a inspeção detalhada. Uma queda de 2 GiB, recuperação equivalente ou mudança de faixa antecipa a inspeção, com 30 minutos de intervalo entre inspeções extras. As últimas 32 leituras detalhadas ficam no arquivo local `disk-health.json` da instalação. O painel continua mostrando o saldo atual mesmo se o histórico falhar.
+
+Abaixo de 8 GiB, adie downloads grandes. Abaixo de 2 GiB, priorize liberar espaço. Compare as variações de uso e reserva antes de atribuir a queda a um programa. O aviso de 24 horas identifica downloads antigos pela data da última escrita. Verifique se há atualização ativa antes de intervir. O monitor não remove esses dados. Nesta fonte, o Trunk limita a concorrência do Grype a uma execução por agendador. Outros projetos mantêm as próprias configurações.
+
 ## 5. Descoberta e atualização da governança
 
 O instalador publica uma única distribuição de papéis no perfil Codex, em `governance/jcempro-agents/<revisão>`. A revisão e os hashes estão em `localworker/governance.lock.json`. A instalação usa a distribuição oficial disponível na árvore de origem ou baixa os mesmos arquivos do commit fixado no GitHub. A primeira instalação de um pacote isolado requer acesso ao GitHub. Uma instalação íntegra existente funciona offline.
@@ -450,7 +458,7 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/supervisor/run.mts` | `77970dd36e616a1d046bf29846edb6579894a876e45908b1f8854369a524973f` |
 | `src/supervisor/run.mjs` | `937e8c1ca0662429c416646f9628c997e6f05a16957466912f0c872020e93666` |
 | `src/supervisor/platform.ps1` | `082c6caa7fb9292fa8cbb11d9d9583ce2bf8db167f97106aaebfd91bed3bdd46` |
-| `src/supervisor/install.ps1` | `cb1fa7f0ae696b4612654c462d883001d4a43bf768e5671772fddbadcde0bf46` |
+| `src/supervisor/install.ps1` | `3d1a2a5153461493a9ef89d101077c17116e9aa7e3371217c9b74048fe3464d8` |
 | `src/supervisor/README.md` | `7f376d3de7acbf7ee5a7be3899d8be4f093e35b9f30e8e30a3caef21ec40296c` |
 | `src/localworker/AGENTS.md` | `6a27d457247aeb78c2a0f05e481d81c3dbdff490e5b453ee62fed8d2da0f7adb` |
 | `src/localworker/governance.mjs` | `e4af6dc91011548f05e417ec479e8d4d896a83883cab5445d28ab4a1929da705` |
@@ -459,8 +467,8 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/config.json` | `642a741b3fdb62c505dfe31fcb580919b6c577688e3b497929f26b936d96634f` |
 | `src/localworker/package.json` | `4c75aca3fdd2850e9e3c73ed0e4e42f9636fabff777db72c83ffb3d556adf452` |
 | `src/localworker/package-lock.json` | `55e70aca5313cf73e19f790bc0b030357b31d9d9453e7613d0fc4c9c6a2f868d` |
-| `src/localworker/server.mts` | `2f87efe02a2e22093ba209f36e3b607435e3113a78773bad4ec86a3c742f3dc1` |
-| `src/localworker/server.mjs` | `73efa2cea0c3b88c5bba2ee33315a16aecf0a8044320a1077df8bb5bad24a47d` |
+| `src/localworker/server.mts` | `a29bbd0794583786a8b9dfccb53a308913da7e5eb66bccc8698ccb21ed059e09` |
+| `src/localworker/server.mjs` | `de8d287cf556946fce9414f657353935558bd94f6e6c7862e117b08c2e9dc9fb` |
 | `src/localworker/handoff.mts` | `4442330421579a1b45c84d362c9845d8f0af0a9911805ef1caae005144882a67` |
 | `src/localworker/handoff.mjs` | `7fb0912284a28d9cd9b40145e830fc7057b358373560271c1b11562e646815e9` |
 | `src/localworker/response-contract.mts` | `27bc1ffbf52e32b5758e30922aa400f6e15480db8f50adfc937f770ad226c19e` |
@@ -488,14 +496,16 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/delivery.mts` | `204263a5b40b321619e105efb9b9e960ba9f147efa1bb8e1a9d6ae29c9858ff6` |
 | `src/localworker/delivery.mjs` | `72d62855e2c5d8e10f9dac23f099ce52fe3bbc8dfe178341e11f65d51cc2b1b3` |
 | `src/localworker/receipts.mjs` | `41603547ac45e2ff10fcc80dbb855bb251a695dd66bbd939fb5bb6cdd08bcba1` |
-| `src/localworker/watchdog.mjs` | `3ed98562156d56fee37c46b58a81f2c0de08129cc3153db15ce000f4bcf8a0fb` |
-| `src/localworker/monitor.mjs` | `b2b71b1f49c7ddad8102543f67aed44f4f08077354b6ae5f9dbf905e24fae546` |
-| `src/localworker/monitor-page.mjs` | `f8d5c39974cf53762ad8b55dbceb213fc96eb64a89b2b796061a8248fd30d51d` |
+| `src/localworker/disk-health.mts` | `7a58886beba052ca47dd888136eb12188d729eef6851c5d7fa40d0f76309262c` |
+| `src/localworker/disk-health.mjs` | `1a75d393967d67624b65bcf01aeaa1104cb645907809cde5ed29b6c0c5773e6f` |
+| `src/localworker/watchdog.mjs` | `01b907b5cb7b63afede12aaa9ddd2b6e3381db1289fec650ae60f0fac03d7cbb` |
+| `src/localworker/monitor.mjs` | `ae717252f1924fa1ae03eda2b17b45b863da4f21dd2be5152e0103cf9a7a3291` |
+| `src/localworker/monitor-page.mjs` | `8fa0ff26506e795724b04a5bc14b11cd5319d6d4ce4edfff415ee70ab3b727e2` |
 | `src/localworker/mcp-config.mjs` | `7fa6b853c9eb57b5fc3aa2c7ffeeb95818653874d6498955c98e0711906d1cdb` |
 | `src/localworker/mcp-call.mjs` | `2f1e2823a4b05a741997f3b345b0da40303e06ed71747635e14c6edc881fe01e` |
 | `src/localworker/notify.ps1` | `013280cd736de251f2e687f61fb3a83bbb6c9ee83a08eeec67cc22b9adef66cc` |
-| `src/localworker/install.ps1` | `00a746ea5377f24f7c850db5e35cad26fb07f3aed03ce73003b3a688b605be3c` |
-| `src/localworker/update-installed.ps1` | `06c63dc23efb792544ff4092b6d8690383823e8fb42dc00f80e65d6fa115882f` |
+| `src/localworker/install.ps1` | `ef8a0527cd61ceb0d680f3dae2a1e4321d9a299ed5f9e14b34fe7865dc8194ed` |
+| `src/localworker/update-installed.ps1` | `f3e873adbd9cf314bb22d16537b329be26727663ec06ca0c991174f1ae783137` |
 | `src/localworker/wait-install-window.ps1` | `8e72d3c1a5fb424e441befe969cf1dc1995ad4b62096de8078017dd102f86bdb` |
 | `src/localworker/register-watchdog.ps1` | `0096c03844666cf25ae1bddad89fbf4280cb3b5b9805a0d98ecab9f6e4254d28` |
 | `src/localworker/watchdog-launch.vbs.template` | `72a8461cf986ef5d4f737a4fdb61348a9f212576930b4530c3df6ac9022bd3f3` |

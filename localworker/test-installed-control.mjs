@@ -11,7 +11,7 @@ if (!target || !repo || path.basename(path.resolve(repo)).toLowerCase() !== "jea
 }
 const runtime = await fs.realpath(target);
 const source = path.dirname(new URL(import.meta.url).pathname.replace(/^\/(?=[A-Za-z]:)/, ""));
-for (const file of ["job-control.mjs", "monitor.mjs", "monitor-page.mjs", "delivery.mjs", "worker-runner.mjs"]) {
+for (const file of ["job-control.mjs", "disk-health.mjs", "monitor.mjs", "monitor-page.mjs", "delivery.mjs", "worker-runner.mjs"]) {
   const [actual, expected] = await Promise.all([fs.readFile(path.join(runtime, file)), fs.readFile(path.join(source, file))]);
   const hash = value => createHash("sha256").update(value).digest("hex");
   assert.equal(hash(actual), hash(expected), `${file} instalado diverge da fonte`);

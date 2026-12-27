@@ -11,16 +11,16 @@ const fixture = await fs.mkdtemp(path.join(os.tmpdir(), "localworker-control-"))
 const canonical = await fs.realpath(fixture);
 let child;
 try {
-  for (const file of ["job-store.mjs","serial-queue.mjs","supervisor-review.mjs","job-control.mjs","continuity.mjs","delivery.mjs"]) await fs.copyFile(path.join(source, file), path.join(fixture, file));
+  for (const file of ["job-store.mjs","operational-memory.mjs","serial-queue.mjs","supervisor-review.mjs","job-control.mjs","continuity.mjs","delivery.mjs"]) await fs.copyFile(path.join(source, file), path.join(fixture, file));
   const store = await import(pathToFileURL(path.join(fixture, "job-store.mjs")));
   const { cancelJob, deleteJob } = await import(pathToFileURL(path.join(fixture, "job-control.mjs")));
   const { deliver } = await import(pathToFileURL(path.join(fixture, "delivery.mjs")));
   async function add(status, pid = null) {
     const id = randomUUID(), dir = store.jobDir(id), now = new Date().toISOString();
     await fs.mkdir(dir, { recursive: true });
+    await store.atomicJson(path.join(dir, "request.json"), { task: "Teste", repoPath: process.env.TEST_REPO_PATH ?? null });
     await store.setState(id, { job_id: id, status, pid, created_at: now, heartbeat_at: now });
     await store.atomicJson(path.join(dir, "delivery.json"), { status: "PENDING" });
-    await store.atomicJson(path.join(dir, "request.json"), { task: "Teste", repoPath: process.env.TEST_REPO_PATH ?? null });
     return id;
   }
   const queued = await add("QUEUED");

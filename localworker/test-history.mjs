@@ -17,6 +17,8 @@ try {
   process.env.LOCAL_WORKER_HISTORY_MAX_JOBS = "1";
   await fs.copyFile(source, path.join(fixture, "job-store.mjs"));
   await fs.copyFile(path.join(path.dirname(source),'job-control.mjs'),path.join(fixture,'job-control.mjs'));
+  // A retenção de FAILED registra a falha antes de mover o job para descarte.
+  await fs.copyFile(path.join(path.dirname(source),'operational-memory.mjs'),path.join(fixture,'operational-memory.mjs'));
   const store = await import(pathToFileURL(path.join(fixture, "job-store.mjs")));
   const now = Date.now();
   const jobs = [];
@@ -25,8 +27,8 @@ try {
     const dir = store.jobDir(id);
     await fs.mkdir(dir, { recursive: true });
     const completed = new Date(now - ageDays * 86400000).toISOString();
-    await store.setState(id, { job_id: id, status, created_at: completed, completed_at: completed });
     await store.atomicJson(path.join(dir, "request.json"), { repoPath: repo, task: "Teste de retenção", mode: "read-only" });
+    await store.setState(id, { job_id: id, status, created_at: completed, completed_at: completed });
     await store.atomicJson(path.join(dir, "delivery.json"), { status: delivery });
     if (nested) await fs.mkdir(path.join(dir, "unexpected-directory"));
     jobs.push(id);

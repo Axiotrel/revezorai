@@ -8,6 +8,7 @@ import { activeJob, listJobs, jobDir, getState, setState, alive, readJson, readD
 import { deliver, notify, causalDeliveryCandidateC9R, restoreQueuedCallback } from "./delivery.mjs";
 import { pendingReceipts, parseQueueReceipt } from "./receipts.mjs";
 import { withJobControl, terminateRunner } from "./job-control.mjs";
+import { checkDisk } from "./disk-health.mjs";
 import { ensureMonitor } from "./monitor.mjs";
 import { ensureMcpRegistration } from "./mcp-config.mjs";
 
@@ -216,6 +217,7 @@ async function main() {
   catch (error) { console.error('Fila: '+error.message); }
   try { await pruneJobHistory(); }
   catch (error) { console.error(`history cleanup: ${error?.stack ?? error}`); }
+  await checkDisk();
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
