@@ -95,6 +95,23 @@ test('Grype separa versão e temporários sem ler bases, seguir junções ou div
   assert.ok(!(await fs.readFile(state,'utf8')).includes('a'.repeat(32)));
 });
 
+test('limpeza dos downloads mantém a leitura da base e distingue uma versão incompleta', async t => {
+  const {local} = await fixture(t);
+  const db = path.join(local,'trunk','repos','c'.repeat(32),'results','grype','grype','db');
+  const installed = path.join(db,'6','vulnerability.db');
+  const pending = path.join(db,'grype-db-download10','vulnerability.db');
+  await fs.mkdir(path.dirname(installed),{recursive:true});
+  await fs.mkdir(path.dirname(pending));
+  await fs.writeFile(installed,'base');
+  await fs.writeFile(pending,'temp');
+  assert.equal((await inspectGrype(local,start)).downloads,4);
+  await fs.unlink(pending);
+  assert.deepEqual(await inspectGrype(local,start),
+    {status:'ok',installed:4,downloads:0,count:0,stale:0,staleBytes:0});
+  await fs.unlink(installed);
+  assert.equal((await inspectGrype(local,start)).status,'partial');
+});
+
 test('estado limitado e recuperável, lock órfão, erros e falta de espaço',async t=>{
   const {root,opts,read,state,events} = await fixture(t);
   const fail=async()=>{throw new Error('falha simulada');};

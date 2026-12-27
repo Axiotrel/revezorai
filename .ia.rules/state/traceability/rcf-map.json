@@ -979,21 +979,17 @@
     },
     {
       "artifacts": [
-        ".trunk/trunk.yaml",
-        "localworker/disk-health.mts",
-        "localworker/monitor-page.mjs",
-        "localworker/monitor.mjs",
-        "localworker/server.mts",
-        "localworker/watchdog.mjs"
+        "constructor/test-disk-health.mjs",
+        "localworker/disk-health.mts"
       ],
-      "commit": "2f82d5cd19e1a675aaacdc86f326ffbe96fcb70b",
-      "ft": "FT-2026122702",
+      "commit": "",
+      "ft": "FT-2026122704",
       "id": "595fc96d6cb5e328ee9d0348",
       "line": 238,
       "rcf": "RCF.md",
       "sentenceSha256": "71c9a433360a62da930b72f24e71e84ef44e677860f1c09da04945fba9633530",
-      "state": "synchronized",
-      "syncCommit": "5e27198927e8dfbc5c41cc7d32d7ac9d41b30fb3"
+      "state": "pending",
+      "syncCommit": ""
     },
     {
       "artifacts": [

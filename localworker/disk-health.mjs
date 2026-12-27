@@ -103,7 +103,12 @@ export async function inspectGrype(local                    , now        ) {
           if (!temp && !/^\d+$/.test(entry.name)) continue;
           const dir = await child(db,entry.name);
           if (!dir) continue;
-          const file = await fs.lstat(path.join(dir,'vulnerability.db'), { bigint:true });
+          // A limpeza pode deixar o diretório temporário. Uma versão sem base continua incompleta.
+          const file = await fs.lstat(path.join(dir,'vulnerability.db'), { bigint:true }).catch(error => {
+            if (temp && error.code === 'ENOENT') return null;
+            throw error;
+          });
+          if (!file) continue;
           const key = file.dev + ':' + file.ino;
           const bytes = Number(file.size);
           if (!file.isFile() || !isBytes(bytes)) { result.status='partial'; continue; }

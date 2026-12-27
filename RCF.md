@@ -235,7 +235,7 @@ O MCP DEVE expor a síntese por modo de trabalho segundo o contrato de `Axiotrel
 ### Prevenção local de falta de espaço
 
 - O Worker DEVE consultar o espaço disponível no volume de sua instalação na abertura do servidor e no watchdog existente. A primeira oportunidade de cada data civil local dispara inspeção limitada, com exclusão mútua entre processos e recuperação após interrupção. Sem mudança relevante no mesmo dia, a checagem DEVE limitar-se ao saldo e ao estado local, sem iniciar processos ou gravar. [6fcb70b]
-- A inspeção DEVE distinguir disponibilidade para gravação, reserva e uso medidos no Windows, bytes lógicos de bases instaladas e downloads do Grype no Trunk do usuário, e histórico entregue já medido pela retenção. Medidas de escopos distintos não se somam. Sinalizar medição parcial, ausente ou antiga. Apenas metadados de caminhos conhecidos, sem seguir links, percorrer o volume ou inferir causalidade de coincidência temporal. [6fcb70b]
+- A inspeção DEVE distinguir disponibilidade para gravação, reserva e uso medidos no Windows, bytes lógicos de bases instaladas e downloads do Grype no Trunk do usuário, e histórico entregue já medido pela retenção. Medidas de escopos distintos não se somam. Sinalizar medição parcial, ausente ou antiga. Apenas metadados de caminhos conhecidos, sem seguir links, percorrer o volume ou inferir causalidade de coincidência temporal. [PENDENTE-CODIGO]
 - Abaixo de 8 GiB livres, o monitor DEVE recomendar adiar downloads grandes. Abaixo de 2 GiB, sinalizar estado crítico. Entrada em faixa de risco ou queda acumulada de 2 GiB desde a referência DEVE antecipar a inspeção, com intervalo mínimo de 30 minutos entre inspeções extraordinárias. O saldo atual independe desse intervalo. O monitor autenticado DEVE mostrar data, variações comparáveis e temporários sem escrita há pelo menos 24 horas, sem afirmar abandono nem revelar caminhos. Histórico local atômico de até 32 amostras detalhadas. [6fcb70b]
 - A prevenção DEVE operar sem IA, rede, tarefas novas, alterações de jobs, downloads, exclusões externas ou mudanças nas reservas. Falhas de coleta e de persistência NÃO DEVEM bloquear o Worker. A configuração Trunk desta fonte DEVE limitar a uma execução simultânea do comando Grype por agendador, preservando as verificações de segurança. O Worker não controla outros repositórios nem processos independentes. [6fcb70b]
 
@@ -340,8 +340,8 @@ Configuração padrão: modelo `qwen3-coder-next-32k`; Ollama `http://127.0.0.1:
 | `src/localworker/delivery.mts` | `204263a5b40b321619e105efb9b9e960ba9f147efa1bb8e1a9d6ae29c9858ff6` |
 | `src/localworker/delivery.mjs` | `72d62855e2c5d8e10f9dac23f099ce52fe3bbc8dfe178341e11f65d51cc2b1b3` |
 | `src/localworker/receipts.mjs` | `41603547ac45e2ff10fcc80dbb855bb251a695dd66bbd939fb5bb6cdd08bcba1` |
-| `src/localworker/disk-health.mts` | `7a58886beba052ca47dd888136eb12188d729eef6851c5d7fa40d0f76309262c` |
-| `src/localworker/disk-health.mjs` | `1a75d393967d67624b65bcf01aeaa1104cb645907809cde5ed29b6c0c5773e6f` |
+| `src/localworker/disk-health.mts` | `b989d7e404ad394b8eb8a43aaba626040a892470cf5f8db55cfbcfc7aa6c1819` |
+| `src/localworker/disk-health.mjs` | `df381744a0acdc5756d8aebe1d3fde1f48419d343f8daaa4001d9ac936985b18` |
 | `src/localworker/watchdog.mjs` | `01b907b5cb7b63afede12aaa9ddd2b6e3381db1289fec650ae60f0fac03d7cbb` |
 | `src/localworker/monitor.mjs` | `ae717252f1924fa1ae03eda2b17b45b863da4f21dd2be5152e0103cf9a7a3291` |
 | `src/localworker/monitor-page.mjs` | `8fa0ff26506e795724b04a5bc14b11cd5319d6d4ce4edfff415ee70ab3b727e2` |
