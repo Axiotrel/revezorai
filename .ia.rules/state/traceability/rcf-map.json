@@ -4,6 +4,963 @@
   "entries": [
     {
       "artifacts": [
+        "localworker/delivery.mts",
+        "localworker/monitor-page.mjs",
+        "localworker/package.json",
+        "localworker/server.mts"
+      ],
+      "commit": "c2a7c1d0ce1eec9c88dcecc6a4b30b6d51032fd9",
+      "ft": "FT-2026122703",
+      "id": "7e546b1ead728b22a659c70d",
+      "line": 7,
+      "rcf": "RCF.md",
+      "sentenceSha256": "68d3276bc460b3fdc9d16f4ef9bd6feaebb61948cefe6edecef82e9657def579",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/delivery.mts",
+        "localworker/monitor-page.mjs",
+        "localworker/package.json",
+        "localworker/server.mts"
+      ],
+      "commit": "c2a7c1d0ce1eec9c88dcecc6a4b30b6d51032fd9",
+      "ft": "FT-2026122703",
+      "id": "02bd8fc17fe5be1f8659fd75",
+      "line": 9,
+      "rcf": "RCF.md",
+      "sentenceSha256": "c91b29698f92a2758236571c2790d74418c945bd9a62041d494a6a7503d46ec1",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/delivery.mts",
+        "localworker/monitor-page.mjs",
+        "localworker/package.json",
+        "localworker/server.mts"
+      ],
+      "commit": "c2a7c1d0ce1eec9c88dcecc6a4b30b6d51032fd9",
+      "ft": "FT-2026122703",
+      "id": "02ea2f0b1ed5c892c5755079",
+      "line": 11,
+      "rcf": "RCF.md",
+      "sentenceSha256": "23d229dd2ccfc1e5d73f9099e070d2ed309ccf42aeaac65862aefa6bccc58bf6",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".ia.rules/hooks/release.js",
+        "package.json",
+        "scripts/check-package.mjs"
+      ],
+      "commit": "0c5a51b003a379735adf982f5cd8d25dd4c9f5e9",
+      "ft": "FT-2026122703",
+      "id": "43536d6cabf4d680ccde6be5",
+      "line": 15,
+      "rcf": "RCF.md",
+      "sentenceSha256": "c7795a109c67cc7ca338abebd4d000ed0a0c74ad27dd407327a73f17831aaa6a",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".ia.rules/hooks/release.js",
+        "package.json",
+        "scripts/check-package.mjs"
+      ],
+      "commit": "0c5a51b003a379735adf982f5cd8d25dd4c9f5e9",
+      "ft": "FT-2026122703",
+      "id": "3d8892a6bed4595052568b7e",
+      "line": 17,
+      "rcf": "RCF.md",
+      "sentenceSha256": "756b3509ce5812b6ce9b680258876e88ec8a613317354754753edd6be017f47a",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        ".ia.rules/hooks/release.js",
+        "package.json",
+        "scripts/check-package.mjs"
+      ],
+      "commit": "0c5a51b003a379735adf982f5cd8d25dd4c9f5e9",
+      "ft": "FT-2026122703",
+      "id": "d248888dfe30aad7e87c600a",
+      "line": 19,
+      "rcf": "RCF.md",
+      "sentenceSha256": "e7452fb64659397b8296dbf0d05d90cc690e907d358c8f80dc4936e1d5162233",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/delivery.mts",
+        "localworker/monitor-page.mjs",
+        "localworker/package.json",
+        "localworker/server.mts"
+      ],
+      "commit": "c2a7c1d0ce1eec9c88dcecc6a4b30b6d51032fd9",
+      "ft": "FT-2026122703",
+      "id": "f99fec64dce9a0daee00eca1",
+      "line": 23,
+      "rcf": "RCF.md",
+      "sentenceSha256": "c1843dff9d691d2bc93f8e6746b78f42a95a16be0ed08118094285256078a6aa",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/context-manager.mjs",
+        "localworker/worker-core.mts"
+      ],
+      "commit": "3d36e0248fca037bd839c02f3b8a933fba611ada",
+      "ft": "FT-2026122703",
+      "id": "7686c3c2cf8ee420a0d0197b",
+      "line": 27,
+      "rcf": "RCF.md",
+      "sentenceSha256": "0f6f5264653632c555d309ad92f7eff37833b7766457b3939f3160a6b9d63910",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/governance.mjs",
+        "localworker/server.mts"
+      ],
+      "commit": "7cb0ab1d136669f980e08eb9ce8b9c788da3b50b",
+      "ft": "FT-2026122703",
+      "id": "f7a94aa2de4460610fcf5dbc",
+      "line": 31,
+      "rcf": "RCF.md",
+      "sentenceSha256": "1aa78939cbef9059b4bcf55819592ea00134be6c703072778c2ead3829e92e85",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/handoff.mts",
+        "localworker/queue-page.mjs",
+        "localworker/serial-queue.mjs",
+        "localworker/server.mts"
+      ],
+      "commit": "40c58df133812830c728dd0c5820ba2162ef99fe",
+      "ft": "FT-2026122703",
+      "id": "7e3f9b9aae6ff9e308e05cee",
+      "line": 33,
+      "rcf": "RCF.md",
+      "sentenceSha256": "ff0a206a68e29dbefaf2ddbbee93443b4f212c339bc40b6192cc7fb4e9173841",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/delivery.mjs",
+        "localworker/job-store.mjs",
+        "localworker/watchdog.mjs"
+      ],
+      "commit": "4f884842703659b15d0e8829a2b34534133cacea",
+      "ft": "FT-2026122703",
+      "id": "71ad11c6bbbf2ff55d90c22e",
+      "line": 35,
+      "rcf": "RCF.md",
+      "sentenceSha256": "89fcb4ad8abfb41e2cfeb418f7fadb399fc704d31da852772fc5aceefa772b7a",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/job-store.mjs",
+        "localworker/test-persistence.mjs"
+      ],
+      "commit": "ef517ff0bcbec4ae3b42d5898659f18c253836c2",
+      "ft": "FT-2026122703",
+      "id": "98040c096cb9b2734060deac",
+      "line": 37,
+      "rcf": "RCF.md",
+      "sentenceSha256": "f052e99b90593b8537af7174bf0625bace0374e792e1b4b8c2ddb1a585fbf1ed",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/agents.supervisor.md"
+      ],
+      "commit": "0d05f2dee07639f013c9947e95221d9b6ecb7480",
+      "ft": "FT-2026122703",
+      "id": "9003b7e23ed38c3457921405",
+      "line": 39,
+      "rcf": "RCF.md",
+      "sentenceSha256": "198ad7b5cc115f9e9b15c14ca011b543e4c7491d882b233b62911dcc6e26d306",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/governance.mjs",
+        "localworker/install-governance.ps1",
+        "localworker/install.ps1",
+        "src/agents.supervisor.md",
+        "supervisor/install.ps1"
+      ],
+      "commit": "c0a6734245efddf70df182a9e8d9f61f504a3be3",
+      "ft": "FT-2026122703",
+      "id": "c67448b39f651dd06d2fa4af",
+      "line": 41,
+      "rcf": "RCF.md",
+      "sentenceSha256": "f0ed94a65deb4cf83f54135a9b112d89a034ffc1bdde3d5839b853beb4ad60fe",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/handoff.mts",
+        "localworker/job-store.mjs",
+        "localworker/server.mts"
+      ],
+      "commit": "1abe3902d99cd837b682082e06eed1a4e70caeaa",
+      "ft": "FT-2026122703",
+      "id": "688bb4230dddedf7242ffaf5",
+      "line": 47,
+      "rcf": "RCF.md",
+      "sentenceSha256": "cb87720e08eddb995e93a2742eaabc7154b1a569be139a7895ebaafac8a7cf62",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/handoff.mts",
+        "localworker/queue-page.mjs",
+        "localworker/serial-queue.mjs",
+        "localworker/server.mts"
+      ],
+      "commit": "40c58df133812830c728dd0c5820ba2162ef99fe",
+      "ft": "FT-2026122703",
+      "id": "a0ef356cd241b72007a1fa18",
+      "line": 49,
+      "rcf": "RCF.md",
+      "sentenceSha256": "7b629bf243177e69eca84265b161101cd61073ef16912fa21801b46a04d5a486",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/governance.mjs",
+        "localworker/install-governance.ps1",
+        "localworker/install.ps1",
+        "src/agents.supervisor.md",
+        "supervisor/install.ps1"
+      ],
+      "commit": "c0a6734245efddf70df182a9e8d9f61f504a3be3",
+      "ft": "FT-2026122703",
+      "id": "19f1c7aeb3c51914877131b1",
+      "line": 53,
+      "rcf": "RCF.md",
+      "sentenceSha256": "71c318588dc1a76c3ec1e613a86eb4d93c979b22f3970feee2992a24c54edf8c",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "agents.local.md",
+        "src/install.ps1"
+      ],
+      "commit": "58c0bbc0c4b478653f7c1effdd9a21701e328448",
+      "ft": "FT-2026122703",
+      "id": "724963d41bba53d8fa54276e",
+      "line": 55,
+      "rcf": "RCF.md",
+      "sentenceSha256": "826c01812e5abb67b2e238b54e6f3f2e9d4cb6e7244e16bfc6cd18a77d780f15",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "agents.local.md",
+        "src/install.ps1"
+      ],
+      "commit": "58c0bbc0c4b478653f7c1effdd9a21701e328448",
+      "ft": "FT-2026122703",
+      "id": "28dcc7e93cf66e472c15e765",
+      "line": 57,
+      "rcf": "RCF.md",
+      "sentenceSha256": "accb06b5d92afa4685b73b932ac029e19bcef25ddc4aa84dd3d6583bb4f1ee81",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/governance.mjs",
+        "localworker/install-governance.ps1",
+        "localworker/install.ps1",
+        "src/agents.supervisor.md",
+        "supervisor/install.ps1"
+      ],
+      "commit": "c0a6734245efddf70df182a9e8d9f61f504a3be3",
+      "ft": "FT-2026122703",
+      "id": "ae09e8c2cba9787e980045b2",
+      "line": 59,
+      "rcf": "RCF.md",
+      "sentenceSha256": "dfd78bfdef3b360aba5d83f7023f9404367febb7ace22b25e5f227299d6fcbb2",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/delivery.mts",
+        "localworker/worker-core.mts",
+        "src/install.ps1"
+      ],
+      "commit": "58c0bbc0c4b478653f7c1effdd9a21701e328448",
+      "ft": "FT-2026122703",
+      "id": "b8eed4dad6803c6bd87fea9f",
+      "line": 65,
+      "rcf": "RCF.md",
+      "sentenceSha256": "5537b3179cff3bbe3ed21b8eb379057a84f2d047f067445d625c563a06a51aed",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/delivery.mts"
+      ],
+      "commit": "7f568fe8e5773338d67927d828fcf62f08e29899",
+      "ft": "FT-2026122703",
+      "id": "8df193924050abf67dac82c4",
+      "line": 69,
+      "rcf": "RCF.md",
+      "sentenceSha256": "121078e0d1353b04738e1d0f893d0a8eda082a63a0169f5d5bbdc35ff329d0f6",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/job-store.mjs",
+        "localworker/supervisor-review.mts"
+      ],
+      "commit": "4fb5044a66d7d9eafb6c959c844ffd439708cb40",
+      "ft": "FT-2026122703",
+      "id": "df0194eb1f705ab5798d1ae2",
+      "line": 75,
+      "rcf": "RCF.md",
+      "sentenceSha256": "ee73c31e6e5080d8768ab47c653b2c3542befa152aab6b82d326dd25788cd3df",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/server.mjs",
+        "localworker/supervisor-review.mts"
+      ],
+      "commit": "c9bb726ce0ae933d1be4df041410e61a19f430bf",
+      "ft": "FT-2026122703",
+      "id": "1b9a5e62af0d3334d11c1357",
+      "line": 79,
+      "rcf": "RCF.md",
+      "sentenceSha256": "95c971fe40ad73f155be9cb1a6d052f7adf1786a9a2b58a7dd192d502fb226b0",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/delivery.mts",
+        "localworker/worker-core.mts",
+        "src/install.ps1"
+      ],
+      "commit": "58c0bbc0c4b478653f7c1effdd9a21701e328448",
+      "ft": "FT-2026122703",
+      "id": "a43fc684ceaa51885e2866b4",
+      "line": 93,
+      "rcf": "RCF.md",
+      "sentenceSha256": "f30402e3e552fb009d0bede3abf68c56408b1816e33ac826c9f36168a8cdbf8d",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/agents.supervisor.md"
+      ],
+      "commit": "7415925be295bb911382a8d3bf28c5f1056f8181",
+      "ft": "FT-2026122703",
+      "id": "ff4de03641d8597c399a02db",
+      "line": 101,
+      "rcf": "RCF.md",
+      "sentenceSha256": "be6c1b172b519b4b6444856462088eb83a0c0e1539c9053f90c5ff47d4e7c665",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "agents.local.md",
+        "localworker/delegation-policy.mts"
+      ],
+      "commit": "dc76e12fab5c37727f09d511207aec8a8e773b7b",
+      "ft": "FT-2026122703",
+      "id": "afaeab0550d4d005b65b3342",
+      "line": 107,
+      "rcf": "RCF.md",
+      "sentenceSha256": "04847d9eead1b4216e49bf87a81ec204405990297fc0782566c2ffd8aa340daa",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "supervisor/identity.mts",
+        "supervisor/run.mts"
+      ],
+      "commit": "83a28f4f03aad2f4b032136f9f35443e03d08388",
+      "ft": "FT-2026122703",
+      "id": "1d451834d6a16068ac76fd9f",
+      "line": 123,
+      "rcf": "RCF.md",
+      "sentenceSha256": "27e103b8d5086272741f0a5a5cc1c863e6b32eedc15dc79a63979048c2035b69",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/continuity.mts",
+        "supervisor/core.mts",
+        "supervisor/run.mts"
+      ],
+      "commit": "dd5a50a0857af88a7714d43ab7d808cdcfe36677",
+      "ft": "FT-2026122703",
+      "id": "bcbc17d6b67d7c217f8c38c6",
+      "line": 125,
+      "rcf": "RCF.md",
+      "sentenceSha256": "97270e3b2660d2bd09056e76c9561c53f94193094371bdbf1a026edfe5393d76",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "supervisor/core.mts",
+        "supervisor/run.mts"
+      ],
+      "commit": "153ed028c135054388dfbfcb916e54f0637b7ade",
+      "ft": "FT-2026122703",
+      "id": "e13cff116963654bc0bc83be",
+      "line": 131,
+      "rcf": "RCF.md",
+      "sentenceSha256": "de2dbd3fa6971f912a325fd19540c7192355ce784faa1dc5bd7eadff63ddc81f",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/continuity.mts",
+        "supervisor/core.mts",
+        "supervisor/install.ps1",
+        "supervisor/run.mts"
+      ],
+      "commit": "5f4f07da2f131000562421eccfcd6977a31ce52a",
+      "ft": "FT-2026122703",
+      "id": "12f1d1d57bd773ca06364f57",
+      "line": 133,
+      "rcf": "RCF.md",
+      "sentenceSha256": "29781a63ac9b33c15edfc220749154ec07817546475e1a22a42fa032538277db",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/continuity.mts",
+        "supervisor/core.mts",
+        "supervisor/install.ps1",
+        "supervisor/run.mts"
+      ],
+      "commit": "5f4f07da2f131000562421eccfcd6977a31ce52a",
+      "ft": "FT-2026122703",
+      "id": "c6d8f58f52defb106ef6a662",
+      "line": 135,
+      "rcf": "RCF.md",
+      "sentenceSha256": "77d096a09c66bf520e97c50e0ba11f7ff8b8af92f8ac6ae2c7e007138a56ec73",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/continuity.mts",
+        "supervisor/core.mts",
+        "supervisor/install.ps1",
+        "supervisor/run.mts"
+      ],
+      "commit": "5f4f07da2f131000562421eccfcd6977a31ce52a",
+      "ft": "FT-2026122703",
+      "id": "48563e1eccb4308760be8a6b",
+      "line": 137,
+      "rcf": "RCF.md",
+      "sentenceSha256": "f426e4eee552adbcc5029b9732cf24e965315fc0d0f7ec092c2bef3cab673c5b",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "supervisor/install.ps1",
+        "supervisor/rpc.mts"
+      ],
+      "commit": "e2c149802a6ed2927b7db4012346d4b039470127",
+      "ft": "FT-2026122703",
+      "id": "d6f350e731486e13fd4cc103",
+      "line": 139,
+      "rcf": "RCF.md",
+      "sentenceSha256": "9d408b96a8ee41b0350e0bb21bec9269636b7846d94dbc283483418c5e620614",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "supervisor/receipts.mts",
+        "supervisor/run.mts"
+      ],
+      "commit": "9b5b953a277b9274672adafe7e08f58b2c2d65c2",
+      "ft": "FT-2026122703",
+      "id": "e128395609b5d5b6b1d2740a",
+      "line": 141,
+      "rcf": "RCF.md",
+      "sentenceSha256": "2f17ddf2926a60a4f327b2a30f5ecbde874e2e2f5168a4e9fc4120dd106151d4",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "supervisor/core.mts",
+        "supervisor/run.mts"
+      ],
+      "commit": "395fbae2edab8f92f918e426a63331dc058f6639",
+      "ft": "FT-2026122703",
+      "id": "acaf2362792b08c84fb35d22",
+      "line": 143,
+      "rcf": "RCF.md",
+      "sentenceSha256": "088a601dc6b734c787748ff96535e7afcda856e1ff271825b636f19111c5dc77",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/continuity.mts",
+        "supervisor/core.mts",
+        "supervisor/install.ps1",
+        "supervisor/run.mts"
+      ],
+      "commit": "5f4f07da2f131000562421eccfcd6977a31ce52a",
+      "ft": "FT-2026122703",
+      "id": "a3c177866814aa5d629903ee",
+      "line": 147,
+      "rcf": "RCF.md",
+      "sentenceSha256": "b0d3ffb76d7858f5344e2c9ae8a3c26bd54ec505152084bb494b2df5668a612f",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/continuity.mts",
+        "supervisor/core.mts",
+        "supervisor/install.ps1",
+        "supervisor/run.mts"
+      ],
+      "commit": "5f4f07da2f131000562421eccfcd6977a31ce52a",
+      "ft": "FT-2026122703",
+      "id": "9a76c23028968ef9a99472f3",
+      "line": 149,
+      "rcf": "RCF.md",
+      "sentenceSha256": "eaf1b0a0b0080bd97e9d55c4c10b2743fce0536849f1065a89c877fe11c4bf0a",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "supervisor/install.ps1",
+        "supervisor/run.mts"
+      ],
+      "commit": "78c38090f0603224b089a578fd26af419ddc725e",
+      "ft": "FT-2026122703",
+      "id": "5a1d0298bc9d9ef51c207ef7",
+      "line": 151,
+      "rcf": "RCF.md",
+      "sentenceSha256": "92b366feed14e88e584393532f6af6178d7c15ebdc80050a36034bdc905396e6",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/worker-core.mjs"
+      ],
+      "commit": "c88f9a67e4c9e004bf76c2e42dfac81fd6cf9857",
+      "ft": "FT-2026122703",
+      "id": "f0cc0f401f9db6a38cbfaf5f",
+      "line": 155,
+      "rcf": "RCF.md",
+      "sentenceSha256": "62122b415df4378b21ec521cc18db07137f606418e65f890f3a97dd9c9b448e6",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/context-manager.mjs",
+        "localworker/delegation-policy.mts",
+        "localworker/worker-core.mts"
+      ],
+      "commit": "5a452c96d495d09f4969e5cfe680748f46aac166",
+      "ft": "FT-2026122703",
+      "id": "97bb8a07ec00d78dca992200",
+      "line": 157,
+      "rcf": "RCF.md",
+      "sentenceSha256": "c712a4f6a875d4a332e23dbdbab3fbb92d250e98f2aef8205a3a5ca6abf1ef7a",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/context-manager.mjs",
+        "localworker/delegation-policy.mts",
+        "localworker/worker-core.mts"
+      ],
+      "commit": "5a452c96d495d09f4969e5cfe680748f46aac166",
+      "ft": "FT-2026122703",
+      "id": "c9295384476ce2a88b829539",
+      "line": 159,
+      "rcf": "RCF.md",
+      "sentenceSha256": "b5e809864ae17715c1cdf9bf277efd1ab335ea9a8d1e29ac834afd0f183add0b",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/monitor-page.mjs",
+        "localworker/monitor.mjs",
+        "localworker/worker-core.mts"
+      ],
+      "commit": "a8cf40149b3510c43ae8fcf2bb47094ba2402d6d",
+      "ft": "FT-2026122703",
+      "id": "c5476d3f8a4468fb031bf221",
+      "line": 161,
+      "rcf": "RCF.md",
+      "sentenceSha256": "84810ea81daee6c8b8049dfa63e17e86ab0ba7d71a4f0d2c5d7072be9439c7e4",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/worker-core.mts"
+      ],
+      "commit": "48db82dbb1550ccf6a7f5c996c5e2274cdde7047",
+      "ft": "FT-2026122703",
+      "id": "9e5bba1892bc4e17a62c13c3",
+      "line": 165,
+      "rcf": "RCF.md",
+      "sentenceSha256": "f461fecad9a85dff68f20f6119a6d0dd8d469d9d667f8f5815547f2dfdfd25ad",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/context-manager.mjs",
+        "localworker/delegation-policy.mts",
+        "localworker/worker-core.mts"
+      ],
+      "commit": "5a452c96d495d09f4969e5cfe680748f46aac166",
+      "ft": "FT-2026122703",
+      "id": "535989e6a6e946926f5180c9",
+      "line": 167,
+      "rcf": "RCF.md",
+      "sentenceSha256": "da01e6d583c13abdab82fee1c63077733d98fe17dd55694583cbbf7d0fb1528d",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/server.mjs",
+        "localworker/worker-core.mjs",
+        "localworker/worker-runner.mjs"
+      ],
+      "commit": "5cf5c79dcbc8c8f66f8d383220b62c64aa192663",
+      "ft": "FT-2026122703",
+      "id": "3b97de8bf213583853053f96",
+      "line": 169,
+      "rcf": "RCF.md",
+      "sentenceSha256": "32b85ee6aa3926c489e7bbeb5d99e12302b3f47b2ffcfa5ada740a5cdf766076",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/server.mjs",
+        "localworker/worker-core.mjs",
+        "localworker/worker-runner.mjs"
+      ],
+      "commit": "5cf5c79dcbc8c8f66f8d383220b62c64aa192663",
+      "ft": "FT-2026122703",
+      "id": "52eeb1e188f697b0e1112d47",
+      "line": 171,
+      "rcf": "RCF.md",
+      "sentenceSha256": "a64558480ceb5deae84baaa4042cb2fa6195526fa7db04f404cc2a3aef0688b9",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/server.mjs",
+        "localworker/worker-core.mjs",
+        "localworker/worker-runner.mjs"
+      ],
+      "commit": "5cf5c79dcbc8c8f66f8d383220b62c64aa192663",
+      "ft": "FT-2026122703",
+      "id": "ea020b90ea23882ec23e5eca",
+      "line": 173,
+      "rcf": "RCF.md",
+      "sentenceSha256": "993674516870ac600babd479e96e8a0eb9ace4e975fdd3206c3e74784c699358",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/governance.mjs",
+        "localworker/install-governance.ps1",
+        "localworker/install.ps1",
+        "src/agents.supervisor.md",
+        "supervisor/install.ps1"
+      ],
+      "commit": "c0a6734245efddf70df182a9e8d9f61f504a3be3",
+      "ft": "FT-2026122703",
+      "id": "a0e6b0d91a7a41fdb8aaa99a",
+      "line": 177,
+      "rcf": "RCF.md",
+      "sentenceSha256": "bf4a72ac5b28d045ad8cc707b198fd31135b2b038007b2fbbcdae3017fa3c94e",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/governance.mjs",
+        "localworker/install-governance.ps1",
+        "localworker/install.ps1",
+        "src/agents.supervisor.md",
+        "supervisor/install.ps1"
+      ],
+      "commit": "c0a6734245efddf70df182a9e8d9f61f504a3be3",
+      "ft": "FT-2026122703",
+      "id": "d09dc065d5ca0d506f20540e",
+      "line": 179,
+      "rcf": "RCF.md",
+      "sentenceSha256": "fb20ac0b39f40cf3b44edb35d08ff57e025e0c9beac92c3c2396331e2a2a34a3",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/delegation-policy.mts",
+        "localworker/server.mts",
+        "localworker/worker-core.mts"
+      ],
+      "commit": "1b7f33b02724b5881bcc9ccf347107f3f8beab53",
+      "ft": "FT-2026122703",
+      "id": "fa7af99c01757f4a6c30a39b",
+      "line": 191,
+      "rcf": "RCF.md",
+      "sentenceSha256": "2d9b38afc4e1199839fd46347b83942775cb8736ac9397cb3a723994fa0abdad",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/delivery.mts",
+        "localworker/watchdog.mjs"
+      ],
+      "commit": "dee86cf4cf1efe4a57b20c8e99378112bf3833fe",
+      "ft": "FT-2026122703",
+      "id": "d4ea9daea1261a4e93740d70",
+      "line": 201,
+      "rcf": "RCF.md",
+      "sentenceSha256": "67752bb10ecc794dc62d2c211e274e294b08b302c7312591f64c987f243cc460",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/delivery.mts",
+        "localworker/worker-core.mts",
+        "src/install.ps1"
+      ],
+      "commit": "58c0bbc0c4b478653f7c1effdd9a21701e328448",
+      "ft": "FT-2026122703",
+      "id": "d3f4dd3103e6d5113d7e6f28",
+      "line": 202,
+      "rcf": "RCF.md",
+      "sentenceSha256": "3a8ca1b9ae49c8cff0124b007ebf06c90000d7dd9cef2e28dc33594740d18842",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/worker-core.mjs"
+      ],
+      "commit": "2ad30c01869130f7b9af519c20ebf365a5b40103",
+      "ft": "FT-2026122703",
+      "id": "d9e85038f433df3bf79036af",
+      "line": 206,
+      "rcf": "RCF.md",
+      "sentenceSha256": "b205ae6ea40136e23d86db31d4da1c2b8ff8a864e4f9fc1dd436c14c524d1ce2",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/worker-core.mjs"
+      ],
+      "commit": "d38d97188b19d8b12cbb8a45c99737556243ebfb",
+      "ft": "FT-2026122703",
+      "id": "184fc9af31631b06d8715fb2",
+      "line": 207,
+      "rcf": "RCF.md",
+      "sentenceSha256": "dd2ac322257dbf72abac2366c6048c444d6f10ae40fd3a7b419a71387b883415",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/worker-core.mjs"
+      ],
+      "commit": "d38d97188b19d8b12cbb8a45c99737556243ebfb",
+      "ft": "FT-2026122703",
+      "id": "826528ba29963d1a04bc55a5",
+      "line": 208,
+      "rcf": "RCF.md",
+      "sentenceSha256": "b5ee8b094971220fbed51f6635a972a849efd03969fe48fa893be64ee9f2fca8",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/AGENTS.md",
+        "localworker/worker-core.mjs"
+      ],
+      "commit": "aece5c5763df69d4c6beaa6ddd15166b0ba00665",
+      "ft": "FT-2026122703",
+      "id": "75c58907771a3c7311552425",
+      "line": 209,
+      "rcf": "RCF.md",
+      "sentenceSha256": "a0867b52a4c0fc35683d09f6df49ff98fd42e8641f1bdde5c615374bd4c48ab1",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/worker-core.mjs"
+      ],
+      "commit": "2ad30c01869130f7b9af519c20ebf365a5b40103",
+      "ft": "FT-2026122703",
+      "id": "ba6363a4c33bd499574930c3",
+      "line": 211,
+      "rcf": "RCF.md",
+      "sentenceSha256": "fa2cb8d8b96b8846b9fdfa15033585756afaa36961fa44ef219a3c5fd352a2eb",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/operational-memory.mjs"
+      ],
+      "commit": "84958e6d6d6316e6ace97101d64c8dc6e9e37a59",
+      "ft": "FT-2026122703",
+      "id": "8cdc1615ea826fc4cce01d06",
+      "line": 217,
+      "rcf": "RCF.md",
+      "sentenceSha256": "6c862fe527ad6921d834d53320515a1da8143592d9d8cca196d988c70986ff6e",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/operational-memory.mjs",
+        "localworker/update-installed.ps1",
+        "localworker/wait-install-window.ps1"
+      ],
+      "commit": "28a5ae6222211d086e3b003e2db9a807ec3b737c",
+      "ft": "FT-2026122703",
+      "id": "942795dd9f38ba1f4c4c59f7",
+      "line": 219,
+      "rcf": "RCF.md",
+      "sentenceSha256": "96e65e3f3fa9c9205f8c677353cd02ffbbd86b99e5cfa11e1a26c85692a7489d",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/context-manager.mjs",
+        "localworker/worker-core.mjs"
+      ],
+      "commit": "2a04aebdc3b50af3c2f336d0bb01e7a823102908",
+      "ft": "FT-2026122703",
+      "id": "04221031102199b182a18944",
+      "line": 221,
+      "rcf": "RCF.md",
+      "sentenceSha256": "178d100bb30c355e698ca1c9c564a9f47c7d04bde0735ac9b3c00deaf75b78b0",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/operational-memory.mjs",
+        "localworker/update-installed.ps1",
+        "localworker/wait-install-window.ps1"
+      ],
+      "commit": "28a5ae6222211d086e3b003e2db9a807ec3b737c",
+      "ft": "FT-2026122703",
+      "id": "1a46d73fe56fca0376434e14",
+      "line": 223,
+      "rcf": "RCF.md",
+      "sentenceSha256": "abd67210e380796372430155389d72bb02ae5461de3365137bd8e7d94663646e",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/context-manager.mjs",
+        "localworker/worker-core.mjs"
+      ],
+      "commit": "e0f05af9337c6042d28b7332083b7768a364f7c2",
+      "ft": "FT-2026122703",
+      "id": "018237e34401a1c06f70e650",
+      "line": 225,
+      "rcf": "RCF.md",
+      "sentenceSha256": "197c41f70619e6f0d26629a7792fa67c9c4127b3f81bf07f347f1d39d50498cb",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/context-manager.mjs",
+        "localworker/worker-core.mjs"
+      ],
+      "commit": "e0f05af9337c6042d28b7332083b7768a364f7c2",
+      "ft": "FT-2026122703",
+      "id": "814f4e7199b2a3b19ee81e73",
+      "line": 229,
+      "rcf": "RCF.md",
+      "sentenceSha256": "6003e9bdf6b21df135fdbefd1b8c07dd6bf5979922e4f3fbbea8809b80a74e0a",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/context-manager.mjs",
+        "localworker/worker-core.mjs",
+        "localworker/worker-runner.mjs"
+      ],
+      "commit": "38ef5b6590999108dea94369b0cbceb86f847470",
+      "ft": "FT-2026122703",
+      "id": "d9bc3c0159569fc3faf75ccd",
+      "line": 230,
+      "rcf": "RCF.md",
+      "sentenceSha256": "81317cf75ddb32cdf30eb03ec0ca97c6867062477bc12eb10d9d54b1b368ab41",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
         ".trunk/trunk.yaml",
         "localworker/disk-health.mts",
         "localworker/monitor-page.mjs",
@@ -73,6 +1030,277 @@
       "sentenceSha256": "a767fd830de16f62869b560edcb39262e44da34d6f54ceffc80e834a470ce675",
       "state": "synchronized",
       "syncCommit": "5e27198927e8dfbc5c41cc7d32d7ac9d41b30fb3"
+    },
+    {
+      "artifacts": [
+        "localworker/context-manager.mjs",
+        "localworker/worker-core.mjs"
+      ],
+      "commit": "ab6eb544535a517531b3137de6b807bec8872ea0",
+      "ft": "FT-2026122703",
+      "id": "6f3adc926a0a5c126c4cdf9c",
+      "line": 244,
+      "rcf": "RCF.md",
+      "sentenceSha256": "a61a15de19896c2369b9e208aeb99cf48d02e6984c26e03a99bd5ebf1ee41651",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/job-control.mjs",
+        "localworker/job-store.mjs"
+      ],
+      "commit": "c4d5e7d72ba71c105b288aecf16a3a06c3c4e61d",
+      "ft": "FT-2026122703",
+      "id": "3dac65a70c4dab960f3fb069",
+      "line": 246,
+      "rcf": "RCF.md",
+      "sentenceSha256": "5d417435407fb9e546ccdd3b1a7487e8ea2cb5af65928a1c997a183fa25864a7",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/monitor-page.mjs",
+        "localworker/monitor.mjs"
+      ],
+      "commit": "43fd6b40c95bb6e4e2b54e882ccdfeec47ca5023",
+      "ft": "FT-2026122703",
+      "id": "f7ab6ee7a45423b8c1b2a068",
+      "line": 249,
+      "rcf": "RCF.md",
+      "sentenceSha256": "5828278e3e5e96142407797545f44b68393b76db8bcbe6d973ca51257d22e0f1",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/server.mts"
+      ],
+      "commit": "67029d279a092c35724d6a37ca9c3843b303ebe3",
+      "ft": "FT-2026122703",
+      "id": "24ac128007b597020dd99783",
+      "line": 250,
+      "rcf": "RCF.md",
+      "sentenceSha256": "d3eb8c53ec2bf968ea59cecf4c2d135a0f5dc434df2d7114d18fe7233301b20a",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/monitor-page.mjs",
+        "localworker/monitor.mjs"
+      ],
+      "commit": "f6e43e31aec1deb27b150483a4d957961586aaf6",
+      "ft": "FT-2026122703",
+      "id": "19e44d081dad21a1e3424b74",
+      "line": 251,
+      "rcf": "RCF.md",
+      "sentenceSha256": "097d46d91fd37b507c90dad9739ae950cd571c7aa0ae785b00242fde90754ecd",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/job-store.mjs",
+        "localworker/monitor.mjs",
+        "localworker/watchdog.mjs"
+      ],
+      "commit": "250c0d6f28fc230c1484df81f5f153f6d4286c5e",
+      "ft": "FT-2026122703",
+      "id": "b15f2c8acd3f58744b910382",
+      "line": 253,
+      "rcf": "RCF.md",
+      "sentenceSha256": "72e7b91486563bb4c7b83950308c7dcf6fad75f38b475351d9a2a823df8b006c",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/test-commit-guard.mjs",
+        "localworker/worker-core.mjs"
+      ],
+      "commit": "6b25a05911ae63983576974617e2837b991dd669",
+      "ft": "FT-2026122703",
+      "id": "b60889a0349b6e520ee9e0ff",
+      "line": 255,
+      "rcf": "RCF.md",
+      "sentenceSha256": "23d0b2c08bde26633264add633de80e5a76d9cdfc87450a16e23ffacfbd6527c",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/monitor.mjs",
+        "localworker/register-watchdog.ps1"
+      ],
+      "commit": "0c61e865bf7e8fa4213786fd39f1804971ec1ddf",
+      "ft": "FT-2026122703",
+      "id": "6cde7f7255552a83161bd0e9",
+      "line": 257,
+      "rcf": "RCF.md",
+      "sentenceSha256": "8a751272f7d27d717135900373b46c9def33b49fd35b937a6e91182efba21c9c",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/worker-core.mts"
+      ],
+      "commit": "5f2f7c6ef8a53ac7c2fc4a16f917ce2aff875564",
+      "ft": "FT-2026122703",
+      "id": "0bba8a6e8e271adf9d7520ac",
+      "line": 258,
+      "rcf": "RCF.md",
+      "sentenceSha256": "36332a8075d7caa07c82338f596d23a090869a79bd0a9761dfdb45095f67b42c",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/serial-queue.mjs",
+        "localworker/watchdog.mjs",
+        "localworker/worker-runner.mjs"
+      ],
+      "commit": "b00e758d284ad8d84a7d9c0cd78a72433bb7a08a",
+      "ft": "FT-2026122703",
+      "id": "d297c71833083e5f71ab030a",
+      "line": 259,
+      "rcf": "RCF.md",
+      "sentenceSha256": "d9384c1098826dda2ca1b6129f7b183c599b1a61e5fd54668061124264e88b5e",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/update-installed.ps1",
+        "scripts/install-in-use.ps1"
+      ],
+      "commit": "fb44f063e7635b7cecf409fe784d4bde15228b67",
+      "ft": "FT-2026122703",
+      "id": "888096b8992bd3f36383d1ac",
+      "line": 263,
+      "rcf": "RCF.md",
+      "sentenceSha256": "105840406f76c2fb1c5060a517808ee670cd69cf2ba9d1f52ba532bae21b2606",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "scripts/maintenance.mts",
+        "scripts/register-maintenance.ps1"
+      ],
+      "commit": "dc93acf886aae9d1e63ed8a9a9f393f422733028",
+      "ft": "FT-2026122703",
+      "id": "23cb5f8f0482c6c557d5802f",
+      "line": 267,
+      "rcf": "RCF.md",
+      "sentenceSha256": "06ad1e9f9dd676af3a71ac266691ca7296d01b43b49968d1b00fb2427dbbbc69",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/governance.mjs",
+        "localworker/install-governance.ps1",
+        "localworker/install.ps1",
+        "src/agents.supervisor.md",
+        "supervisor/install.ps1"
+      ],
+      "commit": "c0a6734245efddf70df182a9e8d9f61f504a3be3",
+      "ft": "FT-2026122703",
+      "id": "d3cb0372adee4102543cd19c",
+      "line": 272,
+      "rcf": "RCF.md",
+      "sentenceSha256": "d6683660d08cb6311bd78cb544fb74f98657b072197036b099a4da068990d2f0",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/governance.mjs",
+        "localworker/install-governance.ps1",
+        "localworker/install.ps1",
+        "src/agents.supervisor.md",
+        "supervisor/install.ps1"
+      ],
+      "commit": "c0a6734245efddf70df182a9e8d9f61f504a3be3",
+      "ft": "FT-2026122703",
+      "id": "5dcca0ca47ebf2fe11e3b62c",
+      "line": 281,
+      "rcf": "RCF.md",
+      "sentenceSha256": "1ed60fa797e074f0c05f79dbc5fbd8405352be27909bbfe0090320c5ef4a2f9d",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/test-execution-contract.mjs",
+        "localworker/worker-core.mjs"
+      ],
+      "commit": "4041811582bb2cdd6e7206c643804e5cb60ecab2",
+      "ft": "FT-2026122703",
+      "id": "0cee76ebdfd614a65af91396",
+      "line": 362,
+      "rcf": "RCF.md",
+      "sentenceSha256": "fac61e92c5af99c9c886fa251847df3270b2938c8f3b8b5f2e555bb586af1dd7",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/server.mjs",
+        "localworker/worker-core.mjs"
+      ],
+      "commit": "d31463b82a08d899cdf6fc727beab7a14a1c3a44",
+      "ft": "FT-2026122703",
+      "id": "e876b04e4fd58a52e3c0ce1e",
+      "line": 364,
+      "rcf": "RCF.md",
+      "sentenceSha256": "526da9519060af5222ec84e2130a987423bdc46cd8be91cc20406a704978bd78",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/evidence-rendering.mts",
+        "localworker/worker-core.mts"
+      ],
+      "commit": "44e5b2a7c9bdea7e83677a679e917677295ec07c",
+      "ft": "FT-2026122703",
+      "id": "3b904a6b394a2ae6d32e6b5d",
+      "line": 366,
+      "rcf": "RCF.md",
+      "sentenceSha256": "1c556fc52fb5d86613b129b5efddc6af1c8acc72816739b6df68e53ed376707f",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "src/agents.supervisor.md"
+      ],
+      "commit": "6408af6c37a9e0b91a737d877ab392a05af8a1f2",
+      "ft": "FT-2026122703",
+      "id": "f747683e7762ace2c205450e",
+      "line": 368,
+      "rcf": "RCF.md",
+      "sentenceSha256": "58163fb2f59dbde3a0178226d3921c5569c36b460d669110f8f1f4d20b69bf16",
+      "state": "synchronized",
+      "syncCommit": ""
+    },
+    {
+      "artifacts": [
+        "localworker/test-execution-contract.mjs",
+        "localworker/worker-core.mjs"
+      ],
+      "commit": "aafd4ed24a1979e27ed08f42dc18569f8cdf8112",
+      "ft": "FT-2026122703",
+      "id": "6b167094feb45da197f3b87d",
+      "line": 370,
+      "rcf": "RCF.md",
+      "sentenceSha256": "2e463998f3422d72549b9d90f9fd70abe595415db0eeaa7cf55af719bcdc8217",
+      "state": "synchronized",
+      "syncCommit": ""
     }
   ]
 }
