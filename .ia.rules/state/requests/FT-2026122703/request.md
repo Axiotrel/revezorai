@@ -1,0 +1,1 @@
+Elimine os arquivos 9,46GB já verificados serm obsoletos. Resolva a inconsistência anterior na linha 7 do RCF. APlique e instale.
