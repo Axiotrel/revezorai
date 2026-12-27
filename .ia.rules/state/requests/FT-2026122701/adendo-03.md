@@ -1,0 +1,1 @@
+Autorizo os commits e o push na branch dev de Axiotrel/revezorai. Prossiga com o RCF e a implementação da prevenção determinística, sem custos de IA e sem comprometer o RevezorAÍ.

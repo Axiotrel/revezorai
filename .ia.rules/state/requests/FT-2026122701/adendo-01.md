@@ -1,0 +1,1 @@
+Estou eliminando programas
