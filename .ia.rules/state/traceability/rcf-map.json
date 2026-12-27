@@ -18,7 +18,7 @@
       "rcf": "RCF.md",
       "sentenceSha256": "c77629e410204378858317cfadab861cda8af76cb1289a715b7a4a7081935d70",
       "state": "synchronized",
-      "syncCommit": ""
+      "syncCommit": "5e27198927e8dfbc5c41cc7d32d7ac9d41b30fb3"
     },
     {
       "artifacts": [
@@ -36,7 +36,7 @@
       "rcf": "RCF.md",
       "sentenceSha256": "71c9a433360a62da930b72f24e71e84ef44e677860f1c09da04945fba9633530",
       "state": "synchronized",
-      "syncCommit": ""
+      "syncCommit": "5e27198927e8dfbc5c41cc7d32d7ac9d41b30fb3"
     },
     {
       "artifacts": [
@@ -54,7 +54,7 @@
       "rcf": "RCF.md",
       "sentenceSha256": "377d2e4c8d89fa9ec1439d092e8f10845ba2ea04c820ce8aacac76b1e9e27319",
       "state": "synchronized",
-      "syncCommit": ""
+      "syncCommit": "5e27198927e8dfbc5c41cc7d32d7ac9d41b30fb3"
     },
     {
       "artifacts": [
@@ -72,7 +72,7 @@
       "rcf": "RCF.md",
       "sentenceSha256": "a767fd830de16f62869b560edcb39262e44da34d6f54ceffc80e834a470ce675",
       "state": "synchronized",
-      "syncCommit": ""
+      "syncCommit": "5e27198927e8dfbc5c41cc7d32d7ac9d41b30fb3"
     }
   ]
 }
