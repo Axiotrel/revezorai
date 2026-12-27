@@ -17,4 +17,4 @@ FT-ESPERA-MANUTENCAO. dc93acf publicado e instalado. Continuidade exclusiva da f
 FT-VALIDACAO-ASSISTIDA. Falhas a partir de 20/12 às 21h20min52s. Correção de execução e fila instalada. Evidências e limites em state/requests/FT-VALIDACAO-ASSISTIDA/validacao.md. Não repetir jobs de consumidores.
 UIUX-PAINEL-ESPERA. Na próxima espera prolongada real desta fonte, retomar automaticamente a frente homônima do TODO.ia.md da raiz conforme a seção Espera de manutenção de agents.local.md. Ainda não iniciada.
 FT-2026122701 e FT-2026122702. Prevenção local instalada em 2f82d5c, primeira leitura confirmada no painel. Aguardam validação do desenvolvedor. Ver state/requests/FT-2026122701/validacao.md.
-FT-2026122703 e FT-2026122704. Reparar rastreabilidade do RCF e leitura depois da limpeza conforme state/requests/FT-2026122703/plano.md.
+FT-2026122703 e FT-2026122704. RCF validado em 88/88 regras, instalação 9853d44 confirmada. Aguardam validação do desenvolvedor. Ver state/requests/FT-2026122703/validacao.md.
